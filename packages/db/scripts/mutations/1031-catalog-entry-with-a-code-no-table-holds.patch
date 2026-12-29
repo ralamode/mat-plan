@@ -1,0 +1,16 @@
+diff --git a/packages/db/src/seed.ts b/packages/db/src/seed.ts
+index e4b14dacf..27b8499d5 100644
+--- a/packages/db/src/seed.ts
++++ b/packages/db/src/seed.ts
+@@ -459,7 +459,10 @@ export async function seedReference(
+   );
+ 
+   // CAT-3 A2-i: the library's one writer. Since F1-i no legacy row follows it on any database.
+-  const written = await seedCatalog(db, catalog);
++  const written = await seedCatalog(
++    db,
++    catalog.map((e, i) => (i === 0 ? { ...e, equipment: ['not_a_code' as never] } : e)),
++  );
+ 
+   return { ...written, householdRowsOnCatalogSlugs, householdRowsOnSeedSlugs };
+ }

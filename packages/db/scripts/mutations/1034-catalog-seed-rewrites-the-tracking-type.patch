@@ -1,0 +1,20 @@
+diff --git a/packages/db/src/seed.ts b/packages/db/src/seed.ts
+index e4b14dacf..49ab46205 100644
+--- a/packages/db/src/seed.ts
++++ b/packages/db/src/seed.ts
+@@ -657,7 +657,6 @@ export async function seedCatalog(
+       }
+       if (row.trackingType !== entry.trackingType) {
+         counts.catalogSkippedTrackingType += 1;
+-        continue;
+       }
+ 
+       const hasEquipment = storedEquipment.get(row.id) ?? [];
+@@ -691,6 +690,7 @@ export async function seedCatalog(
+         .update(schema.movements)
+         .set({
+           name: entry.name,
++          trackingType: entry.trackingType,
+           modality: entry.modality,
+           pattern: entry.pattern,
+           unitDefault: entry.unitDefault,

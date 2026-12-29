@@ -10,6 +10,8 @@ import { createDbPool } from './client';
 
 import {
   assertFixturesTargetAllowed,
+  type CatalogSeedCounts,
+  catalogSkippedTotal,
   seedLibraryOf,
   FIXTURES_TARGET_REFUSED,
   resolveSeedOptions,
@@ -232,5 +234,26 @@ describe('seed() picks the movement library by its flag (CAT-3 A2-ii, E4)', () =
 describe('SeedCounts holds numbers only (CAT-3 A2-i)', () => {
   it('every field is a number (a type-level pin: a string field fails typecheck)', () => {
     expectTypeOf<SeedCounts>().toEqualTypeOf<Readonly<Record<keyof SeedCounts, number>>>();
+  });
+});
+
+describe('catalogSkippedTotal counts every reason (CAT-3 A3)', () => {
+  it('adds up each skip reason, and nothing that was written, unchanged or duplicated', () => {
+    const counts: CatalogSeedCounts = {
+      catalogInserted: 1000,
+      catalogUpdated: 1000,
+      catalogJoinRowsAdded: 1000,
+      catalogJoinRowsRemoved: 1000,
+      catalogMuscleRolesChanged: 1000,
+      catalogPresent: 1000,
+      catalogDuplicates: 1000,
+      catalogHeldByLegacy: 1,
+      catalogSkippedDeleted: 2,
+      catalogSkippedTrackingType: 4,
+      catalogSkippedUnknownCode: 8,
+      catalogSkippedRefused: 16,
+      catalogSkippedGone: 32,
+    };
+    expect(catalogSkippedTotal(counts)).toBe(63);
   });
 });

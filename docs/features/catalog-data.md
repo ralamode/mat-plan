@@ -66,7 +66,9 @@ it is approved, one batch PR at a time.
 - **Both record files only grow.** `check-catalog-append-only.mjs` compares them with the PR's base:
   an existing line is never rewritten. A shipped slug and its tracking type never change (rule 4;
   FAM-1 D25). A corrected name keeps its slug, and the old name becomes an alias.
-- **An edit is a new approval line, under a new batch number.** The old line stays (V4).
+- **An edit is a new approval line, under a new batch number.** The old line stays (V4). Since CAT-3 A3
+  the next push to `main` writes the edit to every database that already has the row: the name, the kind
+  of training, the pattern, the default unit, bodyweight, equipment and muscles. The tracking type never.
 - **A data file imports `../entry` and its own directory, nothing else** (contract invariant 8).
 - **The data stays out of the browser.** Import it through `@mat-plan/shared/catalog/data`, on the
   server only (contract invariant 6).
@@ -77,6 +79,6 @@ it is approved, one batch PR at a time.
   data file writes each `instructions` as one string literal with `\n` inside it.
 - **A weighted twin is a second entry only when it logs differently** (rule 10: reps against weight
   and reps). A timed hold with a plate added is still one entry.
-- **A slug may equal a legacy `MOVEMENT_SEED_ROWS` slug**, on purpose (spec E2). Before the fresh
-  start, production's seed leaves the old row alone and counts it. Only `CATALOG_FIXTURE` must stay
+- **A slug may equal a legacy `MOVEMENT_SEED_ROWS` slug**, on purpose (spec E2). The seed
+  leaves a legacy row alone and counts it (`held by a legacy row`). Only `CATALOG_FIXTURE` must stay
   disjoint from the legacy list.

@@ -208,6 +208,9 @@ OVERRIDING SYSTEM VALUE SELECT * FROM jsonb_populate_recordset(NULL::${table}, $
 - **Same schema**, checked before the copy and again before `COMMIT`: `jsonb_populate_recordset` makes
   a missing key an explicit `NULL` and drops a key the target lacks. Remedy (runbook): cut a child of
   the held branch, run `db:migrate` with **that child's** string inline, use the child as the source.
+- **Same library join rows.** Since `CAT-3` A3 every push may correct a library movement's equipment or
+  muscles, so a held branch can differ from production and the copy refuses. Remedy (runbook): the same
+  child, then the reference-only `db:seed` on it from the same checkout. `db:verify` holds both halves.
 - **Ids are kept, so nothing is remapped.** Each catalog row the extract references must have the same
   id and the same key on both sides: a whole-database reset inside the hold could let an id name a
   different row, and a `NO ACTION` FK would not notice. The key is a short reviewed map in `plan.ts`,
@@ -452,19 +455,19 @@ mandatory.
 
 ## Alternatives considered
 
-| Alternative                                                            | Why not                                                                                                                   |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Runbook only, `psql \copy` per table                                   | 21 transactions, a hand-typed table list, the ledger checked from memory, no fidelity check, a child's data on disk       |
-| `pg_dump --data-only` from a branch with every other household deleted | Runs the riskiest procedure once per other household; a dump file on disk                                                 |
-| Whole-database restore plus ledger replay                              | Rolls back every other family: the reason the row exists                                                                  |
-| A `db:correct` entry                                                   | `registry.ts` is the erasure lane's and anchors 49 patches; a restore reads one database and writes another               |
-| Drill in the mirror direction with a drill-only erase (first refresh)  | Rehearses neither the pinned apply nor a held branch; its gate negated the pin (panel: security 1, db-safety 1, scope B1) |
-| Drill on two throwaway branches                                        | No production write, but still a drill-only mode and gate, and still no pinned apply rehearsed                            |
-| Drill in `mat-plan-preview`                                            | Fixture data and different catalog ids prove less, and the preview is publicly reachable                                  |
-| A free-text ledger searched for any id                                 | An id in the ledger is not always a deleted one (panel: privacy B3, security 6)                                           |
-| Branch-aware retention (keep an entry while any older branch lives)    | A step on every close-out; the 7-day cap from the snapshot's point gives the same guarantee by arithmetic                 |
-| Catalog keys read from each table's unique constraints                 | `movements.slug` is unique only through a partial index; `activity_types` has two unique keys (Codex 6)                   |
-| A reference-table digest before and after                              | The tool only inserts graph rows; under a merge freeze nothing else writes the catalog                                    |
+| Alternative                                                            | Why not                                                                                                                         |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Runbook only, `psql \copy` per table                                   | 21 transactions, a hand-typed table list, the ledger checked from memory, no fidelity check, a child's data on disk             |
+| `pg_dump --data-only` from a branch with every other household deleted | Runs the riskiest procedure once per other household; a dump file on disk                                                       |
+| Whole-database restore plus ledger replay                              | Rolls back every other family: the reason the row exists                                                                        |
+| A `db:correct` entry                                                   | `registry.ts` is the erasure lane's and anchors 49 patches; a restore reads one database and writes another                     |
+| Drill in the mirror direction with a drill-only erase (first refresh)  | Rehearses neither the pinned apply nor a held branch; its gate negated the pin (panel: security 1, db-safety 1, scope B1)       |
+| Drill on two throwaway branches                                        | No production write, but still a drill-only mode and gate, and still no pinned apply rehearsed                                  |
+| Drill in `mat-plan-preview`                                            | Fixture data and different catalog ids prove less, and the preview is publicly reachable                                        |
+| A free-text ledger searched for any id                                 | An id in the ledger is not always a deleted one (panel: privacy B3, security 6)                                                 |
+| Branch-aware retention (keep an entry while any older branch lives)    | A step on every close-out; the 7-day cap from the snapshot's point gives the same guarantee by arithmetic                       |
+| Catalog keys read from each table's unique constraints                 | `movements.slug` is unique only through a partial index; `activity_types` has two unique keys (Codex 6)                         |
+| A reference-table digest before and after                              | The tool only inserts graph rows; under a merge freeze nothing else writes the catalog (since `CAT-3` A3 every push's seed can) |
 
 ## Out of scope
 

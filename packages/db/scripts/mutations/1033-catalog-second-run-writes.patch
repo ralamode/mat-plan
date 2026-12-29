@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/seed.ts b/packages/db/src/seed.ts
+index e4b14dacf..eb6422fd5 100644
+--- a/packages/db/src/seed.ts
++++ b/packages/db/src/seed.ts
+@@ -682,7 +682,7 @@ export async function seedCatalog(
+         row.isBodyweight !== entry.isBodyweight ||
+         addEquipment.length + dropEquipment.length > 0 ||
+         addMuscles.length + dropMuscles.length + reRole.length > 0;
+-      if (!differs) {
++      if (!differs && row.id < 0) {
+         counts.catalogPresent += 1;
+         continue;
+       }

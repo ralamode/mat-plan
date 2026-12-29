@@ -1,14 +1,21 @@
 diff --git a/packages/db/src/seed.ts b/packages/db/src/seed.ts
-index 01786f5c..9fbd7d42 100644
+index e4b14dacf..e7d2fb46c 100644
 --- a/packages/db/src/seed.ts
 +++ b/packages/db/src/seed.ts
-@@ -454,9 +454,6 @@ export async function seedCatalog(
-   const bySlug = new Map<string, CatalogMovement>();
-   for (const entry of entries) if (!bySlug.has(entry.slug)) bySlug.set(entry.slug, entry);
-   const catalogDuplicates = entries.length - bySlug.size;
--  if (bySlug.size === 0) {
--    return { catalogInserted: 0, catalogPresent: 0, catalogHeldByLegacy: 0, catalogDuplicates };
--  }
-   const unique = [...bySlug.values()];
+@@ -592,7 +592,6 @@ export async function seedCatalog(
+     catalogSkippedGone: 0,
+     catalogDuplicates: entries.length - bySlug.size,
+   } satisfies CatalogSeedCounts;
+-  if (bySlug.size === 0) return counts;
  
    return db.transaction(async (tx) => {
+     const codes: ReferenceCodes = {
+@@ -724,7 +723,7 @@ export async function seedCatalog(
+       for (const r of reRole) (r.role === MUSCLE_ROLE.primary ? demoted : promoted).push(r.id);
+     }
+ 
+-    if (toInsert.length > 0) {
++    {
+       const inserted = await tx
+         .insert(schema.movements)
+         .values(

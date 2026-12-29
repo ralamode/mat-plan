@@ -1,0 +1,18 @@
+diff --git a/packages/db/src/seed.ts b/packages/db/src/seed.ts
+index e4b14dacf..a0f8cc19c 100644
+--- a/packages/db/src/seed.ts
++++ b/packages/db/src/seed.ts
+@@ -759,7 +759,12 @@ export async function seedCatalog(
+     if (equipmentGone.length > 0) {
+       await tx
+         .delete(schema.movementEquipment)
+-        .where(inArray(schema.movementEquipment.id, equipmentGone));
++        .where(
++          sql`(movement_id, equipment_code) IN (
++            SELECT same.id, gone.equipment_code FROM movement_equipment gone
++              JOIN movements m ON m.id = gone.movement_id JOIN movements same ON same.slug = m.slug
++             WHERE ${inArray(sql`gone.id`, equipmentGone)})`,
++        );
+     }
+     if (musclesGone.length > 0) {
+       await tx

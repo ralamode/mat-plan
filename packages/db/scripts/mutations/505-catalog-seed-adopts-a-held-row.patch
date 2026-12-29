@@ -1,17 +1,22 @@
 diff --git a/packages/db/src/seed.ts b/packages/db/src/seed.ts
-index 097b6576..69ef16e9 100644
+index e4b14dacf..480d56b27 100644
 --- a/packages/db/src/seed.ts
 +++ b/packages/db/src/seed.ts
-@@ -467,7 +467,11 @@ export async function seedCatalog(
-           isBodyweight: entry.isBodyweight,
-         })),
-       )
--      .onConflictDoNothing({ target: schema.movements.slug, where: movementIsGlobal() })
-+      .onConflictDoUpdate({
-+        target: schema.movements.slug,
-+        targetWhere: movementIsGlobal(),
-+        set: { name: sql`excluded.name` },
-+      })
-       .returning({ id: schema.movements.id, slug: schema.movements.slug });
- 
-     const equipmentRows = inserted.flatMap(({ id, slug }) =>
+@@ -611,7 +611,7 @@ export async function seedCatalog(
+         await tx
+           .select()
+           .from(schema.movements)
+-          .where(and(inArray(schema.movements.slug, [...bySlug.keys()]), movementIsCatalog()))
++          .where(and(inArray(schema.movements.slug, [...bySlug.keys()]), movementIsGlobal()))
+       ).map((row) => [row.slug, row]),
+     );
+     const storedIds = [...stored.values()].map((row) => row.id);
+@@ -700,7 +700,7 @@ export async function seedCatalog(
+         .where(
+           and(
+             eq(schema.movements.id, row.id),
+-            movementIsCatalog(),
++            movementIsGlobal(),
+             isNull(schema.movements.deletedAt),
+           ),
+         )
