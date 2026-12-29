@@ -1,0 +1,5 @@
+import { previousRowsRead } from './previous-rows';
+import type { TimedRead } from './read';
+
+/** Every read `db:timing` times. Imports only: a read lives in its own file. */
+export const TIMED_READS: readonly TimedRead[] = [previousRowsRead];

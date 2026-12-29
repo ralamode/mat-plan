@@ -9,16 +9,15 @@ import { createDb, createDbPool } from '../src/client';
 import { resolveSeedOptions, SEED_FIXTURES_ENV, seed } from '../src/seed';
 
 /**
- * **A database of its own for a script that needs a real Postgres** (the race cases,
- * `db:concurrency`): created on a server on this machine, migrated, seeded with the fixtures, handed
- * to `run`, and dropped. Its name says which script made it, so one left by a killed run is
- * recognisable.
+ * **A database of its own for a script that needs a real Postgres** (the race cases, `db:concurrency`,
+ * and the timing run, `db:timing`): created on a server on this machine, migrated, seeded, handed to
+ * `run`, and dropped. Its name says which script made it, so one left by a killed run is recognisable.
  */
 
 const migrationsFolder = fileURLToPath(new URL('../migrations', import.meta.url));
 
 /** What a database can be for: the word in its name. */
-const OWN_DATABASE_KINDS = ['race'] as const;
+const OWN_DATABASE_KINDS = ['race', 'timing'] as const;
 export type OwnDatabaseKind = (typeof OWN_DATABASE_KINDS)[number];
 const OWN_DATABASE_NAME = new RegExp(`^mat_plan_(${OWN_DATABASE_KINDS.join('|')})_[0-9a-f]{16}$`);
 
@@ -43,11 +42,14 @@ function withDatabase(url: string, database: string): string {
   return parsed.toString();
 }
 
-async function prepare(url: string): Promise<void> {
+async function prepare(url: string, fixtures: boolean): Promise<void> {
   const pool = createDbPool(url);
   try {
     await migrate(createDb(pool), { migrationsFolder });
-    await seed(createDb(pool), resolveSeedOptions({ [SEED_FIXTURES_ENV]: '1' }, url));
+    await seed(
+      createDb(pool),
+      resolveSeedOptions(fixtures ? { [SEED_FIXTURES_ENV]: '1' } : {}, url),
+    );
   } finally {
     await pool.end();
   }
@@ -61,10 +63,12 @@ export async function withOwnDatabase<T>(
     adminUrl: string;
     /** The command's name, for its messages. */
     context: string;
+    /** Seed the fixture household and library; otherwise the reference data and the real library. */
+    fixtures: boolean;
   },
   run: (url: string) => Promise<T>,
 ): Promise<T> {
-  const { kind, adminUrl, context } = options;
+  const { kind, adminUrl, context, fixtures } = options;
   assertLocalDbUrl(adminUrl, context);
   const database = ownDatabaseName(kind);
   if (!isOwnDatabaseName(database)) throw new Error(`${context}: a malformed database name`);
@@ -77,9 +81,11 @@ export async function withOwnDatabase<T>(
   // above, and quoted besides.
   const quoted = admin.escapeIdentifier(database);
   await admin.query(`CREATE DATABASE ${quoted}`);
-  console.log(`▸ ${context}: a database of its own, migrated and seeded with the fixtures`);
+  console.log(
+    `▸ ${context}: a database of its own, migrated and seeded${fixtures ? ' with the fixtures' : ''}`,
+  );
   try {
-    await prepare(url);
+    await prepare(url, fixtures);
     return await run(url);
   } finally {
     await admin.query(`DROP DATABASE IF EXISTS ${quoted} WITH (FORCE)`).catch(() => {
