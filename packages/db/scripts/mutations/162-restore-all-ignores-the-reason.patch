@@ -1,13 +1,12 @@
 diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
-index bbca5e10..3732b3b5 100644
 --- a/packages/db/src/writers/hide.ts
 +++ b/packages/db/src/writers/hide.ts
-@@ -618,7 +618,7 @@ export async function restoreClear(
-         .select({ publicId: schema.entries.publicId })
-         .from(schema.entries)
-         .innerJoin(schema.profiles, eq(schema.entries.profileId, schema.profiles.id))
--        .where(and(clearEventOn(args), hiddenUnder(args.hiddenAt)))
-+        .where(and(ownedOnDay(args), hiddenUnder(args.hiddenAt)))
-     ).map((r) => r.publicId);
-     if (ids.length === 0) return { notFound: true };
-     return { items: await restoreHidden(tx, { ...args, entryPublicIds: ids }) };
+@@ -703,7 +703,7 @@
+       })
+       .from(schema.entries)
+       .innerJoin(schema.profiles, eq(schema.entries.profileId, schema.profiles.id))
+-      .where(and(clearEventOn(args), hiddenUnder(args.hiddenAt)))
++      .where(and(ownedOnDay(args), hiddenUnder(args.hiddenAt)))
+       .orderBy(schema.entries.createdAt, schema.entries.id);
+     if (cleared.length === 0) return { notFound: true };
+ 

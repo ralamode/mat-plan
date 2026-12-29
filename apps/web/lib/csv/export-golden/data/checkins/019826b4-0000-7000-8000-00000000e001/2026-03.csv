@@ -1,0 +1,8 @@
+date,activity,metric,value,unit,notes
+2026-03-01,rice-bucket,,1,bool,Good form — café
+2026-03-02,wake,,06:30,timing,
+2026-03-02,rice-bucket,,1,bool,
+2026-03-02,wrestling-practice,practice-minutes,90,min,"'-hard, but good"
+2026-03-02,calisthenics,pushups,40,count,
+2026-03-02,calisthenics,pushups,35,count,
+2026-03-31,brush-teeth,stance,3,min,

@@ -124,13 +124,13 @@ export async function restoreClearAction(
         return refuse(DAY_CLEAR_REFUSAL.closed_day);
       }
 
-      const { restored, keptHidden } = await restoreClearedDay({
+      const { restored, keptHidden, pastLimit } = await restoreClearedDay({
         profilePublicId: profile.id,
         day,
         hiddenAt,
       });
       revalidatePath(athletePath(profile.id));
-      return { ok: true, restored, keptHidden };
+      return { ok: true, restored, keptHidden, ...(pastLimit ? { pastLimit } : {}) };
     },
   );
 }

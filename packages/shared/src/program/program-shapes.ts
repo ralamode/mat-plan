@@ -11,6 +11,7 @@ import { MAX_SETS_PER_MOVEMENT } from '../strength-session';
 import { hasControlChar } from '../text';
 import { MASS_UNITS } from '../units';
 import {
+  MAX_DAY_EXTRAS,
   MAX_DAY_SLOTS,
   MAX_HOUSEHOLD_ITEMS,
   MAX_KEPT_PROGRAM_PAIRS,
@@ -270,7 +271,7 @@ export type SaveWorkout = z.infer<typeof saveWorkoutSchema>;
 
 // How much one household may make: defined zod-free in `./limits`, with why; re-exported here, where
 // its importers find it.
-export { MAX_DAY_SLOTS, MAX_HOUSEHOLD_ITEMS, MAX_PROGRAM_WORKOUTS };
+export { MAX_DAY_EXTRAS, MAX_DAY_SLOTS, MAX_HOUSEHOLD_ITEMS, MAX_PROGRAM_WORKOUTS };
 
 /**
  * **The longest list a reorder may send** (maintainer, 2026-11-19: "cap at 50"). A structural

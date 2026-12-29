@@ -589,7 +589,12 @@ export async function dayClearEvents(profilePublicId: string, day: string): Prom
 }
 
 /** What Restore all did, as counts: the DTO the action maps, with no entry's value in it. */
-export type RestoreClearedDayResult = { restored: number; keptHidden: number };
+export type RestoreClearedDayResult = {
+  restored: number;
+  keptHidden: number;
+  /** Absent when every extra came back. */
+  pastLimit?: number;
+};
 
 /**
  * Restore all for one clear (`restoreClear`, which finds the clear's entries itself).
@@ -599,6 +604,7 @@ export type RestoreClearedDayResult = { restored: number; keptHidden: number };
  *
  * - `restored`: items answered `ok`.
  * - `keptHidden`: items answered `slot_taken` (a newer entry holds their place).
+ * - `pastLimit`: extras still under the clear, for which the day had no room (`MAX_DAY_EXTRAS`).
  * - `changed` and `not_found` come only from another phone acting on the same row mid-restore, so they
  *   count in neither; the revalidated page shows what is true.
  * - `restoreClear`'s `notFound` is 0 and 0, "nothing left to restore" (the action's docblock says why).
@@ -623,7 +629,7 @@ export async function restoreClearedDay(args: {
     if (item.reason === RESTORE_REASON.ok) restored += 1;
     else if (item.reason === RESTORE_REASON.slot_taken) keptHidden += 1;
   }
-  return { restored, keptHidden };
+  return { restored, keptHidden, ...(result.pastLimit ? { pastLimit: result.pastLimit } : {}) };
 }
 
 /**

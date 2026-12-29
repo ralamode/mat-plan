@@ -654,7 +654,10 @@ export const rowAmendSchema = z.object({
 });
 export type RowAmend = z.infer<typeof rowAmendSchema>;
 
-/** Why a row write did not happen. Typed, never thrown. */
+/**
+ * Why a row write did not happen. Typed, never thrown. `limit_reached` is `addExtra`'s and
+ * `restoreExtra`'s alone: the day already has `MAX_DAY_EXTRAS`.
+ */
 export const ROW_REFUSALS = [
   'program_changed',
   'not_scheduled',
@@ -662,6 +665,7 @@ export const ROW_REFUSALS = [
   'bad_value',
   'slot_taken',
   'own_hidden',
+  'limit_reached',
   'not_found',
   'retry',
 ] as const;

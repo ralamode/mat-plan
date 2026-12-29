@@ -32,6 +32,7 @@ add is 13 or older.
 
 - What you enter: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and
   weigh-ins.
+- If a workout is moved to another day, the app keeps the move, and the reason if one is picked.
 - Clerk, which runs sign-in, keeps the email you sign in with.
 - Creating the group deletes the app’s copy of the address you were invited at.
 - Anyone using a phone signed in to your group, every athlete included, can see every

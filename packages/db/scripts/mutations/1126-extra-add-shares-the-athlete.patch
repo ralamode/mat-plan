@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/day/extras.ts b/packages/db/src/writers/day/extras.ts
+--- a/packages/db/src/writers/day/extras.ts
++++ b/packages/db/src/writers/day/extras.ts
+@@ -109,7 +109,7 @@
+   const { scope, today, input } = args;
+   return extraTransaction(db, async (tx) => {
+     // 1 · 2
+-    const profile = await openProfileExclusive(tx, {
++    const profile = await openProfile(tx, {
+       scope,
+       profilePublicId: input.profilePublicId,
+     });

@@ -10,6 +10,7 @@ import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm'
 
 import { schema } from '../client';
 import { clearEventOn, hiddenAtText, ownedOnDay, tokenTextOf } from '../queries/clear-events';
+import { extraOf, roomForExtras } from '../queries/day/extras';
 import type { HouseholdScope } from '../scope';
 import {
   BODYWEIGHT_DAY_UNIQUE_INDEX,
@@ -18,7 +19,7 @@ import {
 } from '../schema';
 import { bodyweightSlot } from './bodyweight';
 import { setLocalLockTimeout, type Executor } from './executor';
-import { isLiveProfile } from './ownership';
+import { isLiveProfile, lockProfileExclusive } from './ownership';
 import { isUniqueViolationOn } from './unique-violation';
 
 /**
@@ -658,7 +659,9 @@ export async function clearDay(
   });
 }
 
-export type RestoreClearResult = { items: RestoreItemResult[] } | { notFound: true };
+/** `pastLimit`: the clear's extras left hidden under it, because the day has `MAX_DAY_EXTRAS`. */
+export type RestoreClearResult =
+  { items: RestoreItemResult[]; pastLimit: number } | { notFound: true };
 
 /**
  * Restore ALL of one clear: the entries hidden under `hiddenAt` that still carry `'clear_day'`, found
@@ -669,23 +672,41 @@ export type RestoreClearResult = { items: RestoreItemResult[] } | { notFound: tr
  * ⚠️ **Its replay differs from `restoreHidden`'s, by construction:** the ids come from state a
  * successful restore erases (the token and the reason), so a Restore all retried after a lost
  * response answers `notFound`. B1-2's action reads that as "nothing left to restore" (0 and 0), never
- * as a refusal. A
- * concurrent double tap is unaffected: both read the ids before either commits, and the item locks
- * settle the rest.
+ * as a refusal. So does the second of two at once, a double tap or two phones: it waits on the
+ * athlete's lock, then finds nothing left under the token.
+ *
+ * **It holds the day to `MAX_DAY_EXTRAS`**, or clearing and restoring would pass it. Everything that is
+ * not an extra comes back, and as many extras as fit, in logged order. One left out is never handed to
+ * `restoreHidden`, so it keeps the token and the reason and the banner offers it again. So the
+ * athlete's profile is locked first, exclusively and under `lock_timeout`, as Add's and Undo's is
+ * (`lockProfileExclusive`): no other write that puts an extra on the day runs between the count and
+ * the restore. `db:verify` pins the order from this source.
  */
 export async function restoreClear(
   exec: Executor,
   args: { profilePublicId: string; scope: HouseholdScope; day: string; hiddenAt: string },
 ): Promise<RestoreClearResult> {
   return exec.transaction(async (tx) => {
-    const ids = (
-      await tx
-        .select({ publicId: schema.entries.publicId })
-        .from(schema.entries)
-        .innerJoin(schema.profiles, eq(schema.entries.profileId, schema.profiles.id))
-        .where(and(clearEventOn(args), hiddenUnder(args.hiddenAt)))
-    ).map((r) => r.publicId);
-    if (ids.length === 0) return { notFound: true };
-    return { items: await restoreHidden(tx, { ...args, entryPublicIds: ids }) };
+    const athlete = await lockProfileExclusive(tx, args);
+    if (!athlete) return { notFound: true };
+
+    const cleared = await tx
+      .select({
+        publicId: schema.entries.publicId,
+        isExtra: sql<boolean>`(${extraOf(athlete.id, args.day)})`,
+      })
+      .from(schema.entries)
+      .innerJoin(schema.profiles, eq(schema.entries.profileId, schema.profiles.id))
+      .where(and(clearEventOn(args), hiddenUnder(args.hiddenAt)))
+      .orderBy(schema.entries.createdAt, schema.entries.id);
+    if (cleared.length === 0) return { notFound: true };
+
+    const extras = cleared.filter((r) => r.isExtra);
+    const fits = extras.slice(0, await roomForExtras(tx, athlete.id, args.day));
+    const ids = [...cleared.filter((r) => !r.isExtra), ...fits].map((r) => r.publicId);
+    return {
+      items: await restoreHidden(tx, { ...args, entryPublicIds: ids }),
+      pastLimit: extras.length - fits.length,
+    };
   });
 }
