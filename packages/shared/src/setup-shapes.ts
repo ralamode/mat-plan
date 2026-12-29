@@ -21,6 +21,15 @@ import { keyBySelf } from './key-by-self';
 export const HOUSEHOLD_NAME_MAX = 60;
 
 /**
+ * The name a household gets unless the adult types another (`PRIV-3` RC, D8): the value the
+ * setup screen prefills (Beta 1 spec O1, K13): a fixed, neutral name, so an adult who does not care
+ * submits it with one tap and nobody is invited to type a surname. Here, zod-free, because that
+ * screen is a client component; `./enums` and `./values` re-export it. It names REAL households, not seed rows
+ * (`seed-ids.ts`); the seed's fixture household (`seedFixtures`) writes it too, since `OPS-2` PR 1.
+ */
+export const HOUSEHOLD_DEFAULT_NAME = 'Home';
+
+/**
  * **Why the setup writer made nothing: its own answer, never sent to a client** (K12, O1). The word
  * is also the Sentry tag, which carries no email and no id. An adult who holds only a JOIN admission
  * (one issued with a household already set, § Delta 4) is `no_admission` too: no new word.
@@ -75,3 +84,28 @@ const PUBLIC_SETUP_REFUSAL_OF = {
 export function publicSetupRefusal(reason: SetupRefusal): SetupPublicRefusal {
   return PUBLIC_SETUP_REFUSAL_OF[reason];
 }
+
+/**
+ * **Why a group's rename did not happen** (`GROUP-1` PR 1; plan `docs/plans/beta1-group-rename.md`
+ * § Contract). Zod-free, re-exported by `@mat-plan/shared/values` for Group settings' form, a client
+ * component; the schemas built on it are `renameHouseholdSchema` and `renameHouseholdResultSchema`
+ * (`./program/writes`). **Every one means nothing was written.**
+ *
+ * - `invalid`: the input refused (the name, or the seen name).
+ * - `not_found`: no session, no group, or a group erased meanwhile: one answer, which names no group.
+ * - `not_owner`: the caller's own group, but not its admin. Only an admin renames it (plan decision 1).
+ * - `stale`: the name changed since the form showed it; the answer carries the current one.
+ * - `retry`: over the rate limit, or a name that changed away and back around the write.
+ *
+ * `not_found` and `retry` are also the transport's (`TRANSPORT_REFUSALS`, `./program/actions`), held to
+ * this list by a `satisfies` beside the result schema.
+ */
+export const RENAME_HOUSEHOLD_REFUSALS = [
+  'invalid',
+  'not_found',
+  'not_owner',
+  'stale',
+  'retry',
+] as const;
+export type RenameHouseholdRefusal = (typeof RENAME_HOUSEHOLD_REFUSALS)[number];
+export const RENAME_HOUSEHOLD_REFUSAL = keyBySelf(RENAME_HOUSEHOLD_REFUSALS);

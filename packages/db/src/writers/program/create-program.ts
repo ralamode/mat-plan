@@ -1,4 +1,5 @@
 import { createProgramSchema, PROGRAM_REFUSAL, type ProgramResult } from '@mat-plan/shared';
+import type { StarterSlug } from '@mat-plan/shared/program/starters';
 
 import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../executor';
@@ -15,8 +16,9 @@ import { freeProgramSlug, lostSlugRace, programNameTaken } from './program-name'
  * 2. **The replay, before any check** (AGENTS.md → Idempotency; `write-path.md` invariant 12): a
  *    block this household holds under `clientId` is answered with its id, so a retried create is
  *    never told its own name is taken. Household-scoped, so another household's use of the id is
- *    not seen. Only template blocks carry a `client_id` (the seed writes none), so a hit is always
- *    this attempt's program; one removed since answers `not_found` (the key is spent).
+ *    not seen. Only template blocks carry a `client_id` (the seed writes none), so a hit is this
+ *    attempt's program, or a starter's copy if the caller reused that copy's id: nothing is
+ *    written either way. One removed since answers `not_found` (the key is spent).
  * 3. **The name** ({@link programNameTaken}, excluding this attempt): `name_taken`.
  * 4. **Insert** through `insertProgramBlockOwnedBy` (it sets `kind = template` and mints the
  *    `public_id`), with a slug free in the household ({@link freeProgramSlug}), then re-read by
@@ -28,6 +30,11 @@ export async function createProgram(
   exec: Executor,
   scope: HouseholdScope,
   input: unknown,
+  /**
+   * Not the action's: `copyStarter` (`./copy-starter.ts`) names the starter the block is a copy of,
+   * through `writeWorldProgram`. No input carries it, so no request can set it.
+   */
+  internal: { starterSlug?: StarterSlug } = {},
 ): Promise<ProgramResult<{ programPublicId: string }>> {
   const parsed = createProgramSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: PROGRAM_REFUSAL.invalid };
@@ -52,7 +59,7 @@ export async function createProgram(
 
   const slug = await freeProgramSlug(exec, scope, name);
   await lostSlugRace(exec, (tx) =>
-    insertProgramBlockOwnedBy(tx, scope, { clientId, slug, name, notes: null }),
+    insertProgramBlockOwnedBy(tx, scope, { clientId, slug, name, notes: null, ...internal }),
   );
 
   return (await answer()) ?? { ok: false, reason: PROGRAM_REFUSAL.retry };

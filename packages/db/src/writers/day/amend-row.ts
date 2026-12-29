@@ -108,7 +108,13 @@ export async function amendRow(
     // 8 — the write, in place; the text the row was logged against is kept (A7). The origins are the
     //     shared rule's over the row as logged (spec K4): a number sent unchanged keeps its origin,
     //     a changed one is `typed`. Every number is sent (a blank is `bad_value`), so none is filled.
+    //     And the entry says it was amended (2w7, P79; spec § Delta 7), so a late retry of its ✓
+    //     answers `applied: false`: every accepted Change sets it, one to the same numbers included.
     const origins = rowOrigins(trackingType, values, input.values, stored) ?? null;
+    await tx
+      .update(schema.entries)
+      .set({ amended: true })
+      .where(and(eq(schema.entries.id, entry.id), eq(schema.entries.profileId, profile.id)));
     await updateEntrySetRows(tx, { entryId: entry.id, set: { ...values, origins } });
 
     // 9 — answered from the stored row, read the one way a ✓'s replay reads it.

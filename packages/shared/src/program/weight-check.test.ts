@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { LOAD_BASES, LOAD_BASIS, QUANTITY_SLOT, type LoadBasis } from '../quantity-slots';
 import { convertWeight, type MassUnit } from '../units';
-import { CHECK_WEIGHTS, PROGRAM_REFUSALS, WEIGHT_OUTCOME, WEIGHT_OUTCOMES } from './actions';
+import {
+  CHECK_WEIGHTS,
+  keptProgramWeight,
+  keptWeight,
+  PROGRAM_REFUSALS,
+  WEIGHT_OUTCOME,
+  WEIGHT_OUTCOMES,
+} from './actions';
 import { fixtureIds } from './fixtures';
 import type { KeptWeight } from './program-shapes';
 import {
@@ -10,7 +17,9 @@ import {
   isFarWeight,
   lastComparableWeight,
   prescribedWeights,
+  programWeightsToCheck,
   SAVE_ASKS_ON,
+  START_ASKS_ON,
   weightsToCheck,
   type LoggedWeight,
   type PrescribedWeight,
@@ -61,6 +70,7 @@ describe('🔴 isFarWeight: the vectors', () => {
     // Two units, compared in the last weight's and never rounded.
     ['20 kg after 22 lb: 44.09 lb', w(20, 'kg'), w(22), true],
     ['20 kg after 22.1 lb: 44.09 lb is under 44.2', w(20, 'kg'), w(22.1), false],
+    ['10 kg after 11.01 lb: 22.046 lb is over 22.02, and 22.0 is not', w(10, 'kg'), w(11.01), true],
     ['total 14 kg after 11 lb: 30.86 is 19.86 over', w(14, 'kg', total), w(11, 'lb', total), false],
     ['total 31 lb after 5 kg: 14.06 kg is 9.06 over', w(31, 'lb', total), w(5, 'kg', total), true],
   ])('%s', (_name, target, last, far) => {
@@ -161,7 +171,13 @@ describe('🔴 weightsToCheck: who is named, and when it asks again', () => {
   };
   const noHistory = { outcome: WEIGHT_OUTCOME.no_history, ...two! };
   const asked = [
-    { prescriptionClientId: CARD, slot: QUANTITY_SLOT.primary, athletes: [far, noHistory] },
+    {
+      prescriptionClientId: CARD,
+      slot: QUANTITY_SLOT.primary,
+      value: 200,
+      unit: 'lb' as const,
+      athletes: [far, noHistory],
+    },
   ];
   const kept = (over: Partial<KeptWeight> = {}): KeptWeight => ({
     prescriptionClientId: CARD,
@@ -174,7 +190,7 @@ describe('🔴 weightsToCheck: who is named, and when it asks again', () => {
     ],
     ...over,
   });
-  const BOTH = [WEIGHT_OUTCOME.far, WEIGHT_OUTCOME.no_history];
+  const BOTH = START_ASKS_ON;
 
   it('names the far athletes first, then those with nothing to compare, and never a near one', () => {
     expect(check()).toEqual(asked);
@@ -189,6 +205,8 @@ describe('🔴 weightsToCheck: who is named, and when it asks again', () => {
   });
 
   it('a kept weight is not asked about again', () => {
+    // What a screen sends back for the note it showed is what the check takes.
+    expect(keptWeight(check()[0]!)).toEqual(kept());
     expect(check([kept()])).toEqual([]);
     expect(check([kept()], { asksOn: BOTH })).toEqual([]);
   });
@@ -233,6 +251,57 @@ describe('🔴 weightsToCheck: who is named, and when it asks again', () => {
   });
 });
 
+describe('🔴 programWeightsToCheck: before someone starts, or starts again (R20)', () => {
+  const athlete = { profilePublicId: fixtureIds.athlete('a1'), name: 'a1' };
+  const workout = (key: string, value: number) => ({
+    programName: 'Spring',
+    workoutPublicId: fixtureIds.workout(key),
+    workoutName: `Workout ${key}`,
+    cards: [{ ...card(value), itemName: 'Squat' }],
+  });
+  // One card id in two workouts: only its workout tells them apart.
+  const workouts = [workout('w3', 200), workout('w2', 150)];
+  const check = (
+    kept: Parameters<typeof programWeightsToCheck>[0]['kept'] = [],
+    sets: LoggedWeight[] = [],
+  ) => programWeightsToCheck({ workouts, athletes: [athlete], logged: () => sets, kept });
+
+  it('asks on no history alone, in the workouts’ order, and says where each weight sits', () => {
+    expect(check()).toEqual(
+      workouts.map(({ cards: [c], ...place }) => ({
+        ...place,
+        itemName: 'Squat',
+        prescriptionClientId: CARD,
+        slot: QUANTITY_SLOT.primary,
+        value: c!.quantities[0]!.value,
+        unit: 'lb',
+        athletes: [{ outcome: WEIGHT_OUTCOME.no_history, ...athlete }],
+      })),
+    );
+    expect(check([], [set('2026-11-03', 60)]).map((w) => w.athletes[0]!.outcome)).toEqual([
+      'far',
+      'far',
+    ]);
+    expect(check([], [set('2026-11-03', 190)])).toEqual([]);
+  });
+
+  it('a weight kept in one workout keeps nothing in another that has the same card id', () => {
+    const [first, second] = check();
+    expect(check([first!, second!].map(keptProgramWeight))).toEqual([]);
+    expect(check([keptProgramWeight(first!)])).toEqual([first, second]);
+    // The same number too, so nothing but the workout differs.
+    const moved = { ...keptProgramWeight(second!), workoutPublicId: first!.workoutPublicId };
+    expect(check([keptProgramWeight(first!), moved])).toEqual([first, second]);
+  });
+
+  it('🔴 one still to keep answers the whole list, so keeping what is shown always finishes', () => {
+    const [first] = check();
+    const again = check([keptProgramWeight(first!)]);
+    expect(again).toHaveLength(2);
+    expect(check(again.map(keptProgramWeight))).toEqual([]);
+  });
+});
+
 describe('the words', () => {
   it('pins the outcomes, the bases and the save’s own word, which is no program refusal', () => {
     expect(WEIGHT_OUTCOMES).toEqual(['near', 'far', 'no_history']);
@@ -240,5 +309,6 @@ describe('the words', () => {
     expect(CHECK_WEIGHTS).toBe('check_weights');
     expect(PROGRAM_REFUSALS).not.toContain(CHECK_WEIGHTS);
     expect(SAVE_ASKS_ON).toEqual(['far']);
+    expect(START_ASKS_ON).toEqual(['far', 'no_history']);
   });
 });

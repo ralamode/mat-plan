@@ -41,6 +41,8 @@ import {
   type ProgramView,
   type ReadValueOrigin,
   type RemoveExtra,
+  type RenameHousehold,
+  type RenameHouseholdResult,
   type RestoreExtra,
   type RowResult,
   type RowValues,
@@ -77,6 +79,9 @@ import {
   MOVE_REASON,
   MOVE_REASON_LABELS,
   MOVE_REASONS,
+  RENAME_HOUSEHOLD_REFUSAL,
+  RENAME_HOUSEHOLD_REFUSALS,
+  type RenameHouseholdRefusal,
 } from '@mat-plan/shared/values';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
@@ -184,6 +189,23 @@ describe('household setup and the soft notes, from the root barrel (chunk 0 plan
     expect([SURE_GRACE_MS, LATE_GRACE_MS].every((ms) => ms > 0)).toBe(true);
     const slug: StarterSlug = STARTER_SLUG.daily_five;
     expect(STARTER_SLUG[slug]).toBe(slug);
+  });
+});
+
+describe('renaming a group, from the root barrel and the values subpath (GROUP-1 PR 1)', () => {
+  it('types the rename’s two names, no group id, and an answer only `stale` adds to', () => {
+    expectTypeOf<RenameHousehold>().toEqualTypeOf<{ name: string; seenName: string }>();
+    expectTypeOf<Extract<RenameHouseholdResult, { ok: true }>>().toEqualTypeOf<{ ok: true }>();
+    type Stale = Extract<RenameHouseholdResult, { reason: 'stale' }>;
+    expectTypeOf<Stale['current']>().toEqualTypeOf<string>();
+    expectTypeOf<
+      Extract<RenameHouseholdResult, { ok: false }>['reason']
+    >().toEqualTypeOf<RenameHouseholdRefusal>();
+    expectTypeOf<TransportRefusal>().toExtend<RenameHouseholdResult>();
+  });
+
+  it('imports the words a client form routes by from the values subpath', () => {
+    expect(RENAME_HOUSEHOLD_REFUSALS).toContain(RENAME_HOUSEHOLD_REFUSAL.not_owner);
   });
 });
 

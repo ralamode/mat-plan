@@ -26,9 +26,16 @@ import {
 } from '@/lib/constants';
 
 import { INITIAL_ACTION_STATE, type ActionState } from '../action-state';
-import { useArrivalFocus } from '../use-arrival-focus';
+import {
+  nameStillRefused,
+  useArrivalFocus,
+  useNameErrors,
+  useNothingShown,
+  useWarningEditedAway,
+} from '../use-arrival-focus';
 
 const NAME_INPUT_ID = 'athlete-name';
+const STATUS_ID = `${NAME_INPUT_ID}-status`;
 
 /**
  * Where a refusal puts focus, in order (`td-unhydrated-refusal.md` D4). ONE list for both moves:
@@ -115,8 +122,6 @@ export function RenameForm({
 }) {
   const router = useRouter();
   const [state, formAction, pending] = useActionState(renameAthleteAction, INITIAL_ACTION_STATE);
-  const arrival = useArrivalFocus(state, ATHLETE_FORM_COPY.notSavedCheckMessage);
-  const { firstState: firstAnswer, settle: settleArrival, arrived: arrivedByPost } = arrival;
   /**
    * Seeded from the FIRST state's echo when the page arrived with a refusal (D3), else the stored
    * name. On a client mount the first state is `INITIAL_ACTION_STATE`, so this is the stored name.
@@ -158,9 +163,6 @@ export function RenameForm({
   const calloutRef = useRef<HTMLDivElement>(null);
   const staleRef = useRef<HTMLDivElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
-  /** The arrived refusal's target, for the native `autofocus` (D4); `null` on every later render. */
-  const autoFocusOn = arrival.autoFocus ? refusalFocusTarget(state) : null;
-
   /**
    * 🔴 **Shown only while the typed name still FOLDS to what the warning was issued for.** `state`
    * persists in `useActionState` until the next submit, so editing past the match would otherwise
@@ -185,8 +187,19 @@ export function RenameForm({
     kind === duplicate.match.kind,
   );
 
-  const nameErrors = state.fieldErrors?.name;
-  const invalid = (nameErrors?.length ?? 0) > 0;
+  // Goes as soon as the name is corrected, not at the next save.
+  const nameErrors = useNameErrors(state, name);
+  const invalid = nameErrors !== null;
+
+  // Below `duplicate`, `stale` and `invalid`: the spoken line lasts only while one of them, or the
+  // page-level refusal, is on screen (`useArrivalFocus`'s `reasonShown`).
+  const reasonShown = Boolean(duplicate || stale || invalid || state.error);
+  const arrival = useArrivalFocus(state, ATHLETE_FORM_COPY.notSavedCheckMessage, reasonShown);
+  const nothingShown = useNothingShown(state, pending, reasonShown);
+  const { firstState: firstAnswer, settle: settleArrival, arrived: arrivedByPost } = arrival;
+  /** The arrived refusal's target, for the native `autofocus` (D4); `null` on every later render. */
+  const autoFocusOn = arrival.autoFocus ? refusalFocusTarget(state) : null;
+  const warningEditedAway = useWarningEditedAway(nameRef, calloutRef, Boolean(duplicate));
 
   /**
    * 🔴 **The warning is APPENDED to the field's description, not merely rendered below it.** A
@@ -238,6 +251,9 @@ export function RenameForm({
     // arrives (the envelope carries no `duplicate`), so there is nothing to return to and focus
     // would sit on `<body>`.
     const which = refusalFocusTarget(state);
+    // The name was corrected while the answer was on its way: its error is not shown, so there is
+    // nothing to focus or point at.
+    if (which === 'name' && !nameStillRefused(state, nameRef.current?.value ?? '')) return;
     const target =
       which === 'stale'
         ? staleRef.current
@@ -249,9 +265,13 @@ export function RenameForm({
               ? errorRef.current
               : null;
     // The answer this page ARRIVED with (D5): focus only if nothing else is, else a spoken line.
-    if (state === firstAnswer) settleArrival(target);
-    else target?.focus();
-  }, [state, firstAnswer, settleArrival]);
+    // Unless the parent already edited the name past a duplicate before load: that warning is about
+    // to unmount, so there is nothing to focus or point at (`useWarningEditedAway`).
+    if (state !== firstAnswer) target?.focus();
+    else if (!(state.duplicate && warningEditedAway(state.duplicate.folded))) {
+      settleArrival(target);
+    }
+  }, [state, firstAnswer, settleArrival, warningEditedAway]);
 
   useEffect(() => {
     // D7: text typed BEFORE hydration is in the field's DOM but not in state, and the next
@@ -337,9 +357,9 @@ export function RenameForm({
         />
         {/* `role="alert"`, not the Announcer: a refusal is something the parent must act on before
             the form will save, which is the one case allowed to interrupt. */}
-        {invalid ? (
+        {nameErrors ? (
           <p id={NAME_ERROR_ID} role="alert" className="text-destructive text-sm">
-            {nameErrors!.join(' ')}
+            {nameErrors.join(' ')}
           </p>
         ) : null}
       </div>
@@ -431,7 +451,13 @@ export function RenameForm({
             together — two near-identical submits is the state a parent misreads, and leaving this
             one mounted would also put it in the Enter-key path beside the sentinel. */}
         {duplicate || stale ? null : (
-          <Button type="submit" size="lg" disabled={pending} className="w-fit text-base">
+          <Button
+            type="submit"
+            size="lg"
+            disabled={pending}
+            aria-describedby={STATUS_ID}
+            className="w-fit text-base"
+          >
             {pending ? SAVING_LABEL : ATHLETE_FORM_COPY.save}
           </Button>
         )}
@@ -445,11 +471,17 @@ export function RenameForm({
             is precisely the never-announced case the comment above describes. `announcer.tsx` rule 3
             now states it. Reserving the line also removes the layout shift the hidden version caused
             when the message appeared. */}
-        {/* One region, two writers: "Name saved." on a success, or the arrival line (D5) while the
-            answer the page arrived with is still the current one. */}
+        {/* One region, three writers: "Name saved." on a success, the arrival line (D5) while the
+            answer the page arrived with is still the current one, or a refusal with nothing left to
+            show. Not muted: that last one is the only sign that nothing was saved. */}
         <Announcer
-          message={saved ? ATHLETE_FORM_COPY.saved : arrival.line}
-          className="text-muted-foreground min-h-5 text-sm"
+          id={STATUS_ID}
+          message={
+            saved
+              ? ATHLETE_FORM_COPY.saved
+              : arrival.line || (nothingShown ? ATHLETE_FORM_COPY.notSavedTapAgain : '')
+          }
+          className="min-h-5 text-sm"
         />
 
         {/* The page-level refusal — no session, rate-limited, or no such athlete. Separate from the

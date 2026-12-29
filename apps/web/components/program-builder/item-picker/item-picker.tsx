@@ -47,6 +47,7 @@ import {
 import { FieldLabel } from '@/components/ui/field-label';
 import { NameField } from '@/components/ui/name-field';
 import { isSameTap, useAttempt } from '@/components/ui/use-attempt';
+import { holdRepeat } from '@/components/weights-check/sure-grace';
 
 const FORM_ID = 'new-item-form';
 const NAME_ID = 'new-item-name';
@@ -114,13 +115,26 @@ export function ItemPicker({
   /** Once per close, after focus is back: the moment for a page-level message ("3 items added."). */
   onReturned?: () => void;
 }) {
-  const [notice, setNoticeNow] = useState('');
+  const [{ text: notice }, setNoticeNow] = useState({ text: '' });
   /** The row to bring on screen before focusing it (`MovementPicker`'s `reveal`). */
   const [reveal, setReveal] = useState<{ id: string; revision: number } | null>(null);
-  /** Cleared first and set a frame later, so the same message twice is said twice. */
+  /**
+   * Cleared first and set a frame later, so the same message twice is said twice. That needs the
+   * clear on the page before the frame: a tap or a key renders at once, and Create clears at its
+   * tap, before its `await`. 🔴 A call after any other `await` needs the same clear first, or a new
+   * key for each message (as `StatusLine`).
+   *
+   * The frame fills in only its own clear (the same object), so a message still waiting does not
+   * come back after a later clear.
+   */
   const setNotice = (message: string) => {
-    setNoticeNow('');
-    if (message) requestAnimationFrame(() => setNoticeNow(message));
+    const cleared = { text: '' };
+    setNoticeNow(cleared);
+    if (message) {
+      requestAnimationFrame(() =>
+        setNoticeNow((now) => (now === cleared ? { text: message } : now)),
+      );
+    }
   };
   /** When the form last closed: a tap within `DOUBLE_TAP_MS` of it is the same tap, not Add. */
   const formClosedAt = useRef<number | undefined>(undefined);
@@ -148,7 +162,7 @@ export function ItemPicker({
     setWasOpen(open);
     if (!open) {
       setForm(null);
-      setNoticeNow('');
+      setNotice('');
     }
   }
   const typeRef = useRef<HTMLSelectElement>(null);
@@ -227,7 +241,7 @@ export function ItemPicker({
     // Cancel: an answer still in flight no longer belongs to the screen, nor does its message.
     if (!focusId) {
       cancel();
-      setNoticeNow('');
+      setNotice('');
     }
     // The tap that closed it: a second tap within `DOUBLE_TAP_MS` lands on what took its place.
     formClosedAt.current = at;
@@ -277,7 +291,7 @@ export function ItemPicker({
     const trackingType = form.type as TrackingType;
     const mine = begin();
     setForm({ ...form, pending: true, error: null });
-    setNoticeNow('');
+    setNotice('');
     const result = await newItem({ name: cleaned, trackingType });
     const known = result.ok ? byId.get(result.itemPublicId) : undefined;
     // The answer carries the item's owner, unit and bodyweight flag (CAT-3 Q6), so an unlisted
@@ -345,6 +359,9 @@ export function ItemPicker({
             id={FORM_ID}
             className="flex flex-col gap-4"
             aria-labelledby={`${FORM_ID}-title`}
+            // A held Enter is one press, in every field and on the button below: the one that opened
+            // the form leaves the caret in the name, and the one that left the name creates nothing.
+            onKeyDown={holdRepeat}
             onSubmit={(event) => {
               event.preventDefault();
               void create(event.timeStamp);
@@ -356,6 +373,7 @@ export function ItemPicker({
             <div
               onKeyDown={(event) => {
                 // Enter in the name moves on (to the type, or to "Select …"); it never creates.
+                if (event.repeat) return;
                 if (event.key === 'Enter' && (event.target as HTMLElement).tagName === 'INPUT') {
                   event.preventDefault();
                   (typeRef.current ?? createRef.current)?.focus();
@@ -374,7 +392,7 @@ export function ItemPicker({
                 error={form.error ?? (form.tried ? nameIssue : null)}
                 onChange={(name) => {
                   setForm({ ...form, name, error: null });
-                  setNoticeNow('');
+                  setNotice('');
                 }}
               />
               {/* Not a refusal: the name is fine, and Create becomes "Select …". A polite status,
@@ -398,7 +416,7 @@ export function ItemPicker({
                   value={form.type}
                   onChange={(event) => {
                     setForm({ ...form, type: event.target.value as TrackingType | '' });
-                    setNoticeNow('');
+                    setNotice('');
                   }}
                   aria-describedby={TYPE_HINT_ID}
                   aria-invalid={(form.tried && !form.type) || undefined}
@@ -441,6 +459,7 @@ export function ItemPicker({
               ref={createRef}
               type="submit"
               form={FORM_ID}
+              onKeyDown={holdRepeat}
               size="lg"
               className={`h-auto w-full text-base whitespace-normal ${NAME_WRAP_CLASS} ${PENDING_CLASS}`}
               aria-disabled={!canCreate || undefined}
@@ -500,7 +519,7 @@ export function ItemPicker({
         noMatchHint: householdFull ? COPY.noMatchAtCap : COPY.noMatch,
         createDescribedBy: householdFullShown ? HOUSEHOLD_FULL_ID : undefined,
         notice,
-        onQueryChange: () => setNoticeNow(''),
+        onQueryChange: () => setNotice(''),
         searchLabel: COPY.searchLabel,
         searchPlaceholder: COPY.searchPlaceholder,
         takeover,

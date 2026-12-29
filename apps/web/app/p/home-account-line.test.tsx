@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /** What the page reads: whether Clerk has keys, who is signed in, the household and its athletes. */
@@ -62,7 +62,15 @@ import { setupHouseholdSchema } from '@mat-plan/shared/program/writes';
 import { NO_HOUSEHOLD_COPY, ONBOARDING_COPY } from '@/components/onboarding/onboarding-copy';
 import { SIGNED_IN_AS_EXAMPLE, SIGNED_IN_AS_ID } from '@/components/onboarding/signed-in-as-line';
 import { SIGN_OUT_CONSEQUENCE_ID } from '@/components/profiles/sign-out';
-import { ADD_ATHLETE_PATH, APP_HOME_PATH, PICKER_COPY, SIGN_OUT_COPY } from '@/lib/constants';
+import {
+  ADD_ATHLETE_PATH,
+  APP_HOME_PATH,
+  FOOTER_COPY,
+  opensInNewTab,
+  PICKER_COPY,
+  PRIVACY_PATH,
+  SIGN_OUT_COPY,
+} from '@/lib/constants';
 
 import ProfilePickerPage, { generateMetadata } from './page';
 
@@ -81,15 +89,24 @@ async function home(next: Partial<typeof world>) {
     { configured: true, address: null, state: 'none', athletes: [], eligible: false },
     next,
   );
-  render(await ProfilePickerPage());
+  const view = render(await ProfilePickerPage());
   const signOut = screen.getByRole('button', { name: SIGN_OUT_COPY.action });
   return {
+    view,
     line: document.getElementById(SIGNED_IN_AS_ID),
     describedBy: signOut.getAttribute('aria-describedby'),
   };
 }
 
 const page = () => document.body.textContent;
+/** The no-group block's paragraphs. */
+const NO_GROUP_LINES = [
+  NO_HOUSEHOLD_COPY.what,
+  NO_HOUSEHOLD_COPY.checkAgainHint,
+  NO_HOUSEHOLD_COPY.checkAgain,
+  NO_HOUSEHOLD_COPY.wrongAccount,
+  NO_HOUSEHOLD_COPY.nextBefore + NO_HOUSEHOLD_COPY.nextLink + NO_HOUSEHOLD_COPY.nextAfter,
+];
 
 afterEach(() => {
   cleanup();
@@ -156,11 +173,26 @@ describe('Home shows household setup only to an invited adult with no group', ()
     expect(headings()).toEqual([ONBOARDING_COPY.setup.heading]);
     expect(screen.getByRole('button', { name: ONBOARDING_COPY.setup.create })).toBeTruthy();
     expect(page()).not.toContain(NO_HOUSEHOLD_COPY.subhead);
+    for (const line of NO_GROUP_LINES) expect(page()).not.toContain(line);
     expect(document.querySelectorAll(`#${SIGNED_IN_AS_ID}`)).toHaveLength(1);
     const signOut = screen.getByRole('button', { name: SIGN_OUT_COPY.action });
     expect(line?.parentElement?.contains(signOut)).toBe(true);
     expect(describedBy).toBe(`${SIGNED_IN_AS_ID} ${SIGN_OUT_CONSEQUENCE_ID}`);
     expect((await generateMetadata()).title).toBe(ONBOARDING_COPY.setup.heading);
+  });
+
+  it('on setup the footer’s privacy notice opens in a new tab and says so; elsewhere it does not', async () => {
+    const notice = () =>
+      within(screen.getByRole('contentinfo')).getByRole('link', { name: /^Privacy notice/ });
+    await home({ address: LIVE_ADDRESS, eligible: true });
+    expect(notice().textContent).toBe(opensInNewTab(FOOTER_COPY.privacy));
+    expect(notice().getAttribute('target')).toBe('_blank');
+    expect(notice().getAttribute('rel')).toBe('noopener');
+    expect(notice().getAttribute('href')).toBe(PRIVACY_PATH);
+    cleanup();
+    await home({ address: LIVE_ADDRESS, eligible: false });
+    expect(notice().textContent).toBe(FOOTER_COPY.privacy);
+    expect(notice().hasAttribute('target')).toBe(false);
   });
 
   it('Create sends the page’s own clientId, the name and the ticked 13+ statement to the real action', async () => {
@@ -175,6 +207,28 @@ describe('Home shows household setup only to an invited adult with no group', ()
       name: HOUSEHOLD_DEFAULT_NAME,
       audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
     });
+  });
+
+  it('a refresh of Home keeps the typed name, and Create still sends the first clientId', async () => {
+    setupHouseholdAction.mockResolvedValue({ ok: false, reason: SETUP_PUBLIC_REFUSAL.retry });
+    const { view } = await home({ address: LIVE_ADDRESS, eligible: true });
+    fireEvent.change(screen.getByRole('textbox', { name: ONBOARDING_COPY.setup.nameLabel }), {
+      target: { value: 'Home team' },
+    });
+    view.rerender(await ProfilePickerPage());
+    tickAndCreate();
+    await screen.findByRole('group', { name: ONBOARDING_COPY.setup.retry });
+
+    // And after a failed save. Each render mints another id; the mounted screen keeps its own.
+    view.rerender(await ProfilePickerPage());
+    fireEvent.click(screen.getByRole('button', { name: ONBOARDING_COPY.setup.create }));
+    expect(setupHouseholdAction).toHaveBeenCalledTimes(2);
+    const [first, second] = setupHouseholdAction.mock.calls.map(([input]) =>
+      setupHouseholdSchema.parse(input),
+    );
+    expect(first?.name).toBe('Home team');
+    expect(second).toEqual(first);
+    await screen.findByRole('group', { name: ONBOARDING_COPY.setup.retryAgain(2) });
   });
 
   it('after a refused clientId, the next load of Home sends a new one', async () => {
@@ -203,6 +257,7 @@ describe('Home shows household setup only to an invited adult with no group', ()
   it('no group and no eligible invitation: the no-group state, with no setup form', async () => {
     await home({ address: LIVE_ADDRESS });
     expect(headings()).toEqual([NO_HOUSEHOLD_COPY.heading]);
+    for (const line of NO_GROUP_LINES) expect(page()).toContain(line);
     expect(screen.queryByRole('button', { name: ONBOARDING_COPY.setup.create })).toBeNull();
     expect((await generateMetadata()).title).toBe(NO_HOUSEHOLD_COPY.heading);
   });

@@ -49,7 +49,7 @@ import {
   PREVIEW_PROGRAM_VIEWS as VIEWS,
   type PreviewSelection,
 } from './preview-registry';
-import { EDITOR_WEIGHTS, SETUP_SEEDS, STARTER_SEEDS } from './preview-seeds';
+import { EDITOR_WEIGHTS, LONG_LIST_WEIGHTS, SETUP_SEEDS, STARTER_SEEDS } from './preview-seeds';
 
 /**
  * Mounts one screen with one named fixture and the fakes, exactly as a real route mounts it with
@@ -94,7 +94,13 @@ function PreviewScreen({ screen, fixture, failNext }: PreviewSelection) {
       const facts = isPendingView(fixture) ? pendingProgramFacts(fixture) : undefined;
       return (
         <ProgramsPreview
-          seed={{ ...BUILDER, programs: previewHouseholdOf(fixture, program), program, facts }}
+          seed={{
+            ...BUILDER,
+            programs: previewHouseholdOf(fixture, program),
+            program,
+            facts,
+            weights: fixture === 'starter-stand-in' ? LONG_LIST_WEIGHTS : EDITOR_WEIGHTS,
+          }}
           failNext={failNext}
         >
           {(state, actions) =>
@@ -164,7 +170,7 @@ function named<T>(fixtures: Record<string, T>, name: string): T {
 }
 
 /** What the day screen's picker lists: the builder's picker fixture (crossing 3; chunk 3a's R3). */
-const DAY_PICKER = { options: pickerOptions } as const;
+const loadDayItems = async () => ({ options: pickerOptions });
 
 /** What every builder screen's fake starts from: the prototype's Programs list and its catalog. */
 const BUILDER: FakeProgramState = {
@@ -319,7 +325,7 @@ function DayPreview({ selection }: { selection: PreviewSelection }) {
       <DayScreen
         plan={plan}
         actions={fake.actions}
-        picker={DAY_PICKER}
+        loadItems={loadDayItems}
         howTo={previewHowTo}
         copiesReps
       />

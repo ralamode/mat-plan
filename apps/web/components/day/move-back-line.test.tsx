@@ -148,6 +148,33 @@ describe('a plain Move back (the move left a day that is not the workout’s fir
     expect(refresh).toHaveBeenCalled();
   });
 
+  it('a Move back that found it already there says so, not that this tap did it', async () => {
+    const p = plan();
+    show(p, later(p), [
+      { ok: true, fromDay: p.day, toDay: later(p) },
+      { ok: true, fromDay: p.day, toDay: p.day },
+    ]);
+    await tap('Move Conditioning');
+    await tap(DAY_COPY.moveBackLabel('today'));
+    expect(document.activeElement).toBe(
+      group(DAY_COPY.moveLine.backElsewhere('Conditioning', p.day, p.today)),
+    );
+    expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
+  });
+
+  it('Move back’s answer, still open after midnight, is said again for the new day', async () => {
+    const p = plan();
+    const { rerender } = show(p, later(p), [
+      { ok: true, fromDay: p.day, toDay: later(p) },
+      { ok: true, fromDay: later(p), toDay: p.day },
+    ]);
+    await tap('Move Conditioning');
+    await tap(DAY_COPY.moveBackLabel('today'));
+    expect(group('Conditioning is back today.')).toBeTruthy();
+    rerender({ ...p, today: addDays(p.today, 1) });
+    expect(group('Conditioning was moved back to yesterday.')).toBeTruthy();
+  });
+
   it('a dropped Move back keeps the button and its attempt, and says so', async () => {
     const p = plan();
     const { sent } = show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
@@ -467,6 +494,42 @@ describe('DAY_COPY.moveLine says its days as a sentence does', () => {
     );
     expect(DAY_COPY.moveLine.already('Heavy B', DATE, TODAY)).toBe(
       'Heavy B is already set for Thu, Dec 17. Nothing changed.',
+    );
+  });
+
+  // A missed workout's Move back goes to a day before today, and a line can stay open past midnight.
+  it('a day before today: never "is back yesterday" or "set for yesterday"', () => {
+    const YESTERDAY = '2026-12-13';
+    const { back, backElsewhere, already, started, notDue, moved } = DAY_COPY.moveLine;
+    expect(back('Heavy B', YESTERDAY, TODAY)).toBe('Heavy B was moved back to yesterday.');
+    expect(back('Heavy B', '2026-12-12', TODAY)).toBe('Heavy B was moved back to Sat, Dec 12.');
+    expect(backElsewhere('Heavy B', YESTERDAY, TODAY)).toBe(
+      'Heavy B was already moved back to yesterday. Nothing changed.',
+    );
+    expect(already('Heavy B', YESTERDAY, TODAY)).toBe(
+      'Heavy B was already set for yesterday. Nothing changed.',
+    );
+    expect(started('Heavy B', YESTERDAY, TODAY)).toBe(
+      'Heavy B has been started, so it stays on yesterday.',
+    );
+    expect(notDue('Heavy B', YESTERDAY, TODAY, TODAY)).toBe(
+      'Heavy B is no longer planned for yesterday, so it stays set for today.',
+    );
+    expect(notDue('Heavy B', TODAY, YESTERDAY, TODAY)).toBe(
+      'Heavy B isn’t due today any more, so it stays on yesterday.',
+    );
+    expect(moved('Heavy B', YESTERDAY, TODAY, TODAY)).toBe(
+      'Moved Heavy B from yesterday to today.',
+    );
+  });
+
+  // Already there: another phone, or this one's own move that landed after Cancel. Never who.
+  it('backElsewhere: it was already there, and nothing changed', () => {
+    expect(DAY_COPY.moveLine.backElsewhere('Heavy B', TODAY, TODAY)).toBe(
+      'Heavy B is already back today. Nothing changed.',
+    );
+    expect(DAY_COPY.moveLine.backElsewhere('Heavy B', DATE, TODAY)).toBe(
+      'Heavy B is already back on Thu, Dec 17. Nothing changed.',
     );
   });
 
