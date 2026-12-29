@@ -85,6 +85,15 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Proposed fix:** S1 moves the rule beside the training day in `packages/shared`, and both read it.
 - **Severity:** low.
 
+### The archive action spells `not_owner` itself (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `apps/web/app/p/profile-actions.ts` compares with the literal, while the DAL answers
+  with `NOT_OWNER` (`packages/shared/src/caller-words.ts`). The module's imports are pinned in
+  `apps/web/test/server-actions.json`, so importing the word there is a change the maintainer releases.
+- **Impact:** none today: the union types the literal, so a renamed word fails the typecheck.
+- **Proposed fix:** import the word, and pin it, the next time that action's imports change.
+- **Severity:** low.
+
 ### A day's facts allow two picked versions of one workout (added 2026-12-29, the streak shapes' review)
 
 - **What & why it's debt:** `dayFactsSchema` (`packages/shared/src/streak/facts.ts`) takes two versions both
