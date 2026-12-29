@@ -96,6 +96,7 @@ are drafted for them, with the inventory's matching lines. **This PR does not me
 | File                                                                                                         | Change                                                                |
 | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
 | `packages/shared/src/program/limits.ts`, `day-shapes.ts`, `writes.ts`; `clear-day-shapes.ts`                 | the cap, the word, `pastLimit`, the docblocks that said none is added |
+| `packages/db/src/writers/ownership.ts`                                                                       | `lockProfileExclusive`: the lock and its timeout, in one place        |
 | `packages/db/src/writers/day/row-steps.ts`                                                                   | `openProfileExclusive`                                                |
 | `packages/db/src/queries/day/extras.ts`                                                                      | `roomForExtras`                                                       |
 | `packages/db/src/writers/day/extras.ts`                                                                      | the cap in Add and Undo                                               |
@@ -172,3 +173,8 @@ _Re-check (2026-12-29): each lens read the fixes to its own findings._
 - **External P1, held at P2:** Restore all does not read "archived" under its lock. `main` has the same
   gap and the entries stay in the household. Filed.
 - **External P1:** the notice. Already a condition of the merge (§ Words).
+
+**Re-check of the fixes (at `41f01b197`): correctness.** The P1 is closed; 0 P0, 0 P1, 2 P2, both fixed:
+`lockProfileExclusive` is published by the package, so the import pins now refuse it in `apps/web`; and
+the guides and the table above name where the lock lives. Mutation 1124 is re-cut to keep its count and
+ignore the answer, so it reaches the proof it is for.

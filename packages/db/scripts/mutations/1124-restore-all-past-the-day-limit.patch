@@ -6,7 +6,7 @@ diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
  
      const extras = cleared.filter((r) => r.isExtra);
 -    const fits = extras.slice(0, await roomForExtras(tx, athlete.id, args.day));
-+    const fits = extras;
++    const fits = extras.slice(0, (await roomForExtras(tx, athlete.id, args.day)) + extras.length);
      const ids = [...cleared.filter((r) => !r.isExtra), ...fits].map((r) => r.publicId);
      return {
        items: await restoreHidden(tx, { ...args, entryPublicIds: ids }),

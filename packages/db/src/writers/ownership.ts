@@ -19,7 +19,8 @@ import type { HouseholdScope, OwnerScope } from '../scope';
 import { setLocalLockTimeout, type Executor } from './executor';
 
 /**
- * The ownership predicates every guarded write shares (V1-24 PR 1b; household-scoped since TEN-1 1b).
+ * The ownership predicates every guarded write shares (V1-24 PR 1b; household-scoped since TEN-1 1b),
+ * and the one exclusive lock on an athlete (`lockProfileExclusive`).
  *
  * ## Why these are named rather than re-typed
  *

@@ -533,7 +533,8 @@ same way, except:
       athlete's exclusive lock: Add, Undo, and Restore all (`restoreClear`, which brings back what fits:
       [delete-and-restore.md](./delete-and-restore.md)). A new write that puts an extra on a day does
       the same, or two phones pass the limit together. A replay is answered before the count, so a retry
-      of the 70th is never refused. Mutations 1122 to 1125; the locks are pinned from source, and raced
+      of the 70th is never refused. All three lock through `lockProfileExclusive` (`ownership.ts`), which
+      bounds the wait (mutation 1129). Mutations 1122 to 1125; the locks are pinned from source, and raced
       on two connections (1126 to 1128), each write against its own kind: against an Add, whose lock is
       exclusive, a write that had lost its own would still wait.
     - **What a type takes is `extraAmountFits`** (`packages/shared`), which holds a quantity to its
