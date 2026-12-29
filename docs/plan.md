@@ -2921,12 +2921,13 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
 - **MEMBER-1 — a correction that removes an adult from a group.** _(maintainer, 2026-12-23: its own
   row, built before inviting is turned on.)_ Today no correction removes a membership (`MANUAL-1` row
   A4). Run by hand, dry run first, when an admin asks for another adult to be removed or an adult asks
-  to leave. No plan yet; what it must do is in
+  to leave. **Plan:** [member-1-remove-an-adult.md](./plans/member-1-remove-an-adult.md), from
   [the join plan](./plans/beta1-join.md) § J9.
   - **Acceptance:** the adult loses access at once; every invite they sent ends, here and at Clerk; a
     deletion request they made is cancelled; the group's data stays; there is a written rule for two
     admins who each ask to remove the other.
-  - **Gates:** `JOIN-1`'s last PR, and "Widen to 3–5".
+  - **Gates:** `JOIN-1`'s last PR needs this row's PRs 1 to 3; `DEL-1`'s PR 6 needs its PR 4; "Widen to
+    3–5" needs the whole row.
   - **Not here:** removing or leaving in the app (gate 2).
 
 <a id="del-1"></a>
