@@ -74,8 +74,8 @@ Read at `c8ad6fad1`.
 - **It is dated that day and marked late,** on the set, and on the session if this write made it. The set's row says "added late".
 - **Fixing one (H3a)** is the old-day Change, un-tick and re-tick of a program row, for any set of the program on those days. They need neither S2 nor `dayFinal`: no such day has settled.
 - **A re-tick brings back the same set:** its number, unless another was typed, and its late or on-time mark as it was. It works whether or not the workout was due, and it is never `addForgottenSets`.
-- **An un-tick says what it did,** with focus still on the row: "Set 3 un-ticked. Tue, Jan 5 now counts as missed. Tick it again by the end of Tue, Jan 12." The date is the server's. After it, the set stays un-ticked until R8.
-- _Reading: neither is a Delete or a restore, which the amendment holds until the notice changes. The notice's owner confirms it and agrees the words H4 adds: sets can be added up to seven days late and are marked, and an un-ticked set's numbers are kept, hidden. H4 waits for that._
+- **An un-tick says what it did,** with focus still on the row: "Set 3 un-ticked. Tue, Jan 5 now counts as missed. Tick it again by the end of Tue, Jan 12." The date is the server's. After it, the set stays un-ticked until R8, and the first clean-up erases it if it is more than 30 days old by then.
+- _Reading: neither is a Delete or a restore, which the amendment holds until the notice changes. The notice's owner confirms it and agrees the words H4 adds: sets can be added up to seven days late and are marked, and an un-ticked set's numbers are kept, hidden, until the clean-up. H4 waits for that._
 - **A settled day inside the open window is a defect,** so the write rolls back, answers `retry` and reports a fixed message with no id and no day.
 - **What it does to the streak is said** after saving, from S1's read: the day counts now, or what is still owed. For a group with no streak yet, or with streaks hidden, it says only that the sets are saved.
 
@@ -126,8 +126,8 @@ From R8, H9's screens are the first time every past day can be changed, so its w
 
 - **Each set, activity and weigh-in opens a sheet** with its numbers, **Save** and **Delete** (**Un-tick** for a program set in its first seven days). Before R8 only H4's rows open.
 - **The delete sheet** is a step in the sheet already open:
-  - "Delete set 3 of Goblet squat?", then whose, which day and the numbers;
-  - the streak. While the day is open: "Tue, Jan 5 will count as missed. The streak goes from 12 days to 3. Put it back by the end of Tue, Jan 12 for the day to count again." Once settled: "This day's streak result is final, so this doesn't change it." **That date is the server's, never the day plus seven,** and is not the 30-day one;
+  - "Delete this walk?", or "Delete set 3 of Goblet squat?" once its seven days are over, then whose, which day and the numbers;
+  - the streak. While the day is open, for a walk or an extra: "Tue, Jan 5 will count as missed. The streak goes from 12 days to 3. Put it back by the end of Tue, Jan 12 for the day to count again." Once settled: "This day's streak result is final, so this doesn't change it." **That date is the server's, never the day plus seven,** and is not the 30-day one;
   - "Any adult in the group can put it back until Mon, Feb 8. Then it is erased."
   - for a last set, that the workout and its notes leave History and come back with it;
   - from R9 on, "Admins can see whose sign-in deleted it.";

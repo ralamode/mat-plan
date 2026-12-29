@@ -108,7 +108,7 @@ The old-day writer starts in one helper, `openOldDay`, built by H3a with capture
 **The locks: one athlete, one queue.** One person un-ticks the last set while another ticks the next. Without a lock, a live set could end up in a deleted session, out of every read. So:
 
 - **The mode goes by the action, and the step that takes the lock is told which.** It is never taken twice.
-  - `FOR NO KEY UPDATE`: un-tick, delete, clear, restore, restore all, the purge, the account's clear, and every old-day writer.
+  - `FOR NO KEY UPDATE`: un-tick, delete, clear, a blank weigh-in or practice, a removed extra, restore, restore all, the purge, the account's clear, and every old-day writer.
   - `FOR SHARE`, as now: a ✓, a re-tick, a Change, a new weigh-in, practice, extra, unplanned set or activity, on today or yesterday.
 - **So two phones logging still don't wait for each other,** and an un-tick waits for the ✓s in flight.
 - **A ✓ may bring back a session or its own un-ticked entry under `FOR SHARE`.** That is safe because no one can be hiding meanwhile. It uses one guarded `UPDATE … WHERE deleted_at IS NOT NULL`, and a second finds it live.
@@ -212,15 +212,15 @@ In this order, and each is checked before the next:
 - **The full-copy procedure** in the runbook gains the columns in R1's PR and the role rule in R9's.
 - **A backup keeps an erased record for up to 7 days,** as the notice says of every deletion.
 
-**Words proposed for the notice,** for its owner and the maintainer. Each paragraph is published with the step that makes it true, and says "on or after", since a date can slip. R8a publishes the first and the third:
+**Words proposed for the notice,** for its owner and the maintainer. **R8a publishes all three, so adults hear about "who deleted it" before any of it is stored,** as the amendment asks. Each says "on or after", since a date can slip:
 
-> **On or after [date],** when you delete something that was logged, its numbers leave the app and the download at once. The day still shows that something was deleted there. Anyone in your group can put it back for 30 days, or an admin for an archived athlete. After that we erase it, usually within a couple of days. A database backup can hold it for up to 7 more days.
+> **On or after [date],** when you delete something that was logged, its numbers leave the app and the download at once. The day still shows that something was deleted there. Anyone in your group can put it back for 30 days. After that we erase it, usually within a couple of days. A database backup can hold it for up to 7 more days.
 >
 > **On or after [R9's date],** we also keep which sign-in deleted it, until it is put back or erased. Admins have a list of what is waiting to be erased, with that person's role and the day they joined, never an email address. Someone using a signed-in phone counts as that sign-in.
 >
 > **What changed:** until now a deleted record stayed in our database until the athlete or the group was deleted. In the first clean-up, on or after [date], we erase the ones deleted more than 30 days before it. Newer ones can be put back until their 30 days end, a cleared weigh-in or practice included.
 
-- **Putting back works from the day the erasing starts,** because H9 is already in production and R8 shows it. **For an archived athlete it needs H10's list.** If R9 is still waiting then, that list ships without "who", its PR adds "Admins have a list of what is waiting to be erased" to the notice, and R9 adds the rest.
+- **Putting back works from the day the erasing starts,** because H9 is already in production and R8 shows it. **For an archived athlete it needs H10's list,** so until H10 ships the first paragraph adds "An archived athlete has to be restored first." If R9 is still waiting when H10 ships, the list has no "who", and H10 moves the sentence about the list into the first paragraph.
 - **An emailed full copy** can hold an erased record for longer than 7 days, in the operator's mailbox as well as the reader's. R8a adds sent copies to the weekly mailbox clean-up, and the notice says a copy someone asked for is theirs to keep or delete.
 - **The sentence that workout names and notes stay until the athlete or group is deleted** goes with R8.
 
@@ -265,7 +265,7 @@ In this order, and each is checked before the next:
 
 4. **Forgotten sets before S2?** **Recommended: yes,** now that a wrong one can be fixed or un-ticked in the same seven days. Without H3a the answer would be no: a mistyped weight would stay for weeks and be offered again as last time's.
 5. **May the purge skip `bringUpToDate`?** **Recommended: yes.** See its authority.
-6. **Who builds** the first scheduled run (recommended: S3), the account's erasure, and CD5's run? **R1 waits for CD5's run, so everything here but H1 and H2 does too.** R9 waits for the account's erasure, and LG7's "who" with it.
+6. **Who builds** the first scheduled run (recommended: S3), the account's erasure, and CD5's run? **R1 waits for CD5's run, so everything here but H1 and H2 does too, the switch (R8) included.** R9 waits for the account's erasure, and LG7's "who" with it.
 
 ## Review-response log
 
@@ -304,7 +304,7 @@ In this order, and each is checked before the next:
 > Panel cost: db-safety 117k · 5m, correctness 133k · 5m, privacy 106k · 3m, security 98k · 2m, ux 83k · 1m.
 > Models: as round 1, at medium effort.
 
-Every P0 is closed. What was still open or new, for both parts:
+Every P0 is closed, and the outside reader confirmed its own four at `8964d8753`. What was still open or new, for both parts:
 
 | #   | Finding (short)                                                                                                   | Verdict             | Resolution                                                              |
 | --- | ----------------------------------------------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------- |
@@ -316,6 +316,7 @@ Every P0 is closed. What was still open or new, for both parts:
 | C6  | H6 adds Remove to practice while the notice says there is no Delete button (privacy)                              | **accepted**        | H6 changes that sentence                                                |
 | C7  | R1's links, their locks and the erasure graph; H8b's header; the lock list (db)                                   | **accepted**, at P2 | In each place                                                           |
 | C8  | Gaps in "Waits for", the midnight hand-off, and smaller wording (correctness, ux, security)                       | **accepted**, at P2 | In each place                                                           |
+| C9  | From the second re-check: "who deleted" was announced only as it began to be stored (privacy)                     | **accepted**        | R8a publishes all three paragraphs                                      |
 
 ### `ID-1`'s six keep-open items
 
