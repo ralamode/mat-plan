@@ -193,7 +193,7 @@ In this order, and each is checked before the next:
 
 ### Who deleted it
 
-- **`deleted_by` is a link to the person's row in the group** (`household_members`), as `workout_moves.moved_by` is, and not a copy of the sign-in's id. It gives the role and the joined day directly, and "no longer in the group" is that row's ended state. It may be empty, clears itself if that row is erased (`ON DELETE SET NULL`), and has a small index covering only rows that hold one. The amendment says "which login"; this is a reading of it for the maintainer.
+- **`deleted_by` is a link to the person's row in the group** (`household_members`), as `workout_moves.moved_by` is, and not a copy of the sign-in's id. It gives the role and the joined day directly, and "no longer in the group" is that row's ended state. It may be empty, clears itself if that row is erased (`ON DELETE SET NULL`), and has a small index covering only rows that hold one. The amendment says "which login"; this reading of it is settled (decision 3 below).
 - **Written by the statement that hides,** in all of these: delete, un-tick, clear, a blank weigh-in or practice, a deleted extra, and the session with its last record. One helper returns the columns to set, and `no-bare-unhide.test.ts` gains its twin: no other place may set `deleted_at` on an entry or a session, except the purge's step 2.
 - **A repeat keeps the first name and the first 30 days.** Every un-hide clears it, through `UNHIDE`, **from R3a on.** If storing and clearing shipped together, the app one deploy back would un-hide without clearing, and the check would refuse the ✓.
 - **An operator's correction stores none,** and shows as "Not recorded". So does a record the older app hides during R9's deploy.
@@ -253,15 +253,15 @@ In this order, and each is checked before the next:
 - Erasing on request before 30 days. That stays the runbook's.
 - Purging anything that isn't a logged record.
 
-## Open questions
+## Decisions and open questions
 
-**For the maintainer:**
+**Settled** _(maintainer, 2026-12-29)_**:**
 
-1. **Who may put back an archived athlete's record?** The owners' list has to offer it. **Recommended: any adult,** as the amendment says of every restore. The writer opens a restore, of one record or a cleared day, and still refuses the rest. Only the list shows the button. **What it means:** a record put back can't be deleted again until an admin restores the athlete, so any adult can undo an admin's delete there and the record is kept.
-2. **Does Clear this day reach older days?** **Recommended: yes, for training only,** with the word `clear` typed, as the approved prototype has it. A weigh-in has a Delete of its own. Today's Clear changes from "everything" to "training" with it, at R8.
-3. **`deleted_by` as a link to the person's row in the group.** **Recommended: yes.** It avoids a second copy of a sign-in's id on every deleted record.
+1. **Any adult may put back an archived athlete's record,** as the amendment says of every restore. The owners' list offers it, and only the list shows the button. The writer opens a restore, of one record or a cleared day, and still refuses the rest. **What it means:** a record put back can't be deleted again until an admin restores the athlete, so any adult can undo an admin's delete there and the record is kept.
+2. **Clear this day reaches older days, and removes training only,** with the word `clear` typed, as the approved prototype has it. A weigh-in has a Delete of its own. Today's Clear changes from "everything" to "training" with it, at R8.
+3. **`deleted_by` is a link to the person's row in the group.** It avoids a second copy of a sign-in's id on every deleted record.
 
-**For the spec's owner:**
+**Open, for the spec's owner:**
 
 4. **Forgotten sets before S2?** **Recommended: yes,** now that a wrong one can be fixed or un-ticked in the same seven days. Without H3a the answer would be no: a mistyped weight would stay for weeks and be offered again as last time's.
 5. **May the purge skip `bringUpToDate`?** **Recommended: yes.** See its authority.
@@ -295,7 +295,7 @@ In this order, and each is checked before the next:
 | A15    | Three holes in the order of answers (correctness)                                             | **accepted**        | § What "30 days" means                                                                      |
 | A16    | Five proofs that could not fail (correctness)                                                 | **accepted**        | § Tests, rewritten                                                                          |
 | A17    | The scanner misses `src/purge` (Codex)                                                        | **accepted**        | Added to its folders                                                                        |
-| A18    | Who may restore an archived athlete's record (security)                                       | **accepted**        | Any adult; open question 1                                                                  |
+| A18    | Who may restore an archived athlete's record (security)                                       | **accepted**        | Any adult; decision 1                                                                       |
 | A19    | CD5 has no harness (correctness)                                                              | **accepted**        | R1 waits for it; the spec's owner names a builder                                           |
 | A20    | Who deleted should be shown as "Admins can see whose sign-in" before R9 (privacy)             | **accepted**, at P2 | Part 2's delete sheet says it from R9 on                                                    |
 

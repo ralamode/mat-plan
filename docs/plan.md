@@ -2097,7 +2097,7 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/plans/beta1-g2-f0-contract.md](./plans/beta1-g2-f0-contract.md). Chunk S1's plans, twenty pull requests:
   [each day's plan is kept](./plans/beta1-g2-s1a-days-kept.md), then
   [a number on Today](./plans/beta1-g2-s1b-number-on-today.md).
-  Chunk S3's plans, twenty pull requests:
+  Chunk S3's plans, twenty-four pull requests:
   [deleting, restoring and erasing](./plans/beta1-g2-s3a-delete-and-restore.md), then
   [History and what was forgotten](./plans/beta1-g2-s3b-history-and-old-days.md).
 

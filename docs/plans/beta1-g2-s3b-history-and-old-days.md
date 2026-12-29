@@ -148,7 +148,7 @@ From R8, H9's screens are the first time every past day can be changed, so its w
 - **Who** is "Signed in: Admin, joined Dec 3", "Someone no longer in the group", or "Not recorded". The read makes those words, and a test searches the page's payload for the login, a value and a note.
 - **Soonest to go first, 50 a page,** with **Show more**. The cursor is the delete's token and the public id.
 - **Restoring from here** uses the day page's action, with that record's day. The row stays, its button becomes the result, and focus goes to that text, so a repeated Enter never restores the next person's record.
-- **An archived athlete's record** can be put back here (part 1, open question 1). The row says "Athlete One (archived)". Afterwards: "Restored to Tue, Mar 3. They are archived, so to change or delete it, restore them in Group settings." If its place is taken, it says that and links to the same setting.
+- **An archived athlete's record** can be put back here (part 1, decision 1). The row says "Athlete One (archived)". Afterwards: "Restored to Tue, Mar 3. They are archived, so to change or delete it, restore them in Group settings." If its place is taken, it says that and links to the same setting.
 - **What an operator's correction hid** shows as "Not recorded" with Restore, since nothing marks it. A correction that must not be undone has to erase.
 
 ## Screens and access
