@@ -349,8 +349,10 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Impact:** bytes on every first load; no correctness risk. Some ARE parsed on the client today
   (`editor-draft.ts`, `item-picker.tsx` parse with input schemas), so those keep a client import.
 - **Proposed fix:** measure first (`next build --analyze`); move the schemas no client parses to
-  `/program/writes` with their types left in the barrel; shrink `FAM1_WRITES_IN_THE_BARREL` in
-  `packages/shared/src/program/read-shapes.test.ts`, which freezes the list until then.
+  `/program/writes` with their types left in the barrel; shrink
+  `WRITES_ALREADY_IN_THE_BARREL` in `packages/shared/src/program/read-shapes.test.ts`, which freezes the
+  list until then. The same list holds nine older practice, hide and clear schemas (`practice-shapes.ts`,
+  `hide.ts`, `clear-day-shapes.ts`), owed the same measurement.
 - **Severity:** low.
 
 ### `/settings` ships without zod only because the bundler drops unused barrel modules; no guard holds it (added 2026-12-01, shared `sideEffects: false`) — ✅ CLOSED 2026-12-04

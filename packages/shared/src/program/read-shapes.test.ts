@@ -4,6 +4,7 @@ import { join, sep } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import * as catalogOption from '../catalog/option';
 import * as clearDayShapes from '../clear-day-shapes';
 import * as hide from '../hide';
 import * as sharedRoot from '../index';
@@ -64,10 +65,12 @@ const namesOf = (schema: z.ZodType) => schemaPropertyNames(jsonOf(schema));
  * the schedule write rules, nor `program/weight-check` and
  * `program/kept-weights-form` (chunk 9 plan R19, R20), nor `program/starters` (chunk 2w 2w10), listed
  * because each is a `./program/*` subpath and so a schema added there is held. The three older ones beside
- * `program/` (`hide`, `practice-shapes`, `clear-day-shapes`) joined in Beta 1 gate 2, F0. A module added
+ * `program/` (`hide`, `practice-shapes`, `clear-day-shapes`) and the movement library's two reads
+ * (`catalog/option`) joined in Beta 1 gate 2, F0. A module added
  * to the contract is added here once; the walk below fails on one that is not.
  */
 const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
+  'catalog/option': catalogOption,
   'clear-day-shapes': clearDayShapes,
   hide,
   'practice-shapes': practiceShapes,
@@ -101,10 +104,6 @@ const NOT_THE_CONTRACT: Record<string, { why: string; schemas: readonly string[]
   'catalog/entry': {
     why: 'the movement library’s own records',
     schemas: ['catalogInstructionsSchema', 'catalogMediaSchema', 'catalogMovementSchema'],
-  },
-  'catalog/option': {
-    why: 'the movement library, as the picker reads it',
-    schemas: ['listedItemsSchema', 'catalogHowToSchema'],
   },
   'catalog/vocabulary': {
     why: 'lists of words',
@@ -166,7 +165,7 @@ const NOT_THE_CONTRACT: Record<string, { why: string; schemas: readonly string[]
     schemas: ['routineKeySchema', 'routineItemSchema', 'routineConfigSchema'],
   },
   sessions: { why: 'lists of words', schemas: ['sessionTypeSchema', 'sessionStatusSchema'] },
-  strength: { why: 'the older strength form’s set', schemas: ['numericSetSchema'] },
+  strength: { why: 'a building block: a rep count', schemas: ['numericSetSchema'] },
   text: { why: 'a building block: a note as text', schemas: ['freeTextNoteSchema'] },
   units: { why: 'lists of words', schemas: ['unitDimensionSchema', 'unitSchema'] },
 };
@@ -216,9 +215,13 @@ describe('every module of the package that exports a schema is accounted for', (
     expect([...modules.keys()]).toEqual(
       expect.arrayContaining(['index', 'hide', 'program/writes', 'catalog/entry']),
     );
-    // 🔴 A name here is a schema no proof in this file sees. Add its module to `CONTRACT_MODULES` and
-    // the schema to `contract-schemas.ts`, or say in `NOT_THE_CONTRACT` why it is not the contract.
-    expect(unaccounted(modules)).toEqual([]);
+    // 🔴 A name here is a schema no proof in this file sees.
+    expect(
+      unaccounted(modules),
+      'What an action takes or a screen receives: add its module to CONTRACT_MODULES and the schema to ' +
+        'contract-schemas.ts, on its own subpath and not in the root barrel. Only a list of words, a seed ' +
+        'row, a building block or an older form goes in NOT_THE_CONTRACT, with the reason.',
+    ).toEqual([]);
   });
 
   it('finds a new module’s schema, and one added to a listed module (control)', () => {
@@ -238,9 +241,17 @@ describe('every module of the package that exports a schema is accounted for', (
       expect(exported, module).toEqual(expect.arrayContaining([...schemas]));
     }
     // Nothing is both: a registered schema cannot also be called not the contract.
-    const registered = new Set(CONTRACT_SCHEMAS.map((entry) => entry.name));
-    const listed = Object.values(NOT_THE_CONTRACT).flatMap(({ schemas }) => schemas);
-    expect(listed.filter((name) => registered.has(name))).toEqual([]);
+    // By the schema itself, so another name does not hide it. `uuidSchema` is the one that is both: the
+    // contract's `lowerCaseUuidSchema` is an alias of it (`program/pieces.ts`).
+    const registered = new Set<unknown>(CONTRACT_SCHEMAS.map((entry) => entry.schema));
+    const listed = Object.entries(NOT_THE_CONTRACT).flatMap(([module, { schemas }]) =>
+      schemas.map((name) => ({ name, schema: modules.get(module)?.[name] })),
+    );
+    expect(listed.filter(({ schema }) => registered.has(schema)).map(({ name }) => name)).toEqual([
+      'uuidSchema',
+    ]);
+    // An answer is the contract's, whatever reason is given.
+    expect(listed.filter(({ name }) => name.endsWith('ResultSchema'))).toEqual([]);
   });
 });
 

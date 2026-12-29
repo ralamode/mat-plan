@@ -1,6 +1,8 @@
 import type { z } from 'zod';
 
 import { CURRENT_AUDIENCE_STATEMENT_VERSION } from '../audience-statement';
+import { CATALOG_FIXTURE } from '../catalog/fixture';
+import { catalogHowToOf, catalogHowToSchema, listedItemsSchema } from '../catalog/option';
 import { ACTIVITY_TYPE_KEYS } from '../catalog-activity-types';
 import {
   CLEAR_DAY_CONFIRM_WORD,
@@ -212,6 +214,10 @@ const aPrescription = present(
 );
 const aCard = present(heavyADraft.items[0], 'heavy-a-draft has no card');
 const aProgram = present(programsList[0], 'programs-list has no program');
+const aHowTo = present(
+  CATALOG_FIXTURE.map(({ slug }) => catalogHowToOf(CATALOG_FIXTURE, slug)).find(Boolean),
+  'the test library has no movement with instructions',
+);
 
 const A_QUANTITY = { slot: QUANTITY_SLOT.primary, unit: 'lb', value: 25 } as const;
 const aKeptWeight = {
@@ -255,6 +261,25 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
   },
   { name: 'programListSchema', schema: programListSchema, class: 'read', example: programsList },
   { name: 'programViewSchema', schema: programViewSchema, class: 'read', example: familyProgram },
+  // What `GET /programs/items` and `GET /programs/how-to/[optionId]` answer.
+  {
+    name: 'listedItemsSchema',
+    schema: listedItemsSchema,
+    class: 'read',
+    example: {
+      options: [
+        {
+          publicId: AN_ITEM,
+          owner: 'household',
+          name: 'Grip',
+          trackingType: TRACKING_TYPE.check,
+          unitDefault: null,
+          isBodyweight: false,
+        },
+      ],
+    },
+  },
+  { name: 'catalogHowToSchema', schema: catalogHowToSchema, class: 'read', example: aHowTo },
 
   // Inputs
   // Also what the workout editor LOADS. Its `workoutClientId` and `prescriptionClientId` are the
