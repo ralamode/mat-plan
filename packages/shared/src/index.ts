@@ -56,4 +56,5 @@ export * from './programming';
 // the actions interfaces). Its prescribed-text renderer and its fixtures are subpaths, not this barrel.
 export * from './program';
 // MOV-1 (Beta 1 G1b PR 8.5): the words a rename answers with. Its schemas are `/program/writes`.
+export * from './caller-words';
 export * from './movement-rename-words';

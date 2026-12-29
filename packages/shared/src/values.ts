@@ -37,6 +37,8 @@ export {
   SETUP_PUBLIC_REFUSALS,
 } from './setup-shapes';
 export type { RenameHouseholdRefusal, SetupPublicRefusal } from './setup-shapes';
+// What a write answers about the caller (Beta 1 gate 2): not an Admin, or not signed in lately enough.
+export { CONFIRM_AGAIN, NOT_OWNER } from './caller-words';
 // The adult's 13+ statement (13+ PR 3, `a13m`): the setup and join screens show the current
 // version's wording beside the box and send the version.
 export {

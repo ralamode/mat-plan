@@ -1,3 +1,4 @@
+import { NOT_OWNER } from './caller-words';
 import { keyBySelf } from './key-by-self';
 
 /**
@@ -103,7 +104,7 @@ export function publicSetupRefusal(reason: SetupRefusal): SetupPublicRefusal {
 export const RENAME_HOUSEHOLD_REFUSALS = [
   'invalid',
   'not_found',
-  'not_owner',
+  NOT_OWNER,
   'stale',
   'retry',
 ] as const;

@@ -21,6 +21,10 @@
     "./program/tolerant": "./src/program/tolerant.ts",
     "./program/weight-check": "./src/program/weight-check.ts",
     "./program/writes": "./src/program/writes.ts",
+    "./streak/facts": "./src/streak/facts.ts",
+    "./streak/fixtures": "./src/streak/fixtures.ts",
+    "./streak/shapes": "./src/streak/shapes.ts",
+    "./streak/words": "./src/streak/words.ts",
     "./values": "./src/values.ts"
   },
   "scripts": {

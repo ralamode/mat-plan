@@ -84,6 +84,12 @@ export const hiddenAtSchema = z
   )
   .refine(isRealInstant, 'a hide token names a real instant');
 
+/**
+ * **The day's streak result is final, so this save does not change it** (Beta 1 gate 2, spec § Delta 1,
+ * item 3; ST8). On the success of every write that can reach such a day. Present and `true`, or absent.
+ */
+export const DAY_FINAL = { dayFinal: z.literal(true).optional() };
+
 function isRealInstant(token: string): boolean {
   const ms = Date.parse(token);
   return (
