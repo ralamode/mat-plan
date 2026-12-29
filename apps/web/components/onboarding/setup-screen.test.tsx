@@ -136,7 +136,10 @@ describe('SetupScreen', () => {
     expect(stored).toContain(
       'your email address, name and profile picture from your Google account',
     );
-    expect(stored.toLowerCase()).not.toContain('moving a workout');
+    // The notice's "A workout moved to another day": the move, and a reason only if one is picked.
+    expect(stored).toContain(
+      'If a workout is moved to another day, it keeps the move, and the reason if one is picked.',
+    );
     // The app's own record, said apart from what Clerk keeps.
     expect(stored).toContain('The app also keeps which version of the statement below you ticked');
   });

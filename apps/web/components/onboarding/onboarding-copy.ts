@@ -86,11 +86,10 @@ export const ONBOARDING_COPY = {
        * passes through" → Clerk (the prototype said the app keeps the email; the notice says Clerk
        * does, with the name and profile picture Google gives it, and this app keeps an opaque
        * account id). "Your … from your Google account" so no one reads the picture as a child's.
-       * No reasons for moving a workout: nothing stores one, and the notice does not list one.
-       * Owed back, with the notice's line, by the first writer of `workout_moves.reason` (chunk 1
-       * migration (c)). The 13+ statement's version and time: "Who it is for".
+       * The move and its reason: "What gets logged", "A workout moved to another day". The 13+
+       * statement's version and time: "Who it is for".
        */
-      'The app keeps what your group enters: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and weigh-ins. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account. The app also keeps which version of the statement below you ticked, and when.',
+      'The app keeps what your group enters: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and weigh-ins. If a workout is moved to another day, it keeps the move, and the reason if one is picked. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account. The app also keeps which version of the statement below you ticked, and when.',
       /**
        * "If you were invited" and the retention table's "The email address you were invited at":
        * setup clears the admission's address in the write that makes the group
