@@ -1,0 +1,1 @@
+- **2026-12-29** — **BETA1-G2: copying, archiving, taking turns and swapping workouts have a plan** ([plan](../plans/beta1-g2-s6-programs.md)). It splits the work into 36 pull requests on six lines that can be built side by side, and orders the database changes they wait for.
