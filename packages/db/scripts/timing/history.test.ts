@@ -81,6 +81,14 @@ describe('historyOf', () => {
     expect(program.every((e) => e.sets.length === 1 && e.planned !== null)).toBe(true);
   });
 
+  it('gives an added exercise its reps and no weight, the same on every set, as the app stores it', () => {
+    const extras = entriesOf(first).filter((e) => e.kind === 'extra');
+    for (const { sets } of extras) {
+      expect(sets.map((s) => s.weight)).toEqual([null, null, null]);
+      expect(new Set(sets.map((s) => s.reps)).size).toBe(1);
+    }
+  });
+
   it.each([
     ['a main lift', HISTORY_MOVEMENTS.main, 450, 540],
     ['a usual one', HISTORY_MOVEMENTS.usual, 220, 290],

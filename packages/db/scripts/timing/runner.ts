@@ -6,7 +6,7 @@ import { sql } from 'drizzle-orm';
 import { createDb, createDbPool } from '../../src/client';
 import { withOwnDatabase } from '../own-database';
 
-import { HISTORY_UNTIL } from './history';
+import { HISTORY_SEED, HISTORY_UNTIL } from './history';
 import { loadHistory } from './load';
 import {
   createMeter,
@@ -34,7 +34,6 @@ import { TIMED_READS } from './reads';
 const CONTEXT = 'db:timing';
 /** What the ledger's lab adds before each statement, standing in for the network. */
 const STATEMENT_DELAY_MS = 5;
-const SEED = 1;
 const GROUPS = 10;
 
 const ms = (n: number) => `${n.toFixed(1)} ms`;
@@ -58,8 +57,8 @@ async function timeOn(
   { groups, delayed, explain }: { groups: number; delayed: boolean; explain: boolean },
 ): Promise<CaseResult[]> {
   return withOwnDatabase({ kind: 'timing', adminUrl, context: CONTEXT }, async (url) => {
-    const { cases, until, ...athlete } = await loadHistory(url, {
-      seed: SEED,
+    const { until, ...history } = await loadHistory(url, {
+      seed: HISTORY_SEED,
       until: HISTORY_UNTIL,
       groups,
       holdStill: true,
@@ -73,18 +72,17 @@ async function timeOn(
       const version = await db.execute<{ server_version: string }>(sql`show server_version`);
       console.log(`▸ ${groups} group(s), Postgres ${version.rows[0]?.server_version}`);
       for (const read of selectedReads()) {
-        for (const movement of cases) {
-          const run = await read.prepare({ db, ...athlete, day: until, movement });
+        for (const { name, run } of await read.prepare({ db, ...history, day: until })) {
           const plain = await timeRuns(meter, run);
           meter.delayMs = STATEMENT_DELAY_MS;
           const slowed = delayed ? await timeRuns(meter, run) : null;
           meter.delayMs = 0;
-          results.push({ read: read.name, case: movement.name, plain, delayed: slowed });
+          results.push({ read: read.name, case: name, plain, delayed: slowed });
           if (explain) {
             meter.take();
             await run();
             plans.push({
-              title: `${read.name}, ${movement.name}`,
+              title: `${read.name}, ${name}`,
               statements: meter.take().sent,
             });
           }
@@ -92,7 +90,10 @@ async function timeOn(
       }
       for (const { title, statements } of plans) {
         for (const { text, values } of statements) {
-          if (!/^\s*(select|with)\b/i.test(text)) continue;
+          if (!/^[\s(]*(select|with)\b/i.test(text)) {
+            console.log(`\n▸ ${title}: no plan for a statement that is not a read\n${text}`);
+            continue;
+          }
           const plan = await pool.query<{ 'QUERY PLAN': string }>(
             `EXPLAIN (ANALYZE, BUFFERS) ${text}`,
             values,

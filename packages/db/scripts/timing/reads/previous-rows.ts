@@ -8,11 +8,10 @@ import { HISTORY_READ_BUDGET_MS, type TimedRead } from './read';
 export const previousRowsRead: TimedRead = {
   name: 'previous-rows',
   budgetMs: HISTORY_READ_BUDGET_MS,
-  async prepare({ db, profileId, day, movement }) {
-    const keys = Array.from({ length: PLANNED_SETS }, (_, i) => ({
-      movementId: movement.movementId,
-      set: i + 1,
-    }));
-    return async () => (await previousRows(db, profileId, day, keys)).size;
+  async prepare({ db, profileId, day, movements }) {
+    return movements.map(({ name, movementId }) => {
+      const keys = Array.from({ length: PLANNED_SETS }, (_, i) => ({ movementId, set: i + 1 }));
+      return { name, run: async () => (await previousRows(db, profileId, day, keys)).size };
+    });
   },
 };

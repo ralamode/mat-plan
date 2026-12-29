@@ -1,11 +1,16 @@
 import {
+  ACTIVITY_TYPE_KEYS,
   assertLocalDbUrl,
+  ENTRY_KIND,
+  ENTRY_UNIT_WITHOUT_QUANTITY,
   HOUSEHOLD_ROLE,
   PROFILE_KIND,
   PROGRAM_BLOCK_KIND,
+  QUANTITY_SLOT,
   SEED_ACTIVITY_TYPE_KEYS,
   SEED_METRIC_KEYS,
   SESSION_TYPE,
+  TRACKING_TYPE,
   UNIT_DIMENSION_BY_CODE,
 } from '@mat-plan/shared';
 import { and, count, getTableName, gte, inArray, isNull, max, sql } from 'drizzle-orm';
@@ -13,7 +18,9 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { PgTable } from 'drizzle-orm/pg-core';
 
 import { createDb, createDbPool, type Schema, schema } from '../../src/client';
+import { prescriptionTerms } from '../../src/queries/day/prescription-terms';
 import { type OwnerScope, ownerScope } from '../../src/scope';
+import type { Executor } from '../../src/writers/executor';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
 import { insertHouseholdMember } from '../../src/writers/ownership';
 
@@ -25,6 +32,8 @@ import {
   historyOf,
   type HistoryShapeName,
   NEVER_LOGGED_MOVEMENT,
+  PLANNED_REPS,
+  PLANNED_SETS,
   WORKOUT_COUNT,
   workoutMovements,
 } from './history';
@@ -40,15 +49,15 @@ import {
 
 type Db = NodePgDatabase<Schema>;
 
-/** What a read is timed on: a movement of each kind (plan D4). */
-export type HistoryCase = { name: string; movementId: number; movementPublicId: string };
+/** A movement of each kind, for a read about one (plan D4). */
+export type HistoryMovement = { name: string; movementId: number; movementPublicId: string };
 export type LoadedHistory = {
   /** The first group's owner scope and athlete. */
   scope: OwnerScope;
   profileId: number;
   profilePublicId: string;
   until: string;
-  cases: HistoryCase[];
+  movements: HistoryMovement[];
 };
 
 export type HistoryOptions = {
@@ -67,6 +76,13 @@ export type HistoryOptions = {
 
 const CONTEXT = 'the timing history';
 const UNIT = 'lb';
+/** Every planned exercise: its sets and reps, and a unit with no target weight. */
+const PLANNED = {
+  trackingType: TRACKING_TYPE.weight_reps,
+  sets: PLANNED_SETS,
+  targetReps: String(PLANNED_REPS),
+  quantities: [{ slot: QUANTITY_SLOT.primary, unit: UNIT, value: null, valueMax: null }],
+} as const;
 const HISTORY_TABLES = [
   schema.sessions,
   schema.entries,
@@ -86,8 +102,16 @@ export async function loadHistory(url: string, options: HistoryOptions): Promise
 }
 
 /** {@link loadHistory}'s inserts, on a handle. Only it and its test call this: it cannot tell where
- * the handle points. */
+ * the handle points. All or nothing, so a load that fails can be run again. */
 export async function fillHistory(db: Db, options: HistoryOptions): Promise<LoadedHistory> {
+  const loaded = await db.transaction((tx) => insertHistory(tx, options));
+  // Every table, the movement library included: a read joins it, and rows nobody has analyzed would set
+  // off an analyze, and maybe another plan, in the middle of a run.
+  await db.execute(sql`vacuum (analyze)`);
+  return loaded;
+}
+
+async function insertHistory(db: Executor, options: HistoryOptions): Promise<LoadedHistory> {
   const { seed, until, days, shape, maxParameters = 20_000 } = options;
 
   /** Insert in as few statements as the parameter limit allows, in the order given. */
@@ -130,9 +154,6 @@ export async function fillHistory(db: Db, options: HistoryOptions): Promise<Load
     return activity;
   };
 
-  // Both lists are complete before the first row goes in.
-  slugs.forEach(movementOf);
-
   const groups = [];
   for (let group = 0; group < options.groups; group += 1) {
     const nextId = historyIds(group);
@@ -168,8 +189,13 @@ export async function fillHistory(db: Db, options: HistoryOptions): Promise<Load
       byDay.set(day.day, onDay);
     }
   }
-  const lift = activityOf(SEED_ACTIVITY_TYPE_KEYS.scLift);
-  const weighIn = activityOf(SEED_ACTIVITY_TYPE_KEYS.weighIn);
+  const activityFor = {
+    strength: activityOf(SEED_ACTIVITY_TYPE_KEYS.scLift),
+    program: activityOf(ACTIVITY_TYPE_KEYS.workout_item),
+    extra: activityOf(ACTIVITY_TYPE_KEYS.workout_item),
+    weighIn: activityOf(SEED_ACTIVITY_TYPE_KEYS.weighIn),
+  };
+  const prescribed = prescriptionTerms(PLANNED).text;
   for (const date of [...byDay.keys()].sort()) {
     for (const { group, day } of byDay.get(date)!) {
       const at = (minute: number) => new Date(Date.parse(`${date}T00:00:00Z`) + minute * 60_000);
@@ -195,7 +221,7 @@ export async function fillHistory(db: Db, options: HistoryOptions): Promise<Load
         const created = at(entry.minute);
         const movement = entry.movement === null ? null : movementOf(entry.movement);
         const activity =
-          entry.kind === 'weighIn' ? weighIn : entry.activity ? activityOf(entry.activity) : lift;
+          entry.kind === 'habit' ? activityOf(entry.activity!) : activityFor[entry.kind];
         const inSession = entry.kind === 'strength' || entry.kind === 'program';
         rows.entries.push({
           id,
@@ -203,8 +229,13 @@ export async function fillHistory(db: Db, options: HistoryOptions): Promise<Load
           clientId: entry.clientId,
           profileId: group.profileId,
           activityDate: date,
-          kind: entry.kind === 'weighIn' ? 'bodyweight' : null,
-          unit: entry.kind === 'habit' ? (activity.unit ?? 'count') : UNIT,
+          kind: entry.kind === 'weighIn' ? ENTRY_KIND.bodyweight : null,
+          unit:
+            entry.kind === 'habit'
+              ? (activity.unit ?? 'count')
+              : entry.kind === 'extra'
+                ? ENTRY_UNIT_WITHOUT_QUANTITY.reps
+                : UNIT,
           valueNum: entry.value === null ? null : String(entry.value),
           metricKey: entry.kind === 'weighIn' ? SEED_METRIC_KEYS.bodyweight : null,
           activityTypeId: activity.id,
@@ -215,6 +246,7 @@ export async function fillHistory(db: Db, options: HistoryOptions): Promise<Load
             ? group.workouts[entry.planned.workout]!.prescriptions[entry.planned.idx]!
             : null,
           prescriptionSet: entry.planned?.set ?? null,
+          prescribedSnapshot: entry.planned ? prescribed : null,
           status: entry.status,
           createdAt: created,
           updatedAt: created,
@@ -233,11 +265,12 @@ export async function fillHistory(db: Db, options: HistoryOptions): Promise<Load
             createdAt: created,
             updatedAt: created,
           });
+          if (set.weight === null) continue;
           rows.weights.push({
             id: first.weights + rows.weights.length,
             clientId: set.weightClientId,
             entrySetId: setId,
-            slot: 'primary',
+            slot: QUANTITY_SLOT.primary,
             dimension: UNIT_DIMENSION_BY_CODE[UNIT],
             unit: UNIT,
             valueNum: String(set.weight),
@@ -276,10 +309,9 @@ export async function fillHistory(db: Db, options: HistoryOptions): Promise<Load
       const sequence = sql`pg_get_serial_sequence(${`public.${getTableName(table)}`}, 'id')`;
       await db.execute(sql`select setval(${sequence}, ${from + wanted - 1})`);
     }
-    await db.execute(sql`vacuum (analyze) ${table}`);
   }
 
-  const cases = [
+  const movements = [
     ['a main lift', HISTORY_MOVEMENTS.main[0]],
     ['a rare one', HISTORY_MOVEMENTS.rare[0]],
     ['one stopped years ago', HISTORY_MOVEMENTS.stopped[0]],
@@ -305,7 +337,7 @@ export async function fillHistory(db: Db, options: HistoryOptions): Promise<Load
     profileId: timed.profileId,
     profilePublicId: timed.profilePublicId,
     until,
-    cases: cases.map(([name, slug]) => {
+    movements: movements.map(([name, slug]) => {
       const { id, publicId } = movementOf(slug);
       return { name, movementId: id, movementPublicId: publicId };
     }),
@@ -314,7 +346,7 @@ export async function fillHistory(db: Db, options: HistoryOptions): Promise<Load
 
 /** One group: its athlete, and a program of four workouts with their exercises. */
 async function insertGroup(
-  db: Db,
+  db: Executor,
   group: number,
   nextId: () => string,
   movementOf: (slug: string) => { id: number },
@@ -373,13 +405,23 @@ async function insertGroup(
               workoutId,
               movementId: movementOf(slug).id,
               idx,
-              sets: 4,
-              targetReps: '5',
+              sets: PLANNED.sets,
+              targetReps: PLANNED.targetReps,
             })
             .returning({ id: schema.prescriptions.id }),
         ),
       );
     }
+    await db.insert(schema.prescriptionQuantities).values(
+      prescriptions.flatMap((prescriptionId) =>
+        PLANNED.quantities.map(({ slot, unit }) => ({
+          prescriptionId,
+          slot,
+          unit,
+          dimension: UNIT_DIMENSION_BY_CODE[unit],
+        })),
+      ),
+    );
     workouts.push({ id: workoutId, name, prescriptions });
   }
   return { householdId, profileId, profilePublicId, workouts };

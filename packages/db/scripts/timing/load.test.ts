@@ -1,5 +1,5 @@
 import { DB_ENV_MESSAGE } from '@mat-plan/shared';
-import { asc, count, eq, isNull, sql } from 'drizzle-orm';
+import { asc, count, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import * as client from '../../src/client';
@@ -74,6 +74,47 @@ describe('fillHistory', () => {
     expect(pages.filter((p) => p.athletes === 2).length).toBeGreaterThanOrEqual(pages.length - 1);
   });
 
+  it('stores each kind of row as the app writes it', async () => {
+    const { entries, activityTypes, entrySets, entrySetQuantities } = schema;
+    const kinds = await db
+      .selectDistinct({
+        activity: activityTypes.key,
+        kind: entries.kind,
+        unit: entries.unit,
+        named: isNotNull(entries.movementName),
+        inSession: isNotNull(entries.sessionId),
+        planned: sql<boolean>`num_nonnulls(${entries.prescriptionId}, ${entries.prescriptionSet}) = 2`,
+        prescribed: entries.prescribedSnapshot,
+        weighed: isNotNull(entrySetQuantities.id),
+      })
+      .from(entries)
+      .innerJoin(activityTypes, eq(activityTypes.id, entries.activityTypeId))
+      .leftJoin(entrySets, eq(entrySets.entryId, entries.id))
+      .leftJoin(entrySetQuantities, eq(entrySetQuantities.entrySetId, entrySets.id))
+      .where(sql`${entries.status} <> 'skipped'`);
+    const base = { kind: null, named: true, inSession: true, planned: false, prescribed: null };
+    const habit = { ...base, named: false, inSession: false, weighed: false };
+    expect(kinds).toHaveLength(7);
+    expect(kinds).toEqual(
+      expect.arrayContaining([
+        { ...base, activity: 'sc_lift', unit: 'lb', weighed: true },
+        {
+          ...base,
+          activity: 'workout_item',
+          unit: 'lb',
+          planned: true,
+          prescribed: '4 × 5',
+          weighed: true,
+        },
+        { ...base, activity: 'workout_item', unit: 'count', inSession: false, weighed: false },
+        { ...habit, activity: 'weigh_in', kind: 'bodyweight', unit: 'lb' },
+        ...['brush_teeth', 'rice_bucket', 'splits'].map((activity) =>
+          expect.objectContaining({ ...habit, activity }),
+        ),
+      ]),
+    );
+  });
+
   it('stores the same rows when the inserts are split small', async () => {
     const small = await loaded({ maxParameters: 200 });
     expect(await storedEntries(small.db)).toEqual(await storedEntries(db));
@@ -95,9 +136,29 @@ describe('fillHistory', () => {
     expect(members).toEqual([{ login: LOGIN }]);
   });
 
+  it('leaves nothing behind when it fails, so it can be run again', async () => {
+    const people = () => db.select({ n: count() }).from(schema.profiles);
+    const before = await people();
+    // The ids are the same each time, so a second load is refused.
+    await expect(fillHistory(db, { ...OPTIONS, groups: 3 })).rejects.toThrow();
+    expect(await people()).toEqual(before);
+  }, 60_000);
+
+  it('leaves no table to be analyzed in the middle of a run', async () => {
+    const still = await loaded({ groups: 1, holdStill: true });
+    const tables = await still.db.execute<{ name: string; analyzed: boolean; held: boolean }>(sql`
+      select relname as name, reltuples >= 0 as analyzed,
+        coalesce('autovacuum_enabled=false' = any(reloptions), false) as held
+      from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace`);
+    expect(tables.rows.filter((t) => !t.analyzed)).toEqual([]);
+    expect(tables.rows.filter((t) => t.held).map((t) => t.name)).toEqual(
+      expect.arrayContaining(['sessions', 'entries', 'entry_sets', 'entry_set_quantities']),
+    );
+  }, 60_000);
+
   it('gives the first read rows it can answer from, for a main lift', async () => {
     const found = [];
-    for (const { name, movementId } of history.cases) {
+    for (const { name, movementId } of history.movements) {
       const answers = await previousRows(db, history.profileId, history.until, [
         { movementId, set: 1 },
       ]);

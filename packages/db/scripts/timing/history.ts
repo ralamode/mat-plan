@@ -35,6 +35,9 @@ export const HISTORY_MOVEMENTS = {
   stopped: ['leg_extension'],
 } as const;
 
+/** The seed of the history that is timed and loaded: `db:timing` and `db:history` make the same rows. */
+export const HISTORY_SEED = 1;
+
 /** A library movement nobody here has ever done. */
 export const NEVER_LOGGED_MOVEMENT = 'sumo_deadlift';
 
@@ -44,7 +47,7 @@ const HABITS = ['brush_teeth', 'rice_bucket', 'splits'] as const;
 /** Four workouts, on these weekdays (0 is Sunday). Each: two main lifts, three usual ones, one rare. */
 const TRAINING_WEEKDAYS = [1, 2, 4, 5] as const;
 export const PLANNED_SETS = 4;
-const PLANNED_REPS = 5;
+export const PLANNED_REPS = 5;
 
 /** The slugs of one workout's exercises, in order. */
 export function workoutMovements(workout: number): string[] {
@@ -100,7 +103,8 @@ export type HistorySet = HistoryIds & {
   reps: number;
   status: EntryStatus;
   weightClientId: string;
-  weight: number;
+  /** None on an added exercise: the app asks for its reps only. */
+  weight: number | null;
 };
 export type HistoryEntry = HistoryIds & {
   /** `strength`: an old row, its sets inside it. `program`: one set of a planned exercise. `extra`: one
@@ -241,7 +245,8 @@ export function historyOf(args: {
             kind: 'program',
             movement,
             planned: { workout, idx, set: n },
-            sets: [set(movement, 1)],
+            // Fewer reps than planned is only a smaller number here: a ✓ stores no other status.
+            sets: [{ ...set(movement, 1), status: ENTRY_STATUS.done }],
           });
         }
       }
@@ -251,7 +256,12 @@ export function historyOf(args: {
       }
       if (program && chance(odds.extraDay)) {
         const movement = HISTORY_MOVEMENTS.usual[between(0, 11)]!;
-        add({ kind: 'extra', movement, sets: [1, 2, 3].map((i) => set(movement, i)) });
+        const reps = between(PLANNED_REPS, PLANNED_REPS + 3);
+        const sets = [1, 2, 3].map((idx): HistorySet => {
+          const plain = { idx, reps, status: ENTRY_STATUS.done, weight: null };
+          return { ...ids(), ...plain, weightClientId: nextId() };
+        });
+        add({ kind: 'extra', movement, sets });
       }
     }
     if (entries.length > 0) out.push({ day, session, entries });
@@ -262,11 +272,11 @@ export function historyOf(args: {
 /** What a history holds, to check against the database after a load. */
 export function countHistory(days: readonly HistoryDay[]) {
   const entries = days.flatMap((d) => d.entries);
-  const sets = entries.reduce((n, e) => n + e.sets.length, 0);
+  const sets = entries.flatMap((e) => e.sets);
   return {
     sessions: days.filter((d) => d.session).length,
     entries: entries.length,
-    sets,
-    weights: sets,
+    sets: sets.length,
+    weights: sets.filter((s) => s.weight !== null).length,
   };
 }

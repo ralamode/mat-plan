@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 
-import { HISTORY_UNTIL } from './history';
+import { HISTORY_SEED, HISTORY_UNTIL } from './history';
 import { loadHistory } from './load';
 
 /**
@@ -21,7 +21,7 @@ if (!Number.isInteger(groups) || groups < 1)
   throw new Error('db:history: --groups takes 1 or more');
 
 const { profilePublicId } = await loadHistory(url, {
-  seed: 1,
+  seed: HISTORY_SEED,
   until: HISTORY_UNTIL,
   groups,
   owner: values.owner,

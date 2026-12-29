@@ -37,7 +37,8 @@ The principle is [Fast is a feature](./principles.md#5--fast-is-a-feature); this
      path, which is why. If the payload cannot be cut down to that, the work stops and the question
      goes to the maintainer.
 4. **A phone is what counts.** A desktop or lab number shows where the time goes. It does not show
-   what a person on a gym floor waits for, so it is context and never the standing.
+   what a person on a gym floor waits for, so it is context and never the standing, except for a server read's budget, which is
+   set in the lab.
 5. **Production is measured only with the maintainer's go.** A measured ✓ is a real write, in
    whichever of those two households. In the maintainer's own, time the logging that was going to
    happen anyway, or an entry made for the purpose and removed after. Never un-tick, change or
@@ -65,7 +66,10 @@ Each metric has one start and one stop, so two entries can be compared.
 warm, at the p75 of at least twenty taps. An entry on another device says so, and is context.
 **A server read is a lab number too:** the p95 of 100 warm runs of `pnpm --filter web
 db:timing:local`, in the worst of its cases. It compares reads and finds a missing index; it does not
-predict production, and no budget for a tap is met by it.
+predict production, and no budget for a tap is met by it. In place of the list below, its entry
+records the machine and its OS, the Node and Postgres versions, the commit, the history's shape, how
+many runs and how many failed, and for each case its times, statements, round trips and rows found. An
+entry with all of that can ratify or tighten a server read's budget, and no other.
 **Core Web Vitals are exempt** from the reference setup and from the sample rule below. They are
 real-user measurements, read from monitoring over its own window and its own population.
 
@@ -100,7 +104,7 @@ p75, on the reference setup, except a server read's, which says so.
 | Opening the day page                                         | Opening the day page     | Under 200 ms                                                                  | Provisional                                                                                        | The prototype ("Go to a screen")                                                 | **Not measured on a phone.** The server's share: time to first byte p75 283 ms (2026-11-26)                                                                                                           |
 | Move day                                                     | Sheet open; shown; saved | The sheet under 200 ms, with no request; shown under 200 ms; saved within 1 s | Provisional                                                                                        | The prototype ("Open a sheet"; "Save, Put on, Move, Change days")                | Not built: the G1 spec's chunks 2w and 4a                                                                                                                                                             |
 | Change days                                                  | The same three           | The same                                                                      | Provisional                                                                                        | The same                                                                         | Not built                                                                                                                                                                                             |
-| History, Progress and Last time, over five years of training | Server read              | Within 300 ms **at p95, in the lab**                                          | Provisional                                                                                        | The [gate 2 spec](./specs/beta-1-g2-three-to-five-groups.md), HP7                | Not built. Today's read of the same kind: [previous-rows](./performance-ledger/previous-rows.md)                                                                                                      |
+| History, Progress and Last time, over five years of training | Server read              | Within 300 ms **at p95, in the lab**                                          | Provisional                                                                                        | The [gate 2 spec](./specs/beta-1-g2-three-to-five-groups.md), HP7                | Each read's own file in [performance-ledger/](./performance-ledger/)                                                                                                                                  |
 | Core Web Vitals                                              | LCP, INP and CLS, mobile | Under 2.5 s, under 200 ms, under 0.1                                          | Ratified ([AGENTS.md](../AGENTS.md); [ADR 0001](./decisions/0001-observability-and-web-vitals.md)) | The same two                                                                     | **Not measured.** `PERF-1` (a), real-user monitoring, is not wired, and rule 3 holds it until its privacy review                                                                                      |
 
 ## Measurements
