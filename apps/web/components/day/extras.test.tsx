@@ -558,6 +558,21 @@ describe('Add an extra: an answer after the sheet is closed, and midnight (BETA1
     expect(opener().getAttribute('aria-disabled')).toBeNull();
   });
 
+  it('refused for want of room, the page names the item and the way on, with no Reload', async () => {
+    const gate = held();
+    mount('extras-today', {
+      wrap: () => ({
+        addExtra: () => gate.after(async () => ({ ok: false, reason: ROW_REFUSAL.limit_reached })),
+      }),
+    });
+    await sendAndClose();
+    await gate.resolve();
+    await waitFor(() =>
+      expect(within(extras()).getByText(EXTRA_COPY.notDoneFull.add(PUSH_UPS))).toBeTruthy(),
+    );
+    expect(within(extras()).queryByRole('button', { name: /reload/i })).toBeNull();
+  });
+
   it('landing after a later Remove, it leaves that Undo and moves no focus from nowhere', async () => {
     const gate = held();
     mount('extras-today', {
@@ -723,6 +738,7 @@ describe(`a day holds at most ${MAX_DAY_EXTRAS} extras`, () => {
       within(extras()).getByRole('button', { name: EXTRA_COPY.undoLabel(PUSH_UPS) });
     await click(undo());
     expect(within(extras()).getByText(EXTRA_COPY.notDoneFull.restore(PUSH_UPS, true))).toBeTruthy();
+    expect(within(extras()).queryByRole('button', { name: /reload/i })).toBeNull();
     full = false;
     await click(undo());
     expect(names()).toEqual([PUSH_UPS, CLIP]);

@@ -93,17 +93,17 @@ are drafted for them, with the inventory's matching lines. **This PR does not me
 
 ## Files
 
-| File                                                                                                                         | Change                                                                |
-| ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `packages/shared/src/program/limits.ts`, `day-shapes.ts`, `writes.ts`; `clear-day-shapes.ts`                                 | the cap, the word, `pastLimit`, the docblocks that said none is added |
-| `packages/db/src/writers/day/row-steps.ts`                                                                                   | `openProfileExclusive`                                                |
-| `packages/db/src/queries/day/extras.ts`                                                                                      | `countLiveExtras`                                                     |
-| `packages/db/src/writers/day/extras.ts`                                                                                      | the cap in Add and Undo                                               |
-| `packages/db/src/writers/hide.ts`                                                                                            | the lock and the cap in `restoreClear`                                |
-| `apps/web/lib/dal/entries.ts`, `clear-day-actions.ts`, `clear-day-banner.tsx`; `row-actions.ts`                              | carry and say `pastLimit`; refresh on `limit_reached`                 |
-| `components/day/day-copy.ts`, `use-row.ts`, `use-extras.ts`, `add-extra-sheet.tsx`, `extras-section.tsx`; `lib/constants.ts` | the words and where they show                                         |
-| `apps/web/app/design/program/fakes.ts`                                                                                       | the cap in Add and Undo                                               |
-| Guides: `day-writers.md`, `delete-and-restore.md`, `day-page.md`, `program-contract.md`; the spec's K9 table                 | this change's sentences only                                          |
+| File                                                                                                         | Change                                                                |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `packages/shared/src/program/limits.ts`, `day-shapes.ts`, `writes.ts`; `clear-day-shapes.ts`                 | the cap, the word, `pastLimit`, the docblocks that said none is added |
+| `packages/db/src/writers/day/row-steps.ts`                                                                   | `openProfileExclusive`                                                |
+| `packages/db/src/queries/day/extras.ts`                                                                      | `roomForExtras`                                                       |
+| `packages/db/src/writers/day/extras.ts`                                                                      | the cap in Add and Undo                                               |
+| `packages/db/src/writers/hide.ts`                                                                            | the lock and the cap in `restoreClear`                                |
+| `apps/web/lib/dal/entries.ts`, `clear-day-actions.ts`, `clear-day-banner.tsx`; `row-actions.ts`              | carry and say `pastLimit`; refresh on `limit_reached`                 |
+| `components/day/day-copy.ts`, `use-row.ts`, `use-extras.ts`, `extras-section.tsx`; `lib/constants.ts`        | the words and where they show                                         |
+| `apps/web/app/design/program/fakes.ts`                                                                       | the cap in Add and Undo                                               |
+| Guides: `day-writers.md`, `delete-and-restore.md`, `day-page.md`, `program-contract.md`; the spec's K9 table | this change's sentences only                                          |
 
 No migration, no new stored data, no new reader.
 
@@ -160,3 +160,15 @@ _Re-check (2026-12-29): each lens read the fixes to its own findings._
 | Ux 3, still open: neither Restore all line covers replaced entries beside extras past the limit, and "12. 5" reads as 12.5                 | holds; one composed line                            |
 | Ux NITs: Undo's longer line by whether Add is offered; focus goes to the outcome when nothing came back, and stays on the button otherwise | folded                                              |
 | Privacy NIT: "already has 70 extras" is loose for a partial restore                                                                        | folded into the notice words sent to the maintainer |
+
+**Diff review (2026-12-29, at `dd0b30b87`): correctness, privacy, security, and the external read.** 0 P0.
+
+- **Correctness P1, holds:** nothing proved `lock_timeout` on the three exclusive writes, and the one
+  assertion passed with the call deleted. The three now lock through one function,
+  `lockProfileExclusive`, so the timeout has one call site; each write's own timeout is read at run
+  time, the lock is pinned as each transaction's first statement, and mutation 1129 deletes the call.
+- **External P1, held at P2:** a newest clear that keeps extras past the limit keeps an older clear out
+  of reach. It needs a day past 70 extras across two clears, and the message says the way on. Filed.
+- **External P1, held at P2:** Restore all does not read "archived" under its lock. `main` has the same
+  gap and the entries stay in the household. Filed.
+- **External P1:** the notice. Already a condition of the merge (§ Words).

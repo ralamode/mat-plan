@@ -94,7 +94,8 @@ retaken), so the banner does not come back offering a restore that can only refu
 invariant 1's open consequence for the banner: a correction-hidden row has no reason, so it never
 counts as a clear. ⚠️ **`restoreClear` replays as `notFound`**: it finds the clear's rows by state its
 own success erases, so B1-2's action answers a retried Restore all `ok` with 0 restored and 0 kept
-hidden, "nothing left to restore", never a refusal. **One predicate (`clearEventOn`,
+hidden, "nothing left to restore", never a refusal. The second of two at once answers the same: it
+waits on the athlete's lock, then finds nothing under the token. **One predicate (`clearEventOn`,
 `queries/clear-events.ts`) serves the banner's read, `clearDay`'s replay and `restoreClear`.** A day
 can hold two clears (clear, log again, clear again): the read returns both, newest first, and which
 the banner offers is B2's UX panel's call. **`clearDay` checks the archived athlete itself, under a

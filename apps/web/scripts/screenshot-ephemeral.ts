@@ -88,6 +88,7 @@ import {
 } from '../components/program-builder/move-copy';
 import { MOVEMENT_PICKER_COPY as PICKER_COPY } from '../lib/movements/movement-picker-copy';
 import {
+  ENTRY_UNIT_WITHOUT_QUANTITY,
   HIDE_REASON,
   MAX_DAY_EXTRAS,
   MODALITY_LABELS,
@@ -1754,7 +1755,7 @@ function assertDbTargetAllowed(url: string, allowLive: boolean): void {
   );
 }
 
-/** Seed the "already-logged" state: one habit and one brush-teeth metric logged today. */
+/** Seed today with `live` extras, and `cleared` more hidden under one Clear this day. */
 async function seedExtras(dbUrl: string, n: { live: number; cleared: number }): Promise<void> {
   const pool = createDbPool(dbUrl);
   const db = createDb(pool);
@@ -1785,7 +1786,7 @@ async function seedExtras(dbUrl: string, n: { live: number; cleared: number }): 
           activityTypeId: activity.id,
           movementId: movement.id,
           movementName: movement.name,
-          unit: 'bool',
+          unit: ENTRY_UNIT_WITHOUT_QUANTITY.check,
           ...(i < n.cleared ? { deletedAt: clearedAt, hideReason: HIDE_REASON.clear_day } : {}),
         };
       }),
@@ -1795,6 +1796,7 @@ async function seedExtras(dbUrl: string, n: { live: number; cleared: number }): 
   }
 }
 
+/** Seed the "already-logged" state: one habit and one brush-teeth metric logged today. */
 async function seedAlreadyLogged(dbUrl: string): Promise<void> {
   const pool = createDbPool(dbUrl);
   const db = createDb(pool);

@@ -467,7 +467,7 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
 UPDATE`) and a row write for one athlete never interleave; two row writes don't wait on each
       other's profile lock (on the same entry they still can). ⚠️ The bound covers every later wait in the transaction: a ✓ behind another phone's
       un-tick of the same row now throws 55P03 past `LOCK_TIMEOUT` (5 s) instead of waiting.
-      **Add an extra and its Undo take it `FOR NO KEY UPDATE`** (`openProfileExclusive`): they count
+      **Add an extra and its Undo take it `FOR NO KEY UPDATE`** (`openProfileExclusive`, over `lockProfileExclusive`, which Restore all takes too): they count
       the day's extras before they write, so they wait on every other row write for the athlete, and it on them.
     - `db:verify` proves the read, the ✓'s refusal, Put on's dates and the lock (mode, order and
       timeout, from source). Mutations 1110 to 1118.

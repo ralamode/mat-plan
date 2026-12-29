@@ -19,7 +19,7 @@ import {
 } from '../schema';
 import { bodyweightSlot } from './bodyweight';
 import { setLocalLockTimeout, type Executor } from './executor';
-import { isLiveProfile } from './ownership';
+import { isLiveProfile, lockProfileExclusive } from './ownership';
 import { isUniqueViolationOn } from './unique-violation';
 
 /**
@@ -672,28 +672,22 @@ export type RestoreClearResult =
  * ⚠️ **Its replay differs from `restoreHidden`'s, by construction:** the ids come from state a
  * successful restore erases (the token and the reason), so a Restore all retried after a lost
  * response answers `notFound`. B1-2's action reads that as "nothing left to restore" (0 and 0), never
- * as a refusal. A
- * concurrent double tap is unaffected: both read the ids before either commits, and the item locks
- * settle the rest.
+ * as a refusal. So does the second of two at once, a double tap or two phones: it waits on the
+ * athlete's lock, then finds nothing left under the token.
  *
  * **It holds the day to `MAX_DAY_EXTRAS`**, or clearing and restoring would pass it. Everything that is
  * not an extra comes back, and as many extras as fit, in logged order. One left out is never handed to
  * `restoreHidden`, so it keeps the token and the reason and the banner offers it again. So the
- * athlete's profile is locked first, `FOR NO KEY UPDATE` and under `lock_timeout`, as Add's and Undo's
- * is (`openProfileExclusive`): no other write that puts an extra on the day runs between the count and
- * the restore. `db:verify` pins the mode and the order from this source.
+ * athlete's profile is locked first, exclusively and under `lock_timeout`, as Add's and Undo's is
+ * (`lockProfileExclusive`): no other write that puts an extra on the day runs between the count and
+ * the restore. `db:verify` pins the order from this source.
  */
 export async function restoreClear(
   exec: Executor,
   args: { profilePublicId: string; scope: HouseholdScope; day: string; hiddenAt: string },
 ): Promise<RestoreClearResult> {
   return exec.transaction(async (tx) => {
-    await setLocalLockTimeout(tx);
-    const [athlete] = await tx
-      .select({ id: schema.profiles.id })
-      .from(schema.profiles)
-      .where(isLiveProfile(args.profilePublicId, args.scope))
-      .for('no key update');
+    const athlete = await lockProfileExclusive(tx, args);
     if (!athlete) return { notFound: true };
 
     const cleared = await tx

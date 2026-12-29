@@ -7,6 +7,7 @@ import {
   type ExtraResult,
   MAX_DAY_EXTRAS,
   newId,
+  RESTORE_REASON,
   ROW_REFUSAL,
   type RowRefusal,
   TRACKING_TYPE,
@@ -21,7 +22,7 @@ import { resolveDayPlan } from '../../src/queries/day/day-plan';
 import { foldStrengthMonth, strengthMonthRows } from '../../src/queries/export-month';
 import { resolvePrescribed } from '../../src/queries/export-prescribed';
 import { addExtra, removeExtra, restoreExtra } from '../../src/writers/day/extras';
-import { clearDay, restoreClear } from '../../src/writers/hide';
+import { clearDay, restoreClear, type RestoreItemResult } from '../../src/writers/hide';
 import { insertMovementOwnedBy } from '../../src/writers/ownership';
 import { fillExtras } from '../fill-extras';
 import {
@@ -30,7 +31,7 @@ import {
   programRowFixture,
   type ProgramRowFixture,
 } from './day';
-import { asDb, asTx, rolledBack, type VerifyTx } from './harness';
+import { asDb, asTx, lockTimeoutSetBy, rolledBack, type VerifyTx } from './harness';
 
 /**
  * **Beta 1 G1 chunk 2w, 2w8 — extras are saved** (spec K9, L11;
@@ -603,12 +604,19 @@ export async function verifyExtrasOnAClearedDay(): Promise<void> {
     assert.ok('hiddenAt' in cleared, '2w8 7: Clear this day');
     await fill(f, tx, MAX_DAY_EXTRAS - 1);
 
+    // Only the entries answered `ok`: one refused (`slot_taken`) is not back.
+    const broughtBack = (items: readonly RestoreItemResult[]) =>
+      items
+        .filter((i) => i.reason === RESTORE_REASON.ok)
+        .map((i) => i.entryPublicId)
+        .sort();
     const restoreAll = () => restoreClear(asTx(tx), { ...theDay, hiddenAt: cleared.hiddenAt });
-    const some = await restoreAll();
+    const { set: bounded, result: some } = await lockTimeoutSetBy(tx, restoreAll);
     assert.ok('items' in some, '2w8 7: Restore all, with room for one extra');
+    assert.ok(bounded, '2w8 7: Restore all bounds its lock waits (lock_timeout)');
     assert.deepEqual(
-      { ids: some.items.map((i) => i.entryPublicId).sort(), pastLimit: some.pastLimit },
-      { ids: [row.entryPublicId, older.entryPublicId].sort(), pastLimit: 1 },
+      { back: broughtBack(some.items), pastLimit: some.pastLimit },
+      { back: [row.entryPublicId, older.entryPublicId].sort(), pastLimit: 1 },
       '2w8 7: the program row and the older extra come back; the one past the limit is counted',
     );
     assert.equal((await f.listed())?.length, MAX_DAY_EXTRAS, '2w8 7: the day is full, not past it');
@@ -622,10 +630,11 @@ export async function verifyExtrasOnAClearedDay(): Promise<void> {
     const rest = await restoreAll();
     assert.ok('items' in rest && rest.pastLimit === 0, '2w8 7: Restore all again, with room');
     assert.deepEqual(
-      rest.items.map((i) => i.entryPublicId),
+      broughtBack(rest.items),
       [newer.entryPublicId],
       '2w8 7: the extra left out was still under the same clear, and comes back',
     );
+    assert.equal((await f.listed())?.length, MAX_DAY_EXTRAS, '2w8 7: and it is on the day');
   });
 }
 
@@ -657,7 +666,9 @@ async function verifyDayLimit(): Promise<void> {
     expectOk(await f.tick({ prescriptionPublicId: f.p.check.publicId }), '2w8 6: a ✓');
     await fill(f, tx, MAX_DAY_EXTRAS - 2);
 
-    const first = ok(await add(), '2w8 6: one below the limit, with other days and people full');
+    const { set: addBounded, result: added } = await lockTimeoutSetBy(tx, () => add());
+    const first = ok(added, '2w8 6: one below the limit, with other days and people full');
+    assert.ok(addBounded, '2w8 6: an Add bounds its lock waits (lock_timeout)');
     const lastId = newId();
     const last = ok(await add(lastId), '2w8 6: the extra that fills the day');
     assert.equal(await live(), MAX_DAY_EXTRAS, '2w8 6: the day is full');
@@ -685,11 +696,11 @@ async function verifyDayLimit(): Promise<void> {
       '2w8 6: the refused Undo left the extra removed, under its own token',
     );
     ok(await f.remove(next.entryPublicId), '2w8 6: make room');
-    assert.deepEqual(
-      await f.restore(first.entryPublicId),
-      first,
-      '2w8 6: with room again, the same Undo brings it back',
+    const { set: undoBounded, result: undone } = await lockTimeoutSetBy(tx, () =>
+      f.restore(first.entryPublicId),
     );
+    assert.deepEqual(undone, first, '2w8 6: with room again, the same Undo brings it back');
+    assert.ok(undoBounded, '2w8 6: an Undo bounds its lock waits (lock_timeout)');
   });
 }
 
@@ -709,9 +720,12 @@ function verifyDayLimitLocks(): void {
     const to = src.indexOf('export ', from + 1);
     return src.slice(from, to === -1 ? undefined : to);
   };
+  // The transaction's FIRST await, so no other lock comes before it, and the count comes after.
   const before = (body: string, lock: string, title: string) => {
-    const [at, counted] = [body.indexOf(lock), body.indexOf('await roomForExtras(')];
-    assert.ok(at !== -1 && at < counted, title);
+    const tx = body.indexOf('async (tx) => {');
+    const first = body.indexOf('await ', tx);
+    const counted = body.indexOf('await roomForExtras(');
+    assert.ok(tx !== -1 && body.startsWith(lock, first) && first < counted, title);
   };
   const extras = read('day/extras.ts');
   before(
@@ -728,19 +742,26 @@ function verifyDayLimitLocks(): void {
     bodyOf(extras, 'removeExtra').includes('await openExtra(tx, openProfile, args)'),
     '2w8 6: Remove counts nothing, and shares the athlete as the other row writes do',
   );
-  const restoreAll = bodyOf(read('hide.ts'), 'restoreClear');
   before(
-    restoreAll,
-    ".for('no key update')",
+    bodyOf(read('hide.ts'), 'restoreClear'),
+    'await lockProfileExclusive(tx, args)',
     '2w8 6: Restore all locks the athlete before it counts',
   );
   assert.ok(
-    restoreAll.indexOf('await setLocalLockTimeout(tx)') < restoreAll.indexOf('.for('),
-    '2w8 6: Restore all sets lock_timeout before it waits on the athlete',
+    bodyOf(read('day/row-steps.ts'), 'openProfileExclusive').includes(
+      '{ const profile = await lockProfileExclusive(exec, args);',
+    ),
+    '2w8 6: openProfileExclusive starts with the exclusive lock',
+  );
+  const lock = bodyOf(read('ownership.ts'), 'lockProfileExclusive');
+  const timeout = lock.indexOf('await setLocalLockTimeout(exec);');
+  assert.ok(
+    timeout !== -1 && timeout < lock.indexOf('.from(schema.profiles)'),
+    '2w8 6: the exclusive lock sets lock_timeout before it waits on the athlete',
   );
   assert.ok(
-    bodyOf(read('day/row-steps.ts'), 'openProfileExclusive').includes(".for('no key update')"),
-    '2w8 6: openProfileExclusive reads the profile FOR NO KEY UPDATE',
+    lock.includes(".for('no key update')"),
+    '2w8 6: the exclusive lock reads the profile FOR NO KEY UPDATE',
   );
   console.log('✓ G1 2w8 6: each write that counts the day’s extras locks the athlete first');
 }

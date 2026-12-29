@@ -99,8 +99,9 @@ async function extraNamed(exec: Executor, profileId: number, day: string, entryP
  *    it) → else `not_scheduled`;
  * 7. room for one more: the day has fewer than `MAX_DAY_EXTRAS` listed → else `limit_reached`. Counted
  *    under the athlete's exclusive lock (`openProfileExclusive`), so two phones cannot both be the 70th;
- * 8. the entry and its sets. Two attempts with one `clientId` meet `uq_entries_client_id`: the
- *    insert skips (`ON CONFLICT DO NOTHING`) and the later one answers as a replay.
+ * 8. the entry and its sets. Two attempts with one `clientId` for one athlete meet at step 1's lock, and
+ *    the later one answers at step 3. For two athletes they meet `uq_entries_client_id` here: the insert
+ *    skips (`ON CONFLICT DO NOTHING`), and the later one answers `not_found`, as step 3 would.
  */
 export async function addExtra(
   db: NodePgDatabase<Schema>,

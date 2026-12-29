@@ -18,7 +18,7 @@ import { liveQuantities, type PrescribedQuantity } from '../../queries/day/presc
 import { readStoredRows } from '../../queries/day/stored-row-values';
 import type { HouseholdScope } from '../../scope';
 import { setLocalLockTimeout, type Executor } from '../executor';
-import { isLiveProfile, movementIsAvailableTo } from '../ownership';
+import { isLiveProfile, lockProfileExclusive, movementIsAvailableTo } from '../ownership';
 
 /**
  * The steps the day's row writers share (FAM-1 11c, plan S1): `logRow`, `untickRow` and
@@ -88,21 +88,13 @@ export async function openProfile(
 
 /**
  * `openProfile` for a write that **counts before it writes** (Add an extra and its Undo, against
- * `MAX_DAY_EXTRAS`): the same row, `FOR NO KEY UPDATE`, so two of them for one athlete run one after
- * the other. Under `openProfile`'s shared lock both would read the same count and both would write.
- * It is taken first, never raised from the shared lock: two writers raising it would deadlock.
+ * `MAX_DAY_EXTRAS`): the same row, locked exclusively (`lockProfileExclusive`), else `not_found`.
  */
 export async function openProfileExclusive(
   exec: Executor,
   args: { scope: HouseholdScope; profilePublicId: string },
 ): Promise<{ id: number; archivedAt: Date | null }> {
-  await setLocalLockTimeout(exec);
-  const [profile] = await exec
-    .select({ id: schema.profiles.id, archivedAt: schema.profiles.archivedAt })
-    .from(schema.profiles)
-    .where(isLiveProfile(args.profilePublicId, args.scope))
-    .limit(1)
-    .for('no key update');
+  const profile = await lockProfileExclusive(exec, args);
   if (!profile) refuse(ROW_REFUSAL.not_found);
   return profile;
 }

@@ -1,4 +1,4 @@
-import { newId } from '@mat-plan/shared';
+import { ENTRY_UNIT_WITHOUT_QUANTITY, newId } from '@mat-plan/shared';
 
 import type { Executor } from '../src/writers/executor';
 import { schema } from '../src/client';
@@ -21,7 +21,7 @@ export async function fillExtras(
       activityTypeId: args.activityTypeId,
       movementId: args.movementId,
       movementName: 'A filler',
-      unit: 'bool',
+      unit: ENTRY_UNIT_WITHOUT_QUANTITY.check,
     })),
   );
 }

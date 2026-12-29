@@ -16,7 +16,7 @@ import {
   type ProfileKind,
 } from '@mat-plan/shared';
 import type { HouseholdScope, OwnerScope } from '../scope';
-import type { Executor } from './executor';
+import { setLocalLockTimeout, type Executor } from './executor';
 
 /**
  * The ownership predicates every guarded write shares (V1-24 PR 1b; household-scoped since TEN-1 1b).
@@ -186,6 +186,30 @@ export function athleteInHousehold(profilePublicId: string, scope: HouseholdScop
 /** THE live-profile predicate, household-scoped. One definition; no call site can scope weaker. */
 export function isLiveProfile(profilePublicId: string, scope: HouseholdScope) {
   return and(athleteInHousehold(profilePublicId, scope), isNull(schema.profiles.deletedAt));
+}
+
+/**
+ * The athlete, locked for a write that **counts before it writes** (`MAX_DAY_EXTRAS`): Add an extra and
+ * its Undo (`openProfileExclusive`), and Restore all (`restoreClear`). `FOR NO KEY UPDATE`, so two of
+ * them for one athlete run one after the other: under the row writes' `FOR SHARE` both would read the
+ * same count and both would write. `undefined`: no such athlete in the scope, and nothing locked.
+ *
+ * ⚠️ Call it FIRST in the transaction: before any entry lock (profile before entries, the erasure's
+ * order), and never after `FOR SHARE` on the same row (two writers raising that lock would deadlock).
+ * `lock_timeout` is set here, once for all three. `db:verify` pins both.
+ */
+export async function lockProfileExclusive(
+  exec: Executor,
+  args: { scope: HouseholdScope; profilePublicId: string },
+): Promise<{ id: number; archivedAt: Date | null } | undefined> {
+  await setLocalLockTimeout(exec);
+  const [profile] = await exec
+    .select({ id: schema.profiles.id, archivedAt: schema.profiles.archivedAt })
+    .from(schema.profiles)
+    .where(isLiveProfile(args.profilePublicId, args.scope))
+    .limit(1)
+    .for('no key update');
+  return profile;
 }
 
 /**
