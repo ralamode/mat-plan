@@ -81,7 +81,9 @@ export async function withOwnDatabase<T>(
     await prepare(url);
     return await run(url);
   } finally {
-    await admin.query(`DROP DATABASE IF EXISTS ${quoted} WITH (FORCE)`).catch(() => {});
+    await admin.query(`DROP DATABASE IF EXISTS ${quoted} WITH (FORCE)`).catch(() => {
+      // A database left behind is named for its run; an error here would hide `run`'s own.
+    });
     await admin.end();
   }
 }

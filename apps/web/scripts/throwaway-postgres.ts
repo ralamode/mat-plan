@@ -28,7 +28,9 @@ export async function withThrowawayPostgres(
   const teardown = async (): Promise<void> => {
     if (tornDown) return;
     tornDown = true;
-    await pg.stop().catch(() => {});
+    await pg.stop().catch(() => {
+      // Already stopped, or never up: the directory is deleted either way.
+    });
     await rm(dataDir, { recursive: true, force: true });
   };
   process.on('SIGINT', () => void teardown().then(() => process.exit(130)));
