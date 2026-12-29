@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/day/extras.ts b/packages/db/src/writers/day/extras.ts
+--- a/packages/db/src/writers/day/extras.ts
++++ b/packages/db/src/writers/day/extras.ts
+@@ -166,7 +166,7 @@
+       entryId: entry.id,
+       sets: rows.map((row) => ({
+         ...row,
+-        origins: rowOrigins(trackingType, row, row) ?? null,
++        origins: null,
+       })),
+     });
+     const stored = await extraNamed(tx, profile.id, input.day, entry.publicId);
