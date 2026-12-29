@@ -16,6 +16,7 @@ import {
   type PracticeAmendResult,
   logBodyweightSchema,
   METRIC_KEYS,
+  uuidSchema,
   validateRoutineForWrite,
 } from '@mat-plan/shared';
 import { revalidatePath } from 'next/cache';
@@ -429,8 +430,9 @@ export async function editPracticeAction(input: EditPracticeInput): Promise<Prac
  * variable-length list). The `JSON.parse` is wrapped so a malformed body is a typed envelope, never
  * `error.tsx`. `validateRoutineForWrite` is the trust boundary: it REJECTS (not silently drops) an empty
  * / non-catalog / duplicate order, single-sourcing the membership + dedupe rule with the read path's
- * `resolveRoutine` — so nobody can save a routine that would render as something else. The profile
- * is re-resolved via `getProfileByPublicId` (the ownership seam + the non-UUID guard); the DAL's
+ * `resolveRoutine` — so nobody can save a routine that would render as something else. `profileId` is
+ * parsed with the shared `uuidSchema`, after the routine, and the profile is re-resolved via
+ * `getProfileByPublicId` (the ownership seam); the DAL's
  * `.returning` maps a soft-deleted/unknown profile to a typed error. Who may save: any member of the
  * athlete's household (docs/specs/crud-1-fix-it-yourself.md → "Who may do what in a household"); a
  * signed-in non-member and another household's athlete get the same refusal since `AUTH-1` 1c-4.
@@ -457,11 +459,9 @@ export async function editRoutineAction(
       return { ok: false, error: 'Pick at least one activity, with no duplicates, then save.' };
     }
 
-    const profileId = formData.get('profileId');
-    if (typeof profileId !== 'string') {
-      return { ok: false, error: NO_PROFILE_SAVE };
-    }
-    const profile = await getProfileByPublicId(profileId);
+    const profileId = uuidSchema.safeParse(formData.get('profileId'));
+    if (!profileId.success) return { ok: false, error: NO_PROFILE_SAVE };
+    const profile = await getProfileByPublicId(profileId.data);
     if (!profile) return { ok: false, error: NO_PROFILE_SAVE };
 
     const saved = await updateProfileRoutine(profile.id, config);
