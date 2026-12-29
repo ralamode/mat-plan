@@ -8,11 +8,11 @@ How it is timed: [the ledger](../performance-ledger.md) → How a number is take
 
 ## 2026-12-29
 
-**29.5 ms at p95 in the worst case; the budget is 300 ms.** A second run gave 24.1 ms.
+**29.5 ms at p95 in the worst case; the budget is 300 ms.** Two more runs gave 24.1 and 21.8 ms.
 
 100 warm runs a case, 5 ms before each statement; no run failed. Ten groups of one athlete each, five
 years, the same 21 library movements. Apple M1 Pro, macOS (Darwin 25.5.0), Node 26.0.0, embedded
-Postgres 18, on the commit that added the timing run.
+Postgres 18.4, on the commit that added the timing run.
 
 | Case                  | Lowest  | Median  | p75     | p95     | Highest | Statements | Round trips | Rows found |
 | --------------------- | ------- | ------- | ------- | ------- | ------- | ---------- | ----------- | ---------- |

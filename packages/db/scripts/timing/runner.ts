@@ -57,58 +57,55 @@ async function timeOn(
   adminUrl: string,
   { groups, delayed, explain }: { groups: number; delayed: boolean; explain: boolean },
 ): Promise<CaseResult[]> {
-  return withOwnDatabase(
-    { kind: 'timing', adminUrl, context: CONTEXT, fixtures: false },
-    async (url) => {
-      const { cases, until, ...athlete } = await loadHistory(url, {
-        seed: SEED,
-        until: HISTORY_UNTIL,
-        groups,
-        holdStill: true,
-      });
-      const meter = createMeter();
-      const pool = createDbPool(url, { onConnect: (client) => meter.attach(client) });
-      const db = createDb(pool);
-      const results: CaseResult[] = [];
-      const plans: { title: string; statements: SentStatement[] }[] = [];
-      try {
-        const version = await db.execute<{ server_version: string }>(sql`show server_version`);
-        console.log(`▸ ${groups} group(s), Postgres ${version.rows[0]?.server_version}`);
-        for (const read of selectedReads()) {
-          for (const movement of cases) {
-            const run = await read.prepare({ db, ...athlete, day: until, movement });
-            const plain = await timeRuns(meter, run);
-            meter.delayMs = STATEMENT_DELAY_MS;
-            const slowed = delayed ? await timeRuns(meter, run) : null;
-            meter.delayMs = 0;
-            results.push({ read: read.name, case: movement.name, plain, delayed: slowed });
-            if (explain) {
-              meter.take();
-              await run();
-              plans.push({
-                title: `${read.name}, ${movement.name}`,
-                statements: meter.take().sent,
-              });
-            }
+  return withOwnDatabase({ kind: 'timing', adminUrl, context: CONTEXT }, async (url) => {
+    const { cases, until, ...athlete } = await loadHistory(url, {
+      seed: SEED,
+      until: HISTORY_UNTIL,
+      groups,
+      holdStill: true,
+    });
+    const meter = createMeter();
+    const pool = createDbPool(url, { onConnect: (client) => meter.attach(client) });
+    const db = createDb(pool);
+    const results: CaseResult[] = [];
+    const plans: { title: string; statements: SentStatement[] }[] = [];
+    try {
+      const version = await db.execute<{ server_version: string }>(sql`show server_version`);
+      console.log(`▸ ${groups} group(s), Postgres ${version.rows[0]?.server_version}`);
+      for (const read of selectedReads()) {
+        for (const movement of cases) {
+          const run = await read.prepare({ db, ...athlete, day: until, movement });
+          const plain = await timeRuns(meter, run);
+          meter.delayMs = STATEMENT_DELAY_MS;
+          const slowed = delayed ? await timeRuns(meter, run) : null;
+          meter.delayMs = 0;
+          results.push({ read: read.name, case: movement.name, plain, delayed: slowed });
+          if (explain) {
+            meter.take();
+            await run();
+            plans.push({
+              title: `${read.name}, ${movement.name}`,
+              statements: meter.take().sent,
+            });
           }
         }
-        for (const { title, statements } of plans) {
-          for (const { text, values } of statements) {
-            if (!/^\s*(select|with)\b/i.test(text)) continue;
-            const plan = await pool.query<{ 'QUERY PLAN': string }>(
-              `EXPLAIN (ANALYZE, BUFFERS) ${text}`,
-              values,
-            );
-            console.log(`\n▸ ${title}, ${groups} group(s)\n${text}`);
-            console.log(plan.rows.map((r) => `  ${r['QUERY PLAN']}`).join('\n'));
-          }
-        }
-      } finally {
-        await pool.end();
       }
-      return results;
-    },
-  );
+      for (const { title, statements } of plans) {
+        for (const { text, values } of statements) {
+          if (!/^\s*(select|with)\b/i.test(text)) continue;
+          const plan = await pool.query<{ 'QUERY PLAN': string }>(
+            `EXPLAIN (ANALYZE, BUFFERS) ${text}`,
+            values,
+          );
+          console.log(`\n▸ ${title}, ${groups} group(s)\n${text}`);
+          console.log(plan.rows.map((r) => `  ${r['QUERY PLAN']}`).join('\n'));
+        }
+      }
+    } finally {
+      await pool.end();
+    }
+    return results;
+  });
 }
 
 function report(withOthers: CaseResult[], alone: CaseResult[]): number {

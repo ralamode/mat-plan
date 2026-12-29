@@ -16,10 +16,13 @@ import { resolveSeedOptions, SEED_FIXTURES_ENV, seed } from '../src/seed';
 
 const migrationsFolder = fileURLToPath(new URL('../migrations', import.meta.url));
 
-/** What a database can be for: the word in its name. */
-const OWN_DATABASE_KINDS = ['race', 'timing'] as const;
-export type OwnDatabaseKind = (typeof OWN_DATABASE_KINDS)[number];
-const OWN_DATABASE_NAME = new RegExp(`^mat_plan_(${OWN_DATABASE_KINDS.join('|')})_[0-9a-f]{16}$`);
+/** What a database can be for: the word in its name, and whether it is seeded with the fixture
+ * household and library or with the reference data and the real library. */
+const OWN_DATABASES = { race: { fixtures: true }, timing: { fixtures: false } } as const;
+export type OwnDatabaseKind = keyof typeof OWN_DATABASES;
+const OWN_DATABASE_NAME = new RegExp(
+  `^mat_plan_(${Object.keys(OWN_DATABASES).join('|')})_[0-9a-f]{16}$`,
+);
 
 /** A fresh name for one run's database: the prefix and 16 random hex digits. */
 function ownDatabaseName(kind: OwnDatabaseKind): string {
@@ -63,12 +66,11 @@ export async function withOwnDatabase<T>(
     adminUrl: string;
     /** The command's name, for its messages. */
     context: string;
-    /** Seed the fixture household and library; otherwise the reference data and the real library. */
-    fixtures: boolean;
   },
   run: (url: string) => Promise<T>,
 ): Promise<T> {
-  const { kind, adminUrl, context, fixtures } = options;
+  const { kind, adminUrl, context } = options;
+  const { fixtures } = OWN_DATABASES[kind];
   assertLocalDbUrl(adminUrl, context);
   const database = ownDatabaseName(kind);
   if (!isOwnDatabaseName(database)) throw new Error(`${context}: a malformed database name`);

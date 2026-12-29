@@ -74,22 +74,19 @@ async function main(): Promise<number> {
   const cases = selectedCases();
 
   let failed = 0;
-  await withOwnDatabase(
-    { kind: 'race', adminUrl, context: CONTEXT, fixtures: true },
-    async (url) => {
-      for (const race of cases) {
-        try {
-          await runCase(url, race);
-          console.log(`✓ ${race.name}`);
-        } catch (error) {
-          console.error(`✗ ${race.name}`);
-          console.error(error);
-          failed += 1;
-          break; // the first failure is the one a mutation's .expect names
-        }
+  await withOwnDatabase({ kind: 'race', adminUrl, context: CONTEXT }, async (url) => {
+    for (const race of cases) {
+      try {
+        await runCase(url, race);
+        console.log(`✓ ${race.name}`);
+      } catch (error) {
+        console.error(`✗ ${race.name}`);
+        console.error(error);
+        failed += 1;
+        break; // the first failure is the one a mutation's .expect names
       }
-    },
-  );
+    }
+  });
   if (failed > 0) return 1;
   console.log(`\n✓ ${CONTEXT}: ${cases.length} race case(s) green`);
   return 0;
