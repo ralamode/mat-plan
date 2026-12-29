@@ -137,11 +137,19 @@ describe('fillHistory', () => {
   });
 
   it('leaves nothing behind when it fails, so it can be run again', async () => {
-    const people = () => db.select({ n: count() }).from(schema.profiles);
-    const before = await people();
-    // The ids are the same each time, so a second load is refused.
-    await expect(fillHistory(db, { ...OPTIONS, groups: 3 })).rejects.toThrow();
-    expect(await people()).toEqual(before);
+    const fresh = createPglite();
+    await migratePglite(fresh);
+    const own = asNodePg(fresh);
+    await seed(own, { fixtures: false });
+    const rename = (from: string, to: string) =>
+      own.update(schema.activityTypes).set({ key: to }).where(eq(schema.activityTypes.key, from));
+    // Looked up only once the groups are in, so the load fails half-way.
+    await rename('splits', 'not_splits');
+    await expect(fillHistory(own, OPTIONS)).rejects.toThrow('no activity type splits');
+    expect(await own.select({ n: count() }).from(schema.profiles)).toEqual([{ n: 0 }]);
+    await rename('not_splits', 'splits');
+    await fillHistory(own, OPTIONS);
+    expect(await own.select({ n: count() }).from(schema.profiles)).toEqual([{ n: 2 }]);
   }, 60_000);
 
   it('leaves no table to be analyzed in the middle of a run', async () => {
