@@ -543,7 +543,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Putting it back erases the reasons from the database at once\nand hides the days it moved between. Those days are deleted the first time, 48 hours or more later,\nthat the athlete is put on a program, taken off one or has a workout moved; if none of those\nhappens, they stay. A workout can be put back only while it is still due on its own day and the\nathlete is not archived, until a set of it is logged on the new day, and for 7 days after the day it\nwas due."
+              "text": " Putting it back erases the reasons from the database at once\nand hides the days it moved between. Those days are deleted the first time, 48 hours or more later,\nthat the athlete is put on a program, taken off one or has a workout moved; if none of those\nhappens, they stay. A workout can be put back only while it is still due on its own day and the\nathlete is not archived, until a set of it is logged on the new day, and for 7 days after the day it\nwas due. It also can't be put back while the same workout from another day has been moved onto that\nday."
             }
           ]
         }

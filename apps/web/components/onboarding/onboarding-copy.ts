@@ -89,7 +89,7 @@ export const ONBOARDING_COPY = {
        * The move and its reason: "What gets logged", "A workout moved to another day". The 13+
        * statement's version and time: "Who it is for".
        */
-      'The app keeps what your group enters: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and weigh-ins. If a workout is moved to another day, it keeps the move, and the reason if one is picked. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account. The app also keeps which version of the statement below you ticked, and when.',
+      'The app keeps what your group enters: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and weigh-ins. If a workout is moved to another day, the app keeps the move, and the reason if one is picked. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account. The app also keeps which version of the statement below you ticked, and when.',
       /**
        * "If you were invited" and the retention table's "The email address you were invited at":
        * setup clears the admission's address in the write that makes the group

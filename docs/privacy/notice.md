@@ -116,7 +116,8 @@ below. Nothing is bought, imported or inferred.
   that the athlete is put on a program, taken off one or has a workout moved; if none of those
   happens, they stay. A workout can be put back only while it is still due on its own day and the
   athlete is not archived, until a set of it is logged on the new day, and for 7 days after the day it
-  was due.
+  was due. It also can't be put back while the same workout from another day has been moved onto that
+  day.
 
 **The text boxes have no filter.** The **group's name**; an **athlete's name**; and, in the program builder, a program's name, a workout's name and
 description, each exercise's instructions and rest note, the name of a superset, the label
