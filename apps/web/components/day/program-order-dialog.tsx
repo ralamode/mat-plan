@@ -281,11 +281,7 @@ export function ProgramOrderDialog({
           lastTapped.current = key;
           if (!end) move(program, by);
         }}
-        className={cn(
-          'size-11',
-          // An end arrow looks and feels inert: no hover fill, no press nudge.
-          'aria-disabled:text-muted-foreground aria-disabled:opacity-50 aria-disabled:hover:bg-transparent aria-disabled:active:translate-y-0',
-        )}
+        className="size-11"
       >
         <span aria-hidden="true">{by === -1 ? '↑' : '↓'}</span>
       </Button>

@@ -726,7 +726,7 @@ gantt
   Prescribed-weight check - restoring someone (P10)    :active, pw10, after pw9, 2d
   Prescribed-weight check - the server's half (2 PRs)  :        pw, after pw10 pwc, 1d
   Chunk 2w - the reads show a move (slice 3)           :done,   w2r, 2026-12-26, 1d
-  Chunk 2w - dated weekdays (slice 3)                  :crit,   w2k, after rtn, 1d
+  Chunk 2w - dated weekdays (slice 3)                  :crit, done, w2k, 2026-12-27, 1d
   Chunk 2w - Move day works (slice 3)                  :        w2d, after w2k w2r, 1d
   Chunk 2w - extras, and edited sets marked (slice 4)  :        w2x, after rtn, 2d
   Chunk 1 - migration (e)                              :done,   me, 2026-12-26, 1d

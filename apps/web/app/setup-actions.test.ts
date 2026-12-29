@@ -425,6 +425,26 @@ describe('setupHouseholdAction — Clerk failing answers retry, and Sentry learn
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
+  it('no answer for 5 seconds answers retry, and a late one writes nothing', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const user = await clerk.getUser(PRINCIPAL);
+      let answerLate: () => void = () => {};
+      clerk.getUser.mockReturnValueOnce(
+        new Promise((resolve) => (answerLate = () => resolve(user))),
+      );
+      const answer = setupHouseholdAction(body());
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(await answer).toEqual({ ok: false, reason: SETUP_PUBLIC_REFUSAL.retry });
+      answerLate();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(setupHousehold).not.toHaveBeenCalled();
+      expect(revalidatePath).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('its report is the fixed tag alone, and carries no Clerk text', async () => {
     // A fresh module graph: the report is once per process, and earlier tests may have spent it.
     vi.resetModules();

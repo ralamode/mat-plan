@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/admit/lock.ts b/packages/db/src/admit/lock.ts
+index 460cecc63..7c012038b 100644
+--- a/packages/db/src/admit/lock.ts
++++ b/packages/db/src/admit/lock.ts
+@@ -153,7 +153,7 @@ export async function withAdmitLockTx<T>(
+       const isOpen = () => !ended && !lost;
+       const held: HeldAdmitLock = {
+         reads: db,
+-        port: boundedPort(port, { takenAt: now(), now, limits, isOpen }),
++        port,
+         write: async (write) => {
+           if (!isOpen()) throw new AdmitHoldEnded();
+           // A savepoint: a lost unique index rolls back the write and keeps the holder, and the lock.
