@@ -70,6 +70,10 @@ describe('dayPageView', () => {
   it('no program and no rows: no screen (no empty Workouts landmark)', () => {
     expect(noProgram.workouts).toHaveLength(0);
     expect(dayPageView(noProgram, page({})).screen).toBe(false);
+    // An extra alone shows it, so it can be seen and removed (BETA1-G1 2w8).
+    const extras = PENDING_DAY_PLAN_FIXTURES['extras-today'].extras;
+    expect(dayPageView({ ...noProgram, extras }, page({})).screen).toBe(true);
+    expect(dayPageView({ ...noProgram, extras: [] }, page({})).screen).toBe(false);
   });
 });
 

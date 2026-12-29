@@ -1,6 +1,7 @@
 import {
   addDays,
   type CatalogMovement,
+  type DayExtra,
   type DayItem,
   type DayPlan,
   type DayRow,
@@ -32,6 +33,7 @@ import {
 import { scheduleFacts } from '../program/schedule-facts';
 import { shownItemName } from '../shown-item-name';
 import { rowDayOpen } from './day-window';
+import { type ExtraRow, readExtras } from './extras';
 import { heldEntriesOnDay, heldSlotKey } from './held-row';
 import {
   liveQuantities,
@@ -66,7 +68,7 @@ import { readStoredRows } from './stored-row-values';
  * Returns `null` for a profile that is not live in the scope, uniform with a missing one (no oracle).
  *
  * 🔴 **`exec` must be a POOL in the app** (PERF-3 PR 4, invariant 30 in
- * [day-writers.md](../../../../../docs/features/day-writers.md)). The resolver sends up to three
+ * [day-writers.md](../../../../../docs/features/day-writers.md)). The resolver sends up to four
  * queries at once on whatever it is given. On the app's `db` (a pg `Pool`) each takes its own
  * connection. On a single node-postgres client or transaction they would be queued on one
  * connection by pg 8, which warns that calling `query` on a client already executing one is
@@ -153,13 +155,21 @@ export async function resolveDayPlan(
    * The live prescriptions of the day's workouts, then their movements: what needs BOTH anchors.
    * The workouts whose live items show: every scheduled one, and a live workout that left the week.
    */
-  const itemsOf = async (slots: readonly DueSlot[], logged: readonly LoggedRow[]) => {
+  const itemsOf = async (
+    slots: readonly DueSlot[],
+    logged: readonly LoggedRow[],
+    extrasRead: Promise<readonly ExtraRow[]>,
+  ) => {
     const scheduledIds = new Set(slots.map((s) => s.workoutId));
     const liveWorkoutIds = new Set([
       ...scheduledIds,
       ...logged.filter((r) => r.workoutId !== null && r.workoutLive).map((r) => r.workoutId!),
     ]);
-    const prescriptions = await livePrescriptions(exec, [...liveWorkoutIds]);
+    // The prescriptions do not wait for the extras: only the movement read needs both.
+    const [prescriptions, extraRows] = await Promise.all([
+      livePrescriptions(exec, [...liveWorkoutIds]),
+      extrasRead,
+    ]);
 
     // E2: one movement read, under `movementIsAvailableTo`, for the live items and the logged rows.
     const movements = await availableMovements(
@@ -168,10 +178,12 @@ export async function resolveDayPlan(
       [
         ...prescriptions.map((p) => p.movementId),
         ...logged.flatMap((r) => (r.movementId === null ? [] : [r.movementId])),
+        // Beta 1 G1 2w8: the day's extras, through the same read (E2), so one not available is dropped.
+        ...extraRows.map((x) => x.movementId),
       ],
       supervisionBySlug(args.catalog),
     );
-    return { prescriptions, movements };
+    return { prescriptions, movements, extraRows };
   };
 
   // ── The reads after the athlete: two branches, started together (PERF-3 PR 4) ──────────────────
@@ -189,16 +201,26 @@ export async function resolveDayPlan(
   const heldRead = writable
     ? heldEntriesOnDay(exec, profile.id, day)
     : Promise.resolve(new Map<string, number>());
+  // Beta 1 G1 2w8: the day's live extras start beside the anchors and are read by the time the
+  // prescriptions are, so they add no round trip; their movements ride `itemsOf`'s one movement read.
+  // In the outer `Promise.all` too, so a failure is observed whichever read fails first.
+  const extrasRead = readExtras(exec, { profileId: profile.id, day, live: true });
   const [anchors, { stored, held }] = await Promise.all([
     Promise.all([liveAnchor(exec, scope, profile.id, { day, today }), loggedRead]).then(
-      async ([live, logged]) => ({ ...live, logged, ...(await itemsOf(live.slots, logged)) }),
+      async ([live, logged]) => ({
+        ...live,
+        logged,
+        ...(await itemsOf(live.slots, logged, extrasRead)),
+      }),
     ),
     Promise.all([loggedRead, heldRead]).then(async ([logged, held]) => ({
       held,
       stored: await readStoredRows(exec, [...logged.map((r) => r.id), ...held.values()]),
     })),
+    extrasRead,
   ]);
-  const { assignments, current, onDay, slots, keys, logged, prescriptions, movements } = anchors;
+  const { assignments, current, onDay, slots, keys, logged, extraRows, prescriptions, movements } =
+    anchors;
   const programOfBlock = new Map(onDay.map((p) => [p.blockId, p.programPublicId]));
 
   // E3: a live entry with no live set is a broken row.
@@ -304,6 +326,7 @@ export async function resolveDayPlan(
       order: p.order,
     })),
     workouts,
+    extras: dayExtras(extraRows, movements),
     movedAway: keys.movedAway ?? [],
     // P43: only on a day whose card can open Move day (yesterday to the end of the look-ahead).
     ...(day >= addDays(today, -1) && inMoveHorizon(day, today)
@@ -648,6 +671,35 @@ async function availableMovements(
     });
   }
   return found;
+}
+
+/**
+ * **The day's extras as `DayPlan.extras` lists them** (Beta 1 G1 chunk 2w, 2w8; spec K9): each live
+ * extra, in the order it was logged (`readExtras`), with its item's display fields read live from
+ * the movement row (E2: one whose movement the scope can no longer use is dropped, as a logged row
+ * is). What it holds is `extraValuesOf`'s, the writer's own read, so the list and a write's answer
+ * agree.
+ */
+function dayExtras(
+  rows: readonly ExtraRow[],
+  movements: ReadonlyMap<number, Movement>,
+): DayExtra[] {
+  return rows.flatMap((row) => {
+    const movement = movements.get(row.movementId);
+    if (!movement) return [];
+    return [
+      {
+        itemPublicId: movement.publicId,
+        name: movement.name,
+        trackingType: movement.trackingType,
+        ...(movement.supervision ? { supervision: movement.supervision } : {}),
+        entryPublicId: row.publicId,
+        sets: row.sets,
+        amount: row.amount,
+        unit: row.unit,
+      },
+    ];
+  });
 }
 
 /** C32: each library entry's label, by slug; an entry with none is left out. */

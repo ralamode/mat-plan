@@ -50,6 +50,7 @@ import { clearDay, hideEntries } from '../../src/writers/hide';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
 import { insertWorkoutOwnedBy } from '../../src/writers/ownership';
 import { verifyDayPlan } from './day-plan';
+import { verifyExtras } from './extras';
 import {
   asDb,
   asTx,
@@ -115,6 +116,8 @@ export async function verifyDay(_ctx: VerifyContext): Promise<void> {
   // Chunk 2a's origins, after the writers' own proofs: no earlier proof reads an origin column, so
   // mutations 705–708 pass them and fail here, on the vector each breaks.
   await verifyStoredOrigins();
+  // 2w7's flag, after every writer proof: no earlier proof reads `amended` or `applied`.
+  await verifyAmendedReplay();
   // Chunk 2b's read, after 2a's writers: mutations 710, 712 and 713 change only the read, so they
   // pass every writer proof and fail here.
   await verifyUntickedRead();
@@ -124,6 +127,10 @@ export async function verifyDay(_ctx: VerifyContext): Promise<void> {
   await verifyRowRace();
   // 12a-i's proofs run after 11b's, so an 11b patch still fails on its own assertion first.
   await verifyDayPlan();
+  // Beta 1 G1 2w8's extras, after the row writers and the read they share (`hide.ts`, `day-plan.ts`),
+  // and before the lock proof, which reads `extras.ts`' source: mutations 1071–1078 fail from
+  // here on. 1070, which lists program rows as extras, fails in `verifyDayPlan` on its first fixture.
+  await verifyExtras();
   // Last, so a patch to the steps it shares (`rowItem`) fails on its own proof first.
   await verifyLogLocksTheMovement();
   // Chunk 2w 2w4's, after every proof above, so a patch to the steps they share still fails on its
@@ -976,7 +983,8 @@ async function verifyRowRace(): Promise<void> {
  * takes it; `rowItem` locked takes it. RowShareLock is every row-lock mode's and says nothing of
  * which row or which statement, so the source pins the rest: the one `.for(` in `rowItem` is
  * the opt-in on the name's own read, and that read is the one that selects the name; `logRow`
- * passes `'key share'` once, before its entry lock; Change passes nothing and locks only its
+ * passes `'key share'` once, before its entry lock, and its one other lock is a replay's `FOR SHARE` on
+ * the entry it answers from (2w7), after which it takes none; Change passes nothing and locks only its
  * entry; and only `log-row.ts` names `movementName` under `writers/`, so a new writer of the column
  * meets this proof (day-writers.md invariant 34). Mutations 700 (the read unlocked), 701 (Change
  * takes it), 702 (every call locks), 703 (`FOR UPDATE`), 704 (the name read apart from the lock).
@@ -1031,6 +1039,8 @@ async function verifyLogLocksTheMovement(): Promise<void> {
   const read = (file: string) => readFileSync(new URL(file, writers), 'utf8');
   const forList = (src: string) => src.match(/\.for\([^)]*\)/g) ?? [];
   const entryLock = ".for('update', { of: schema.entries })";
+  // A replay's lock (2w7): on the entry it answers from, in `answerHolder`, and never the movement.
+  const replayLock = ".for('share')";
   const stepsSrc = read('day/row-steps.ts');
   // `rowItem`'s body only: `openProfile`, above it, takes the athlete's profile `FOR SHARE` (Beta 1
   // chunk 2w 2w4), which `verifyRowWritersJoinTheAthletesLock` pins.
@@ -1052,8 +1062,13 @@ async function verifyLogLocksTheMovement(): Promise<void> {
     logSrc.split("lockMovement: 'key share'").length === 2 &&
       logSrc.split('lockMovement').length === 2 &&
       logSrc.indexOf("lockMovement: 'key share'") < logSrc.indexOf(entryLock) &&
-      forList(logSrc).join() === entryLock,
+      forList(logSrc).join() === [replayLock, entryLock].join(),
     'rename-key-share: logRow takes the movement lock once, before its entry lock (a rename’s order)',
+  );
+  assert.match(
+    logSrc,
+    /\.from\(schema\.entries\)\s+\.where\(eq\(schema\.entries\.id, holder\.entryId\)\)\s+\.for\('share'\)/,
+    'rename-key-share: a replay locks only the entry it answers from',
   );
   const amendSrc = read('day/amend-row.ts');
   assert.ok(
@@ -1065,8 +1080,18 @@ async function verifyLogLocksTheMovement(): Promise<void> {
     .sort();
   assert.deepEqual(
     namers,
-    ['day/log-row.ts'],
-    'rename-key-share: only logRow writes movement_name; a new writer of it locks the movement first and joins this proof',
+    ['day/extras.ts', 'day/log-row.ts'],
+    'rename-key-share: only logRow and addExtra write movement_name; a new writer of it locks the movement first and joins this proof',
+  );
+  // Beta 1 G1 2w8: `addExtra` reads the item, its name included, in the one statement that takes
+  // the movement's KEY SHARE lock, and takes no other lock (no entry lock to order against).
+  const extrasSrc = read('day/extras.ts');
+  assert.ok(
+    forList(extrasSrc).join() === ".for('key share')" &&
+      extrasSrc.split('schema.movements.name').length === 2 &&
+      extrasSrc.indexOf('schema.movements.name') < extrasSrc.indexOf(".for('key share')") &&
+      extrasSrc.indexOf(".for('key share')") < extrasSrc.indexOf('movementName: item.name'),
+    'rename-key-share: addExtra reads the item’s name once, in the statement that locks it FOR KEY SHARE, before it writes the name',
   );
   console.log(
     '✓ rename-key-share: only a ✓ reads its movement FOR KEY SHARE, before its entry lock',
@@ -3601,6 +3626,118 @@ async function verifyStoredOrigins(): Promise<void> {
       'G1 2c 20: with set 2 un-ticked, set 3 copies set 1’s 10',
     );
   });
+}
+
+// ── Beta 1 G1 chunk 2w 2w7 — a changed set says so, and its ✓'s replay is honest (P79) ─────────────
+
+/**
+ * **2w7 (spec § Delta 7 decision 1; RG37), through the real writers.** `entries.amended` is read from
+ * the column, beside what a replay of the ✓ answers. Change sets it, a new ✓ on the un-ticked set (the
+ * revive) clears it, un-tick and re-tick leave it. Mutations 1130 (Change does not set it), 1131 (the
+ * replay says nothing), 1132 (the revive leaves it) and 1133 (a re-tick clears it) each fail one
+ * assertion here; 1134 (the replay takes no lock) and 1135 (it forgets whose entry it is) fail on `db:concurrency`.
+ */
+async function verifyAmendedReplay(): Promise<void> {
+  const wr = (reps: number): RowValues => ({
+    reps,
+    quantities: [{ slot: QUANTITY_SLOT.primary, unit: 'lb', value: 25 }],
+  });
+  const flagOf = async (tx: VerifyTx, entryPublicId: string) => {
+    const [row] = await tx
+      .select({ amended: schema.entries.amended })
+      .from(schema.entries)
+      .where(eq(schema.entries.publicId, entryPublicId));
+    return row!.amended;
+  };
+
+  await proof(
+    'replay 1: Change sets the flag, and the ✓ replayed says it was not applied',
+    async (f, tx) => {
+      const write = {
+        clientId: newId(),
+        prescriptionPublicId: f.p.weightReps.publicId,
+        values: wr(8),
+      };
+      const first = expectOk(await f.tick(write), 'G1 2w7 1: the ✓');
+      const { entryPublicId } = first;
+      assert.deepEqual(
+        [await flagOf(tx, entryPublicId), await f.tick(write)],
+        [null, first],
+        'G1 2w7 1: unchanged, the flag is NULL and the replay is the identical first answer',
+      );
+      // Another set of the same item: a Change that marked more than its own entry would show here.
+      const other = { ...write, clientId: newId(), set: 2 };
+      const otherFirst = expectOk(await f.tick(other), 'G1 2w7 1: set 2');
+
+      expectRefused(
+        await f.amend(entryPublicId, { quantities: [] }),
+        ROW_REFUSAL.bad_value,
+        'G1 2w7 1: a blank Change is refused',
+      );
+      assert.equal(
+        await flagOf(tx, entryPublicId),
+        null,
+        'G1 2w7 1: a refused Change sets nothing',
+      );
+
+      // To the same numbers: "amended" is the act, not a value comparison.
+      const changed = expectOk(await f.amend(entryPublicId, wr(8)), 'G1 2w7 1: the Change');
+      assert.ok(!('applied' in changed), 'G1 2w7 1: a Change’s own answer has no `applied`');
+      assert.equal(
+        await flagOf(tx, entryPublicId),
+        true,
+        'G1 2w7 1: a Change sets the flag, one to the same numbers included',
+      );
+      expectOk(await f.amend(entryPublicId, wr(6)), 'G1 2w7 1: a second Change');
+      assert.deepEqual(
+        await f.tick(write),
+        { ok: true, entryPublicId, values: wr(6), applied: false },
+        'G1 2w7 1: a replay of an amended row answers it as stored, `applied: false`',
+      );
+      assert.deepEqual(
+        [await flagOf(tx, otherFirst.entryPublicId), await f.tick(other)],
+        [null, otherFirst],
+        'G1 2w7 1: another set is not marked',
+      );
+    },
+    'G1 2w7',
+  );
+
+  await proof(
+    'replay 2: un-tick and re-tick keep the flag, a new ✓ clears it',
+    async (f, tx) => {
+      const write = {
+        clientId: newId(),
+        prescriptionPublicId: f.p.weightReps.publicId,
+        values: wr(8),
+      };
+      const { entryPublicId } = expectOk(await f.tick(write), 'G1 2w7 2: the ✓');
+      expectOk(await f.amend(entryPublicId, wr(6)), 'G1 2w7 2: the Change');
+      const gone = expectOk(await f.untick(entryPublicId), 'G1 2w7 2: the un-tick');
+      expectRefused(
+        await f.tick(write),
+        ROW_REFUSAL.own_hidden,
+        'G1 2w7 2: a replay while the row is hidden is own_hidden, amended or not',
+      );
+      expectOk(await f.retick(entryPublicId, gone.hiddenAt!), 'G1 2w7 2: the re-tick');
+      assert.deepEqual(
+        await f.tick(write),
+        { ok: true, entryPublicId, values: wr(6), applied: false },
+        'G1 2w7 2: after a re-tick the replay still answers `applied: false`',
+      );
+
+      expectOk(await f.untick(entryPublicId), 'G1 2w7 2: un-tick again');
+      const again = { ...write, clientId: newId(), values: wr(7) };
+      const revived = expectOk(await f.tick(again), 'G1 2w7 2: a new ✓ on the set');
+      assert.equal(revived.entryPublicId, entryPublicId, 'G1 2w7 2: it brings the entry back');
+      assert.deepEqual(
+        [await flagOf(tx, entryPublicId), await f.tick(again)],
+        [null, revived],
+        'G1 2w7 2: a revive clears the flag, and its replay is the identical answer',
+      );
+    },
+    'G1 2w7',
+  );
 }
 
 // ── Beta 1 G1 chunk 2b — the day's read hands back origins and an un-ticked set ────────────────────

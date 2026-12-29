@@ -42,16 +42,21 @@ export const PRINCIPAL_ACTIONS: readonly string[] = [
  */
 export const HOUSEHOLD_ACTIONS: readonly string[] = [
   'addAthleteAction', // PROF-1 a-1w, `app/p/profile-actions.ts`
+  'addExtraAction', // chunk 2w 2w8, `row-actions.ts`: the day DAL checks the athlete
   'amendRowAction', // PERF-3 2a, `row-actions.ts`: the day DAL checks the athlete
+  'copyStarterAction', // chunk 2w 2w10, `app/programs/actions.ts`
   'copyWorkoutAction', // FAM-1 7a-ii, `app/programs/actions.ts`
   'createProgramAction', // FAM-1 7a-i, `app/programs/actions.ts`
   'logRowAction', // PERF-3 2a, `row-actions.ts`: the day DAL checks the athlete
   'moveWorkoutAction', // Beta 1 chunk 2w 2w6, `app/programs/actions.ts`
   'newItemAction', // FAM-1 7a-ii, `app/programs/actions.ts`
   'putOnAction', // FAM-1 15, `app/programs/actions.ts`
+  'removeExtraAction', // chunk 2w 2w8, `row-actions.ts`: the day DAL checks the athlete
+  'renameHouseholdAction', // GROUP-1 PR 1, `app/settings/actions.ts`
   'renameMovementAction', // MOV-1, `app/settings/movements/actions.ts`
   'renameProgramAction', // FAM-1 7a-i, `app/programs/actions.ts`
   'reorderProgramsAction', // FAM-1 15c, `row-actions.ts`
+  'restoreExtraAction', // chunk 2w 2w8, `row-actions.ts`: the day DAL checks the athlete
   'retickRowAction', // PERF-3 2a, `row-actions.ts`: the day DAL checks the athlete
   'saveWeekAction', // FAM-1 7a-ii, `app/programs/actions.ts`
   'saveWorkoutAction', // FAM-1 7a-i, `app/programs/actions.ts`
@@ -65,8 +70,11 @@ export const HOUSEHOLD_ACTIONS: readonly string[] = [
  * and a parent logging two athletes' days passes the default.
  */
 export const ROW_WRITE_LIMIT_ACTIONS: readonly string[] = [
+  'addExtraAction', // chunk 2w 2w8, `row-actions.ts`: an extra logged
   'amendRowAction', // FAM-1 12d, `row-actions.ts`: a Change of a logged row's numbers
   'logRowAction', // FAM-1 12b, `row-actions.ts`: a ✓
+  'removeExtraAction', // chunk 2w 2w8, `row-actions.ts`: an extra removed
+  'restoreExtraAction', // chunk 2w 2w8, `row-actions.ts`: a removed extra put back
   'retickRowAction', // FAM-1 12b, `row-actions.ts`: a ✓ put back after an un-tick
   'untickRowAction', // FAM-1 12b, `row-actions.ts`: an un-tick
 ];
@@ -79,12 +87,16 @@ export const ROW_WRITE_LIMIT_ACTIONS: readonly string[] = [
  */
 export const REPLAYED_ACTIONS: readonly string[] = [
   'addAthleteAction', // PROF-1 a-1w, `app/p/profile-actions.ts`
+  'addExtraAction', // chunk 2w 2w8, `row-actions.ts`
+  'copyStarterAction', // chunk 2w 2w10, `app/programs/actions.ts`
   'copyWorkoutAction', // FAM-1 7a-ii, `app/programs/actions.ts`
   'createProgramAction', // FAM-1 7a-i, `app/programs/actions.ts`
   'logBodyweightAction', // `app/p/[profileId]/actions.ts`
   'logLifeActivitiesAction', // `app/p/[profileId]/actions.ts`
   'logRowAction', // FAM-1 12b, `row-actions.ts`
   'moveWorkoutAction', // Beta 1 chunk 2w 2w6, `app/programs/actions.ts`
+  'removeExtraAction', // chunk 2w 2w8, `row-actions.ts`
+  'restoreExtraAction', // chunk 2w 2w8, `row-actions.ts`
   'setupHouseholdAction', // chunk 2w 2w1, `app/setup-actions.ts`
 ];
 
@@ -119,8 +131,11 @@ export const WRITER_FNS: Readonly<Record<string, readonly WriterPin[]>> = {
     ['@/lib/dal/entries', 'restoreClearedDay'],
   ],
   'app/p/[profileId]/row-actions.ts': [
+    ['@/lib/dal/day/day', 'addDayExtra'],
     ['@/lib/dal/day/day', 'amendDayRow'],
     ['@/lib/dal/day/day', 'logDayRow'],
+    ['@/lib/dal/day/day', 'removeDayExtra'],
+    ['@/lib/dal/day/day', 'restoreDayExtra'],
     ['@/lib/dal/day/day', 'retickDayRow'],
     ['@/lib/dal/day/day', 'untickDayRow'],
     ['@/lib/dal/program/writes', 'reorderHouseholdPrograms'],
@@ -132,6 +147,7 @@ export const WRITER_FNS: Readonly<Record<string, readonly WriterPin[]>> = {
     ['@/lib/dal/profiles', 'restoreAthlete'],
   ],
   'app/programs/actions.ts': [
+    ['@/lib/dal/program/writes', 'copyHouseholdStarter'],
     ['@/lib/dal/program/writes', 'copyHouseholdWorkout'],
     ['@/lib/dal/program/writes', 'createHouseholdProgram'],
     ['@/lib/dal/program/writes', 'moveHouseholdWorkout'],
@@ -142,6 +158,7 @@ export const WRITER_FNS: Readonly<Record<string, readonly WriterPin[]>> = {
     ['@/lib/dal/program/writes', 'saveHouseholdWorkout'],
     ['@/lib/dal/program/writes', 'takeOffHouseholdProgram'],
   ],
+  'app/settings/actions.ts': [['@/lib/dal/household-settings', 'renameCallersHousehold']],
   'app/settings/movements/actions.ts': [['@/lib/dal/program/own-items', 'renameOwnItem']],
   'app/setup-actions.ts': [['@mat-plan/db', 'setupHousehold']],
 };

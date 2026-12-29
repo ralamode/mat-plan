@@ -5,6 +5,8 @@ import type {
   DayRow,
   DayWorkout,
   ProgramActions,
+  RenameHousehold,
+  RenameHouseholdResult,
   SetupActions,
   Weekday,
 } from '@mat-plan/shared';
@@ -73,6 +75,14 @@ export type StoredMove = {
 /** `SetupActions`' members: the one write a login with no household is meant to reach. */
 export const SETUP_MEMBERS = ['setupHousehold'] as const satisfies readonly (keyof SetupActions)[];
 
+/**
+ * Group settings' one write (`GROUP-1` PR 1). Declared here, not in the contract's action objects: no
+ * screen is handed one, because Group settings' form calls its Server Action itself.
+ */
+export type GroupActions = {
+  renameHousehold(input: RenameHousehold): Promise<RenameHouseholdResult>;
+};
+
 export type Transport = {
   /** The object a day screen is handed. */
   day: DayActions;
@@ -81,6 +91,8 @@ export type Transport = {
    * the setup fake seeded with the signed-in login's state (`fake-runner.test.ts`).
    */
   setup: SetupActions;
+  /** Real only: the group's name has no fake. */
+  group?: GroupActions;
   /** Real only in PR 6: the day fake and the program fake share no state. */
   programs?: ProgramActions;
   /** Real only: a fixture program's public id, by its name. */
@@ -119,6 +131,8 @@ export type Transport = {
     moves(): Promise<StoredMove[]>;
     /** Every household, live or not (a setup case's "one household"). */
     households(): Promise<number>;
+    /** The name of the group the owner signs in to (the seed's). */
+    groupName(): Promise<string>;
     /** The admission the runner gave the signed-in login (an `invited` or `join-invited` case). */
     admission(): Promise<StoredAdmission>;
   };
@@ -137,7 +151,7 @@ export type Case = {
   /** `tick-read-untick` here; an RG id in PR 10's register. */
   id: string;
   /** The member the case is about. A setup call (Put on before a ✓) does not count. */
-  action: keyof DayActions | keyof ProgramActions | keyof SetupActions;
+  action: keyof DayActions | keyof ProgramActions | keyof SetupActions | keyof GroupActions;
   /** Only an action entry has a case (P70); a component or correction entry is its owner's test. */
   layer: 'action';
   /**

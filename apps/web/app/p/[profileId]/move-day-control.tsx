@@ -3,12 +3,13 @@
 import type { DayPlan } from '@mat-plan/shared';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import { DayScreen, type DayScreenProps } from '@/components/day/day-screen';
 import { useDayMove, type DayMove } from '@/components/day/use-move-toast';
 import { useWorkoutOccurrence, type WorkoutOccurrence } from '@/components/day/workout-occurrence';
 import { hasADayToMoveTo } from '@/components/program-builder/move-day/move-day-model';
 import { MoveDaySheet } from '@/components/program-builder/move-day/move-day-sheet';
 import { Button } from '@/components/ui/button';
+
+import { LiveDayScreen, type LiveDayScreenProps } from './live-day-screen';
 
 /**
  * **Move day on the day page** (Beta 1 crossing 1; chunk 2w 2w6): the one place that knows both the
@@ -27,7 +28,7 @@ export function DayWithMoves({
   athleteName,
   archived,
   ...screen
-}: Omit<DayScreenProps, 'moveControl' | 'offersMove'> & {
+}: Omit<LiveDayScreenProps, 'moveControl' | 'offersMove'> & {
   athleteName: string;
   archived: boolean;
 }) {
@@ -66,7 +67,7 @@ export function DayWithMoves({
 
   return (
     <>
-      <DayScreen
+      <LiveDayScreen
         {...screen}
         moveControl={offered && screen.actions.moveWorkout ? control : undefined}
         offersMove={(id) =>

@@ -581,10 +581,10 @@ export const entries = pgTable(
     hideReason: text('hide_reason').$type<HideReason>(), // mirrors HIDE_REASONS (nullable)
     // Beta 1 G1 chunk 1 (a), spec § Delta 7 decision 1: whether a logged set row was amended since its
     // ✓. TRUE or NULL, never FALSE (`entries_amended_check`, as `no_copy`): no time is kept, since the
-    // replay reads only set-or-not (board migrations-3). ⚠️ From chunk 2w (owed line P79); until then
-    // nothing writes or reads it. Then: set only by the set-row amend (`amendRow`), never on a
-    // weigh-in or practice entry; cleared with NULL by the revive (in its own `.set` in log-row.ts,
-    // never in the shared UNHIDE); a ✓ replay answers `applied: false` while it is TRUE.
+    // replay reads only set-or-not (board migrations-3). Since chunk 2w (2w7, P79): set only by the
+    // set-row amend (`amendRow`), never on a weigh-in or practice entry; cleared with NULL by the
+    // revive (in its own `.set` in log-row.ts, never in the shared UNHIDE); a ✓ replay answers
+    // `applied: false` while it is TRUE.
     // No default, no backfill: every row before the G1 writers reads "not amended".
     amended: boolean('amended').$type<true>(),
     ...timestamps,
@@ -1443,7 +1443,7 @@ export const programBlocks = pgTable(
     // a server-side creator (the seed) writes with no client. Scoped to the household, never global.
     clientId: uuid('client_id'),
     // Beta 1 chunk 1 (e) (K11): which starter program this block is a copy of; NULL on every other
-    // block. No writer yet: `copyStarter` (chunk 2w) is the first.
+    // block. Set only by `copyStarter` (`writers/program/copy-starter.ts`).
     starterSlug: text('starter_slug'),
     ...timestamps,
   },

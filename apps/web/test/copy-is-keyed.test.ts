@@ -70,7 +70,7 @@ export const COPY_KEYED_PATHS = [
  * A lane's entries that hold no `.tsx` today, so the floor cannot be asked of them. Each must stay
  * empty of `.tsx`: the first one added goes red here, and the entry moves to {@link COPY_KEYED_PATHS}.
  */
-const NO_TSX_YET = ['app/programs/how-to/'] as const;
+const NO_TSX_YET = ['app/programs/how-to/', 'app/programs/items/'] as const;
 
 const reaches = (entry: string, file: string) =>
   entry.endsWith('/') ? file.startsWith(entry) : file === entry;

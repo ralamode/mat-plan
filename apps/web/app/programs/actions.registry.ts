@@ -20,4 +20,5 @@ export const ACTION_REGISTRY = {
   putOnAction: { refusal: TRANSPORT_REFUSALS, scope: ACTION_SCOPE.household },
   takeOffAction: { refusal: TRANSPORT_REFUSALS, scope: ACTION_SCOPE.household },
   moveWorkoutAction: { refusal: TRANSPORT_REFUSALS, scope: ACTION_SCOPE.household },
+  copyStarterAction: { refusal: TRANSPORT_REFUSALS, scope: ACTION_SCOPE.household },
 } as const satisfies ActionRegistry;

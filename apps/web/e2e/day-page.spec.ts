@@ -800,7 +800,11 @@ test.describe('Copied reps and held numbers on real data', () => {
  * day, the program (td-day-section-bands).
  */
 const workoutRegions = (page: Page) =>
-  page.getByRole('region', { name: DAY_COPY.heading, exact: true }).getByRole('region');
+  page
+    .getByRole('region', { name: DAY_COPY.heading, exact: true })
+    .getByRole('region')
+    // The day's extras are a section here too, and not a workout.
+    .filter({ hasNot: page.getByRole('heading', { name: EXTRA_COPY.heading, exact: true }) });
 /**
  * The programs line ("Programs:" then "A ›", "B ›"), whose names are links to their program pages
  * (D49): the label's container, which holds the list of links.

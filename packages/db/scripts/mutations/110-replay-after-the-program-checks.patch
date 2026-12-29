@@ -8,7 +8,7 @@ diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/da
 -    // 3 — a replay, pinned. Before the program checks, so a replay answers as the first call did
 -    //     after the program changed.
 -    const earlier = await classifyRowHolder(tx, profileId, write);
--    if (earlier.held) return answerHolder(tx, earlier);
+-    if (earlier.held) return answerHolder(tx, earlier, write);
 -
      // 4 — the workout.
      const workout = await rowWorkout(tx, profileId, scope, { publicId: write.workoutPublicId });
@@ -18,7 +18,7 @@ diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/da
        lockMovement: 'key share',
      });
 +    const earlier = await classifyRowHolder(tx, profileId, write);
-+    if (earlier.held) return answerHolder(tx, earlier);
++    if (earlier.held) return answerHolder(tx, earlier, write);
  
      // 7 · 8 — due on this day: on its own weekday and not moved away, or moved here (Beta 1 P1 and
      //     P2; `isDueThatDay`, the day resolver's own rule). When it is not, the word, in this order:

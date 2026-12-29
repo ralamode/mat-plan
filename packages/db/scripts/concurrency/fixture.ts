@@ -187,16 +187,17 @@ export async function athleteOnProgram(
     if (!found) throw new Error(`no workout "${name}" in this race's program`);
     return found;
   };
-  const ticks =
-    (name: string): Write<Awaited<ReturnType<typeof logRow>>> =>
-    (exec, inScope) =>
-      // The writer opens its own transaction; inside the race's it is a savepoint.
+  /** A ✓ under its own `clientId`: a second call of one ✓ is a retry of it. */
+  const ticks = (name: string): Write<Awaited<ReturnType<typeof logRow>>> => {
+    const clientId = newId();
+    // The writer opens its own transaction; inside the race's it is a savepoint.
+    return (exec, inScope) =>
       logRow(exec as Session['db'], {
         scope: inScope,
         today: RACE_DAY,
         activityTypeId: activity!.id,
         write: {
-          clientId: newId(),
+          clientId,
           profilePublicId,
           day: RACE_DAY,
           ...idsOf(name),
@@ -204,10 +205,23 @@ export async function athleteOnProgram(
           values: { quantities: [] },
         },
       });
+  };
   return {
     profileId: profile!.id,
     profilePublicId,
+    activityTypeId: activity!.id,
     workoutPublicId: (name: string) => idsOf(name).workoutPublicId,
     ticks,
   };
+}
+
+/** A program with one workout holding `movementPublicId`, an athlete on it, and a ✓ on its set 1. */
+export async function loggableItem(on: Session, householdId: number, movementPublicId: string) {
+  const { ticks, profileId, profilePublicId, activityTypeId } = await athleteOnProgram(
+    on,
+    householdId,
+    movementPublicId,
+    [{ name: 'Yard day', weekday: RACE_MONDAY_WEEKDAY }],
+  );
+  return { newTick: () => ticks('Yard day'), profileId, profilePublicId, activityTypeId };
 }

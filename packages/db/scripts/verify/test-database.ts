@@ -322,3 +322,13 @@ export async function storedHouseholds(db: PgliteDb): Promise<number> {
   const result = await db.execute<{ n: number }>(sql`select count(*)::int as n from households`);
   return result.rows[0]!.n;
 }
+
+/** The seed household's stored name (the rename cases): plain SQL, no writer and no read helper. */
+export async function storedGroupName(db: PgliteDb): Promise<string> {
+  const result = await db.execute<{ name: string }>(
+    sql`select name from households where public_id = ${SEED_HOUSEHOLD_PUBLIC_ID}`,
+  );
+  const [row] = result.rows;
+  if (!row) throw new Error('storedGroupName: no seed household');
+  return row.name;
+}

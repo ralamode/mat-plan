@@ -12,7 +12,7 @@ import { schema } from '../../src/client';
 import { renameHouseholdMovement } from '../../src/writers/program/movement-rename';
 import { newItem } from '../../src/writers/program/new-item';
 
-import { athleteOnProgram, householdWith, race, RACE_MONDAY_WEEKDAY, type Write } from './fixture';
+import { householdWith, loggableItem, race, type Write } from './fixture';
 import type { RaceCase, Session } from './harness';
 
 /**
@@ -31,7 +31,7 @@ import type { RaceCase, Session } from './harness';
  * `FOR NO KEY UPDATE`, which a key share does not hold back.
  */
 
-const renames =
+export const renames =
   (movementPublicId: string, seenName: string, name: string): Write<MovementRenameResult> =>
   (exec, scope) =>
     renameHouseholdMovement(exec, scope, { movementPublicId, name, seenName }, CATALOG_FIXTURE);
@@ -53,14 +53,6 @@ async function namesIn(on: Session, householdId: number): Promise<string[]> {
     .where(eq(schema.movements.householdId, householdId))
     .orderBy(schema.movements.name);
   return rows.map((r) => r.name);
-}
-
-/** A program with one workout holding `movementPublicId`, an athlete on it, and a ✓ on its set 1. */
-async function loggableItem(on: Session, householdId: number, movementPublicId: string) {
-  const athlete = await athleteOnProgram(on, householdId, movementPublicId, [
-    { name: 'Yard day', weekday: RACE_MONDAY_WEEKDAY },
-  ]);
-  return { ticks: athlete.ticks('Yard day'), profileId: athlete.profileId };
 }
 
 export const MOVEMENT_RENAME_RACE_CASES: readonly RaceCase[] = [
@@ -138,12 +130,12 @@ export const MOVEMENT_RENAME_RACE_CASES: readonly RaceCase[] = [
     async run(ctx) {
       const setup = await ctx.open('the setup');
       const { id, scope, ids } = await householdWith(setup, ['Yard One']);
-      const { ticks, profileId } = await loggableItem(setup, id, ids[0]!);
+      const { newTick, profileId } = await loggableItem(setup, id, ids[0]!);
       const { won, lost } = await race(
         ctx,
         setup,
         scope,
-        ticks,
+        newTick(),
         renames(ids[0]!, 'Yard One', 'Porch Jump'),
         'MOV-1 race: the rename waits for the set being logged',
       );

@@ -52,7 +52,9 @@ function show(
   const fake = createFakeDayActions(p, undefined, pendingDaySeed('move-destination'));
   const { moveWorkout: _, ...rest } = fake.actions;
   const actions = wired ? { ...rest, moveWorkout: move } : rest;
-  return render(<DayWithMoves plan={p} actions={actions} athleteName={NAME} archived={archived} />);
+  return render(
+    <DayWithMoves shown plan={p} actions={actions} athleteName={NAME} archived={archived} />,
+  );
 }
 
 /** A workout on this day that is not a moved one, with a day in reach it can go to. */

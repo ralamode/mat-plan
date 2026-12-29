@@ -1545,7 +1545,7 @@ be a cross-tenant linkage over minors' health data.
 
 **What fired.** A Sentry event `athlete authority refused`, tagged
 `authority_outcome: owner_only`. A signed-in member of a household asked to **archive** an athlete, or
-(since 2026-11-19) to **download an athlete's export**, in **their own** household, and the server refused because they are not the owner.
+(since 2026-11-19) to **download an athlete's export**, or (since `GROUP-1`) to **rename the group**, in **their own** household, and the server refused because they are not the owner. The message says "athlete" for a rename too: the alert filters on those words, and the `authority_action` tag tells them apart.
 
 🔴 **This is not a cross-household event, and that is why it has its own alert.** The scope-miss
 alert above covers an id reached from the wrong household. This one is _inside_ the caller's own
@@ -1561,7 +1561,7 @@ household, so every tenancy predicate matched and `reportScopeMiss` is silent by
 | Action   | notify the issue's suggested assignees, else the recently active members           |
 | Throttle | none: it notifies on every trigger                                                 |
 
-The event's tags are `authority_outcome: owner_only` and `authority_action: archive_profile` or `export_profile`; the
+The event's tags are `authority_outcome: owner_only` and `authority_action: archive_profile`, `export_profile` or `rename_household`; the
 alert filters on the message, not on them.
 
 🔴 **There was no such alert before 2026-11-17 (UTC)**, for the reason the scope-miss section above
@@ -1575,7 +1575,7 @@ be one issue (Sentry groups by message; check under Issues): the first creates i
 a later one notifies only if Sentry calls the issue escalating or the issue had been resolved.
 **Resolve the issue when triage is done**, or the next refusal is quiet.
 
-⚠️ **How many events to expect.** The app reports this event at most once per account **per act** (archive, export) per
+⚠️ **How many events to expect.** The app reports this event at most once per account **per act** (archive, export, rename the group) per
 server instance, and not at all once the per-principal bound it shares with the unresolved-scope events
 fills (100 keys, held in memory; it emits `report_cap_reached` first). A caller with no user id
 shares one key. And the event carries no account id. So several events mean several accounts or
@@ -1697,6 +1697,10 @@ and can be restored again); a `reversed` one is skipped; a `pending` one with an
 `erase-athlete` an athlete and `remove-programs` a program; a workout or a typed item is re-applied
 by its hand procedure ("Remove one program, workout or typed item on request"). A fresh-start erasure's entry predates the target line; its retention has passed, so it is deleted, not backfilled. If any entry after the cut cannot be
 re-applied, **stop**: leave the app disabled and decide with the maintainer.
+
+⚠️ **A restore also brings back the reason of a workout move put back after the cut** (Move back erases
+it, and no ledger entry records that). Nothing re-applies it: tell the households that moving the workout
+back again erases the reason again.
 
 🔴 **After the fresh start's step 7, never restore to a point before its step 3** (§ "The fresh start").
 

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import {
+  copyStarter,
   copyWorkout,
   createProgram,
   moveWorkout,
@@ -27,6 +28,7 @@ import {
   type TakeOff,
   type WeekDraft,
 } from '@mat-plan/shared';
+import type { CopyStarter } from '@mat-plan/shared/program/writes';
 
 import { CATALOG_LIBRARY } from '../catalog-library';
 import { db } from '../db';
@@ -83,6 +85,19 @@ export async function createHouseholdProgram(
   const scope = await getHouseholdScope();
   if (!scope) return NOT_FOUND;
   return quietDbErrors('createProgram', () => createProgram(db, scope, input));
+}
+
+/**
+ * "Make an editable copy" of the starter (spec K11, O2; chunk 2w plan § 2w10): The Daily Five into
+ * the caller's household, once. **Not wired yet**: the starter screen is pending until 2w11, so no
+ * page passes it.
+ */
+export async function copyHouseholdStarter(
+  input: CopyStarter,
+): Promise<ProgramAnswer<'copyStarter'>> {
+  const scope = await getHouseholdScope();
+  if (!scope) return NOT_FOUND;
+  return quietDbErrors('copyStarter', () => copyStarter(db, scope, input));
 }
 
 export async function renameHouseholdProgram(

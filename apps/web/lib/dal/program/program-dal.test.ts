@@ -21,6 +21,7 @@ vi.mock('../catalog-library', async () => {
 vi.mock('../household', () => ({ getHouseholdScope: vi.fn() }));
 vi.mock('@mat-plan/db', () => ({
   createProgram: vi.fn(async () => ({ ok: true, programPublicId: PROGRAM_ID })),
+  copyStarter: vi.fn(async () => ({ ok: true, programPublicId: PROGRAM_ID, existed: false })),
   renameProgram: vi.fn(async () => ({ ok: true })),
   saveWorkout: vi.fn(async () => ({ ok: true, workoutPublicId: WORKOUT_ID })),
   readWorkoutDraft: vi.fn(async () => null),
@@ -56,6 +57,7 @@ vi.mock('./report-miss', () => ({
 }));
 
 import {
+  copyStarter,
   copyWorkout,
   createProgram,
   moveWorkout,
@@ -94,6 +96,7 @@ import {
 } from './report-miss';
 import {
   copyHouseholdWorkout,
+  copyHouseholdStarter,
   createHouseholdProgram,
   moveHouseholdWorkout,
   newHouseholdItem,
@@ -489,6 +492,38 @@ describe('the program DAL (FAM-1 15c): Program order', () => {
     vi.mocked(reorderPrograms).mockRejectedValueOnce(new Error('update failed'));
     const thrown = await reorderHouseholdPrograms(order(), TODAY).catch((e: unknown) => e);
     expect(thrown).toBeInstanceOf(DbWriteError);
+  });
+});
+
+describe('the program DAL (chunk 2w 2w10): the starter’s copy', () => {
+  beforeEach(() => vi.mocked(copyStarter).mockClear());
+
+  it('goes through the caller’s scope, with the parsed input, and passes the answer on', async () => {
+    vi.mocked(getHouseholdScope).mockResolvedValue(SCOPE);
+    const input = { clientId: PROGRAM_ID };
+    expect(await copyHouseholdStarter(input)).toEqual({
+      ok: true,
+      programPublicId: PROGRAM_ID,
+      existed: false,
+    });
+    expect(vi.mocked(copyStarter).mock.calls).toEqual([[db, SCOPE, input]]);
+  });
+
+  it('no household: not_found, and the writer never runs', async () => {
+    vi.mocked(getHouseholdScope).mockResolvedValue(null);
+    expect(await copyHouseholdStarter({ clientId: PROGRAM_ID })).toEqual({
+      ok: false,
+      reason: PROGRAM_REFUSAL.not_found,
+    });
+    expect(copyStarter).not.toHaveBeenCalled();
+  });
+
+  it('a thrown database error leaves as a DbWriteError', async () => {
+    vi.mocked(getHouseholdScope).mockResolvedValue(SCOPE);
+    vi.mocked(copyStarter).mockRejectedValueOnce(new Error('boom'));
+    await expect(copyHouseholdStarter({ clientId: PROGRAM_ID })).rejects.toBeInstanceOf(
+      DbWriteError,
+    );
   });
 });
 

@@ -68,7 +68,8 @@ export function nothingLoggedNotice(plan: DayPlan): string | null {
  *   rest line ("Rest day. Nothing is scheduled on Sundays.") is the whole story, and "You can log it
  *   on the day" would be false (12c review).
  * - `sections`: Bodyweight and Life, not on a future day (nothing has happened there).
- * - `screen`: `DayScreen`, not for an athlete on no program with no rows (an empty landmark).
+ * - `screen`: `DayScreen`, not for an athlete on no program with no rows and no extras (an empty
+ *   landmark). Extras alone show it, so they can be seen and removed (BETA1-G1 2w8).
  */
 export function dayPageView(
   plan: DayPlan,
@@ -87,7 +88,8 @@ export function dayPageView(
   return {
     notice,
     sections: !page.future,
-    screen: plan.onProgram === ON_PROGRAM.yes || plan.workouts.length > 0,
+    screen:
+      plan.onProgram === ON_PROGRAM.yes || plan.workouts.length > 0 || Boolean(plan.extras?.length),
   };
 }
 

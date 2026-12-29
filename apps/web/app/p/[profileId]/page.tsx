@@ -55,9 +55,12 @@ import { LifeSection } from './life-section';
 import { DayWithMoves } from './move-day-control';
 import { DayNav, dayTitle } from './day-nav';
 import {
+  addExtraAction,
   amendRowAction,
   logRowAction,
+  removeExtraAction,
   reorderProgramsAction,
+  restoreExtraAction,
   retickRowAction,
   untickRowAction,
 } from './row-actions';
@@ -250,8 +253,8 @@ export default async function TodayPage({ params, searchParams }: DayPageProps) 
     athleteName: profile.name,
   });
 
-  // The day screen's writes (FAM-1 12b's Server Actions, 12d's Change, 15c's Program order and the
-  // program page's own Move day, Beta 1 chunk 2w). An
+  // The day screen's writes (FAM-1 12b's Server Actions, 12d's Change, 15c's Program order, 2w8's extras and
+  // the program page's own Move day, Beta 1 chunk 2w). An
   // action left out hides its control (plan §6).
   const dayActions = {
     logRow: logRowAction,
@@ -260,6 +263,9 @@ export default async function TodayPage({ params, searchParams }: DayPageProps) 
     amendRow: amendRowAction,
     reorderPrograms: reorderProgramsAction,
     moveWorkout: moveWorkoutAction,
+    addExtra: addExtraAction,
+    removeExtra: removeExtraAction,
+    restoreExtra: restoreExtraAction,
   };
 
   return (
@@ -398,18 +404,17 @@ export default async function TodayPage({ params, searchParams }: DayPageProps) 
       ) : null}
 
       {/* FAM-1 12c: the workouts, below Life (D34; the maintainer kept the order, 2026-11-17: "chosen
-          by person who programmed the workout / day"). Not mounted for an athlete on no program
-          with no rows to show: it would be an empty landmark under a hidden heading, every day. */}
-      {view.screen ? (
-        <DayWithMoves
-          key={`${plan.profilePublicId}/${plan.day}`}
-          athleteName={profile.name}
-          archived={profile.archived}
-          plan={plan}
-          actions={dayActions}
-          copiesReps
-        />
-      ) : null}
+          by person who programmed the workout / day"). Not shown for an athlete on no program
+          with no rows or extras to show: it would be an empty landmark under a hidden heading, every day. */}
+      <DayWithMoves
+        key={`day-screen-${profile.id}-${day}`}
+        shown={view.screen}
+        athleteName={profile.name}
+        archived={profile.archived}
+        plan={plan}
+        actions={dayActions}
+        copiesReps
+      />
 
       {/* 🔴 **This slot used to link the ROUTINE EDITOR; PROF-1 a-r replaces it** (acceptance
           criterion 11 / M30: nothing in the app links to `/routine` until ACT-1 replaces that editor;

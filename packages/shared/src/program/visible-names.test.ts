@@ -12,7 +12,7 @@ import {
   saveWorkoutSchema,
   workoutDraftSchema,
 } from './program-shapes';
-import { householdNameSchema, setupHouseholdSchema } from './writes';
+import { householdNameSchema, renameHouseholdSchema, setupHouseholdSchema } from './writes';
 
 /**
  * A required name has something to read (FAM-1 contract change C12, from step 6a's review). A name
@@ -90,9 +90,12 @@ describe('a required name is not made only of characters that fold away', () => 
     );
     expect(saveWorkoutSchema.safeParse(draft('Heavy A')).success).toBe(true);
     expect(setupHouseholdSchema.safeParse(setup(HOUSEHOLD_DEFAULT_NAME)).success).toBe(true);
+    const rename = (name: string) => ({ name, seenName: HOUSEHOLD_DEFAULT_NAME });
+    expect(renameHouseholdSchema.safeParse(rename('Mat Rats')).success).toBe(true);
     for (const name of INVISIBLE) {
       const shown = JSON.stringify(name);
       expect(setupHouseholdSchema.safeParse(setup(name)).success, shown).toBe(false);
+      expect(renameHouseholdSchema.safeParse(rename(name)).success, shown).toBe(false);
       expect(createProgramSchema.safeParse({ clientId: id, name }).success, shown).toBe(false);
       expect(renameProgramSchema.safeParse({ programPublicId: id, name }).success, shown).toBe(
         false,

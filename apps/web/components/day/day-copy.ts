@@ -468,6 +468,20 @@ export const EXTRA_COPY = {
   sub: (name: string, date: string) => `${name} · today, ${date}`,
   changeItem: 'Change item',
   checkOnly: 'Checked off in one tap: there is nothing to type.',
+  /** In place of the fields, for a distance whose item has no unit. */
+  distanceLater: 'This logs a plain ✓. A distance can’t be typed here yet.',
+  /** After the hint, for a lift: the sheet has no weight field. */
+  weightLater: 'Weight can’t be typed here yet. This logs sets and reps only.',
+  /** On the opener and said, while the items load. */
+  loading: 'Loading items…',
+  /** Said where the person has moved on, so the sheet does not open over them. */
+  ready: 'Items are ready. Tap Add an extra.',
+  loadFailed: 'The items didn’t load. Check your connection and tap Add an extra again.',
+  loadGone: 'The items didn’t load. Reload the page, then try again.',
+  sending: 'Adding…',
+  sendingItem: (item: string) => `Adding ${item}…`,
+  /** Cancel, once "Add to today" is sent: closing no longer stops it. */
+  closeSending: 'Close',
   doneLegend: 'What was done',
   doneHint: 'Fill in both, or leave both empty to log a plain ✓.',
   /** A duration's or a count's one field: no sets, so nothing to pair it with. */
@@ -477,35 +491,73 @@ export const EXTRA_COPY = {
   sets: 'Sets',
   reps: 'Reps',
   seconds: 'Seconds',
+  minutes: 'Minutes',
   distanceIn: (unit: string) => `Distance (${unit})`,
   howMany: 'How many',
   added: (item: string, what: string) => `${item} added to today as an extra: ${what}.`,
   remove: 'Remove',
   removeLabel: (item: string) => `Remove the extra ${item}`,
+  removing: 'Removing…',
   removed: (item: string) => `${item} removed`,
   undoLabel: (item: string) => `Undo: put ${item} back`,
   restored: (item: string) => `${item} is back.`,
   err: {
     both: 'Fill in both, or leave both empty for a plain ✓.',
     sets: (max: number) => `Sets: a whole number from 1 to ${max}.`,
-    reps: 'Reps: a whole number.',
+    reps: (max: number) => `Reps: a whole number from 1 to ${max}.`,
     seconds: 'Seconds: a number like 22.5.',
+    minutes: 'Minutes: a number like 22.5.',
     distance: 'Distance: a number like 22.5.',
-    howMany: 'How many: a whole number.',
+    howMany: (max: number) => `How many: a whole number from 1 to ${max}.`,
   },
   /** `not_scheduled` on an extra: the athlete is no longer on a program today (K9). */
   notOnProgram: (name: string) => `Not added: ${name} isn’t on a program today any more.`,
+  /** An Add that met midnight. */
+  addedLate: (item: string) =>
+    `${item} wasn’t added. It’s past midnight, and extras are added to today only.`,
+  /** A write that did not happen, said on the page: what is still true, then what to do. */
+  notDone: {
+    add: (item: string) => `${item} wasn’t added.`,
+    remove: (item: string) => `${item} wasn’t removed.`,
+    restore: (item: string) => `${item} isn’t back yet.`,
+  },
+  tryAgain: {
+    connection: 'Check your connection and try again.',
+    wait: 'Wait a moment and try again.',
+    reload: 'Reload the page.',
+  },
 } as const;
 
 /**
  * An extra's refusal (K9 answers in row words), as the sheet or the card shows it. A row's own
- * copy, except `not_scheduled`, whose row sentence names a workout; an extra has none.
+ * copy, except `not_scheduled`, whose row sentence names a workout; an extra has none. `athlete`:
+ * the sentence is about who is on no program, not about the item.
  */
-export function extraRefusalCopy(reason: RowRefusal, name: string): RefusalCopy {
+export function extraRefusalCopy(reason: RowRefusal, athlete: string): RefusalCopy {
   if (reason === ROW_REFUSAL.not_scheduled) {
-    return { message: EXTRA_COPY.notOnProgram(name), reload: true };
+    return { message: EXTRA_COPY.notOnProgram(athlete), reload: true };
   }
   return refusalCopy(reason, 'tick');
+}
+
+/** An extras write the page answers for in place: the sheet closed over an Add, a Remove, an Undo. */
+export type ExtraWrite = keyof typeof EXTRA_COPY.notDone;
+
+/**
+ * A write that did not happen, named by its item: `dropped` when no answer came (the connection),
+ * a `retry` answer (too many at once, or a race), or anything else, which only a fresh page mends.
+ */
+export function extraNotDone(
+  write: ExtraWrite,
+  item: string,
+  why: { reason: RowRefusal; dropped: boolean },
+): RefusalCopy {
+  const again = why.reason === ROW_REFUSAL.retry || why.reason === ROW_REFUSAL.own_hidden;
+  const next = why.dropped ? 'connection' : again ? 'wait' : 'reload';
+  return {
+    message: `${EXTRA_COPY.notDone[write](item)} ${EXTRA_COPY.tryAgain[next]}`,
+    reload: next === 'reload',
+  };
 }
 
 /** What a weight field or a spoken weight says beside its number: words from `WEIGHT_COPY`. */

@@ -46,6 +46,11 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => ({
 // would be a finding, and the household matrix rows read it to prove they did not.
 vi.mock('@/lib/dal/profiles', () => ({ getProfileByPublicId: vi.fn(async () => null) }));
 vi.mock('@/lib/dal/program/writes', () => ({
+  copyHouseholdStarter: vi.fn(async () => ({
+    ok: true,
+    programPublicId: PROGRAM_ID,
+    existed: false,
+  })),
   createHouseholdProgram: vi.fn(async () => ({ ok: true, programPublicId: PROGRAM_ID })),
   renameHouseholdProgram: vi.fn(async () => ({ ok: true })),
   saveHouseholdWorkout: vi.fn(async () => ({ ok: true, workoutPublicId: WORKOUT_ID })),
@@ -64,6 +69,7 @@ import { revalidatePath } from 'next/cache';
 import { PROGRAMS_PATH } from '@/lib/program-routes';
 import { APP_HOME_PATH, athletePath } from '@/lib/constants';
 import {
+  copyHouseholdStarter,
   copyHouseholdWorkout,
   createHouseholdProgram,
   moveHouseholdWorkout,
@@ -77,6 +83,7 @@ import {
 import { describeActionMatrices, writer } from '@/test/action-matrix';
 
 import {
+  copyStarterAction,
   copyWorkoutAction,
   createProgramAction,
   moveWorkoutAction,
@@ -134,6 +141,7 @@ const putOnInput = () => ({
   weekdays: [...WEEKDAYS],
 });
 const takeOffInput = () => ({ programPublicId: PROGRAM_ID, profilePublicId: PROFILE_ID });
+const copyStarterInput = () => ({ clientId: CLIENT_ID });
 
 const moveInput = () => ({
   clientId: CLIENT_ID,
@@ -243,6 +251,15 @@ describeActionMatrices({
       invalid: { key: 'workoutPublicId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(moveHouseholdWorkout).mockResolvedValueOnce(NOT_FOUND),
     },
+    copyStarterAction: {
+      fn: copyStarterAction,
+      // A replay answers the copy that clientId made (`copy-starter.ts`, step 3).
+      writers: [
+        writer(copyHouseholdStarter, { ok: true, programPublicId: PROGRAM_ID, existed: false }),
+      ],
+      invalid: { key: 'clientId', value: MALFORMED_ID, answer: INVALID },
+      scopeMiss: () => vi.mocked(copyHouseholdStarter).mockResolvedValueOnce(NOT_FOUND),
+    },
   },
   validBody: {
     createProgramAction: createInput,
@@ -254,6 +271,7 @@ describeActionMatrices({
     putOnAction: putOnInput,
     takeOffAction: takeOffInput,
     moveWorkoutAction: moveInput,
+    copyStarterAction: copyStarterInput,
   },
 });
 
@@ -316,6 +334,7 @@ describe('the program actions (FAM-1 7a-i, 7a-ii)', () => {
       'move, a reason outside the list (no free text about a child)',
       () => moveWorkoutAction({ ...moveInput(), reason: 'hurt his knee' }),
     ],
+    ['copy the starter, with no client id', () => copyStarterAction({})],
   ])('%s is invalid, and the DAL is never called', async (_label, call) => {
     expect(await call()).toEqual({ ok: false, reason: PROGRAM_REFUSAL.invalid });
     for (const dal of [
@@ -328,6 +347,7 @@ describe('the program actions (FAM-1 7a-i, 7a-ii)', () => {
       putOnHouseholdProgram,
       takeOffHouseholdProgram,
       moveHouseholdWorkout,
+      copyHouseholdStarter,
     ]) {
       expect(dal).not.toHaveBeenCalled();
     }
@@ -655,6 +675,46 @@ describe('Move day (Beta 1 chunk 2w, 2w6)', () => {
     async (reason) => {
       vi.mocked(moveHouseholdWorkout).mockResolvedValueOnce({ ok: false, reason });
       expect(await moveWorkoutAction(moveInput())).toEqual({ ok: false, reason });
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('copyStarterAction (chunk 2w 2w10)', () => {
+  it('is not wired: no page passes it until the starter screen goes live (2w11)', () => {
+    expect(Object.values(PROGRAM_ACTIONS)).not.toContain(copyStarterAction);
+  });
+
+  it.each([false, true])(
+    'answers the copy field by field, existed %s, and revalidates the program pages',
+    async (existed) => {
+      vi.mocked(copyHouseholdStarter).mockResolvedValueOnce({
+        ok: true,
+        programPublicId: PROGRAM_ID,
+        existed,
+        // A field a writer might add later never reaches the client.
+        ...({ householdId: 7 } as object),
+      });
+      expect(await copyStarterAction(copyStarterInput())).toEqual({
+        ok: true,
+        programPublicId: PROGRAM_ID,
+        existed,
+      });
+      expect(vi.mocked(copyHouseholdStarter).mock.calls[0]![0]).toEqual(copyStarterInput());
+      expect(revalidatePath).toHaveBeenCalled();
+    },
+  );
+
+  it('drops a starter slug from the input: G1 has one starter, and the writer is handed none', async () => {
+    await copyStarterAction({ ...copyStarterInput(), starterSlug: 'daily_five' });
+    expect(vi.mocked(copyHouseholdStarter).mock.calls[0]![0]).toStrictEqual(copyStarterInput());
+  });
+
+  it.each([PROGRAM_REFUSAL.name_taken, PROGRAM_REFUSAL.retry])(
+    'answers the writer’s %s and revalidates nothing',
+    async (reason) => {
+      vi.mocked(copyHouseholdStarter).mockResolvedValueOnce({ ok: false, reason });
+      expect(await copyStarterAction(copyStarterInput())).toEqual({ ok: false, reason });
       expect(revalidatePath).not.toHaveBeenCalled();
     },
   );
