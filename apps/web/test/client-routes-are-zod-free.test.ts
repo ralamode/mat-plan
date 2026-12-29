@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import * as values from '@mat-plan/shared/values';
+
 import {
   CODE_EXT,
   importsOf,
@@ -42,7 +44,8 @@ import {
  *   references. Third-party code is not walked: a package that loads zod itself is not seen here.
  * - **The rule:** no client edge to zod, by specifier (`zod`, `zod/…`) or by the file it resolves
  *   to. A `dynamic` import in the client graph is refused too (its target would ship in a lazy
- *   chunk this guard does not price), and so is anything the walk cannot follow.
+ *   chunk this guard does not price), except those in `ALLOWED_DYNAMIC`, which are walked like any
+ *   other edge; and so is anything the walk cannot follow.
  *
  * An inline `import { type A }` counts as a runtime edge. TypeScript erases it today only because
  * `verbatimModuleSyntax` is off; a type comes through a clause-level `import type { A }`.
@@ -136,6 +139,12 @@ const ZOD_HINT =
   'usually a value import from the `@mat-plan/shared` barrel; import it from ' +
   '`@mat-plan/shared/values` (types: `import type`)';
 
+/** Code a page loads on a tap, by the one file that may ask for it. */
+const ALLOWED_DYNAMIC: Readonly<Record<string, string>> = {
+  // Restore's weight check (chunk 9 plan P10): over Settings' size budget if it loads with the page.
+  [`${WEB}app/settings/load-restore-check.ts`]: './restore-check',
+};
+
 type Side = 'server' | 'client';
 
 /** The client graph under `roots`, and every way it breaks the rule. `texts`: fixture file texts. */
@@ -152,7 +161,7 @@ function clientGraph(roots: readonly string[], texts: Readonly<Record<string, st
       const at = `${pathTo(from)}:${i.line}`;
       if (from.state === 'client') {
         if (isZod(i)) violations.push(`${at} → zod ('${i.spec}'): ${ZOD_HINT}`);
-        if (i.kind === 'dynamic')
+        if (i.kind === 'dynamic' && (i.spec === null || ALLOWED_DYNAMIC[from.file] !== i.spec))
           violations.push(`${at} → dynamic import(${i.spec === null ? '…' : `'${i.spec}'`})`);
       }
       const r = i.resolved;
@@ -180,6 +189,16 @@ const files = (rs: readonly Reached<Side>[]) => rs.map((r) => r.file);
 describe('the seven light routes load no zod in the client (td bundle zod-free client)', () => {
   it('no client edge reaches zod, and no dynamic import', () => {
     expect(real().violations, ZOD_HINT).toEqual([]);
+  });
+
+  it('each allowed dynamic import is used, and walked (anti-vacuity)', () => {
+    expect([...real().client]).toEqual(
+      expect.arrayContaining([
+        ...Object.keys(ALLOWED_DYNAMIC),
+        `${WEB}app/settings/restore-check.tsx`,
+        `${WEB}components/weights-check/weights-to-check.tsx`,
+      ]),
+    );
   });
 
   it('the walk followed every first-party import (fails closed)', () => {
@@ -219,13 +238,20 @@ describe('what the walk catches (fixtures)', () => {
   const SERVER = `${WEB}app/privacy/page.tsx`;
   const CLIENT = `${WEB}components/layout/site-footer.tsx`;
   const ACTIONS = `${WEB}app/p/profile-actions.ts`;
-  /** The violations of one client fixture file, rooted at a server page that renders it. */
-  const caught = (body: string) =>
+  /** The graph of one client fixture file, rooted at a server page that renders it. */
+  const graphOf = (body: string) =>
     clientGraph([SERVER], {
       [SERVER]:
         "import { SiteFooter } from '@/components/layout/site-footer';\nexport default SiteFooter;\n",
       [CLIENT]: `'use client';\n${body}\n`,
-    }).violations;
+    });
+  const caught = (body: string) => graphOf(body).violations;
+  /** No violation, and the walk reached `file`: an import that resolves to nothing has none either. */
+  const cleanThrough = (file: string, body: string) => {
+    const { violations, blind, client } = graphOf(body);
+    expect({ violations, blind }).toEqual({ violations: [], blind: [] });
+    expect([...client]).toContain(file);
+  };
   /** Every violation runs from the server root through the fixture; one ends at `enums.ts`'s zod. */
   const throughEnums = (found: string[]) => {
     expect(found.length).toBeGreaterThan(0);
@@ -240,7 +266,30 @@ describe('what the walk catches (fixtures)', () => {
   });
 
   it('the values subpath is clean', () => {
-    expect(caught("import { PROFILE_KIND_LABELS } from '@mat-plan/shared/values';")).toEqual([]);
+    cleanThrough(
+      'packages/shared/src/values.ts',
+      "import { PROFILE_KIND_LABELS } from '@mat-plan/shared/values';",
+    );
+  });
+
+  it('what the lists of weights to check need is clean, through the values subpath', () => {
+    const body =
+      "import { isoDayDiff, keptProgramWeight, quantityText, SURE_GRACE_MS } from '@mat-plan/shared/values';";
+    const files = [
+      'iso-day-diff',
+      'program/kept-weights',
+      'program/limits',
+      'program/quantity-text',
+      'soft-notes',
+    ];
+    for (const file of files) cleanThrough(`packages/shared/src/${file}.ts`, body);
+  });
+
+  it('the kept weights’ form subpath is clean', () => {
+    cleanThrough(
+      'packages/shared/src/program/kept-weights-form.ts',
+      "import { KEPT_WEIGHTS_FIELD } from '@mat-plan/shared/program/kept-weights-form';",
+    );
   });
 
   it('an inline `type` import from the barrel is a runtime edge', () => {
@@ -327,6 +376,22 @@ describe('the shared values have one definition, in a zod-free module', () => {
     expect(published.map(([name]) => name)).toEqual(
       expect.arrayContaining(['MAX_HOUSEHOLD_ATHLETES', 'PROFILE_KINDS', 'ACTIVITY_TYPE_KEYS']),
     );
+  });
+
+  // Named one by one: each name the subpath publishes is held to be zod-free below, but one dropped from
+  // it is simply no longer checked. Settings will show these lists before a restore (chunk 9 plan P10).
+  it.each([
+    'isoDayDiff',
+    'keptProgramWeight',
+    'keptWeight',
+    'MAX_KEPT_PROGRAM_PAIRS',
+    'MAX_KEPT_PROGRAM_WEIGHTS',
+    'quantityText',
+    'SURE_GRACE_MS',
+    'WEIGHT_OUTCOME',
+  ])('the subpath publishes %s, which the lists of weights to check need', (name) => {
+    expect(published.map(([each]) => each)).toContain(name);
+    expect(values, 'published as a type only').toHaveProperty(name);
   });
 
   it.each(published)('%s, from the barrel and the subpath alike', (name, origin) => {

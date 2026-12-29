@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { INITIAL_ACTION_STATE, type ActionState } from './action-state';
-import { useArrivalFocus } from './use-arrival-focus';
+import { useArrivalFocus, useWarningEditedAway } from './use-arrival-focus';
 
 /**
  * `useArrivalFocus` (`td-unhydrated-refusal.md` D4 and D5): the decision a form makes about an
@@ -133,5 +134,62 @@ describe('useArrivalFocus', () => {
       rerender({ shown: false });
     });
     expect(result.current.line).toBe('');
+  });
+});
+
+/**
+ * `useWarningEditedAway`: the two parts of its focus move the forms' tests cannot see. The forms
+ * prove the move itself; here the warning is a plain element and `shown` is the caller's word.
+ */
+describe('useWarningEditedAway', () => {
+  const FOLDED = 'bea';
+
+  /** The field, edited past the warning, with focus on a button inside the warning. */
+  const editedPastTheWarning = () => {
+    const field = document.createElement('input');
+    field.value = 'Bea B';
+    const warning = target();
+    const button = document.createElement('button');
+    warning.appendChild(button);
+    document.body.appendChild(field);
+    button.focus();
+    /** What had focus when each commit's layout effects had run: before the browser could paint. */
+    const atLayout: (Element | null)[] = [];
+    const view = renderHook(
+      ({ shown }) => {
+        const editedAway = useWarningEditedAway({ current: field }, { current: warning }, shown);
+        // Declared after the hook, so it runs after the hook's own layout effect and before any
+        // passive one.
+        useLayoutEffect(() => {
+          atLayout.push(document.activeElement);
+        }, [shown]);
+        return editedAway;
+      },
+      { initialProps: { shown: true } },
+    );
+    return { field, warning, atLayout, ...view };
+  };
+
+  it('moves focus in the commit that takes the warning away, before the browser can paint', () => {
+    const { field, warning, atLayout, result, rerender } = editedPastTheWarning();
+    expect(result.current(FOLDED)).toBe(true);
+    warning.remove();
+    expect(document.activeElement).toBe(document.body);
+    rerender({ shown: false });
+    // A passive effect gets there too, one painted frame later: the last entry would be <body>.
+    expect(atLayout.at(-1)).toBe(field);
+  });
+
+  it('moves focus once: a warning that comes back and goes again leaves focus alone', () => {
+    const { field, result, rerender } = editedPastTheWarning();
+    expect(result.current(FOLDED)).toBe(true);
+    rerender({ shown: false });
+    expect(document.activeElement).toBe(field);
+
+    const elsewhere = target();
+    elsewhere.focus();
+    rerender({ shown: true });
+    rerender({ shown: false });
+    expect(document.activeElement).toBe(elsewhere);
   });
 });

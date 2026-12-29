@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/household.ts b/packages/db/src/writers/household.ts
+index 4e5e097cc..059c665d1 100644
+--- a/packages/db/src/writers/household.ts
++++ b/packages/db/src/writers/household.ts
+@@ -91,7 +91,6 @@ function classifyRename(
+   seenName: string,
+ ): RenameHouseholdResult | null {
+   if (stored === null) return { ok: false, reason: RENAME_HOUSEHOLD_REFUSAL.not_found };
+-  if (stored === name) return { ok: true };
+   if (stored !== seenName) {
+     return { ok: false, reason: RENAME_HOUSEHOLD_REFUSAL.stale, current: stored };
+   }

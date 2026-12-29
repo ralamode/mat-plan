@@ -28,8 +28,10 @@ describe('O1: the no-household screen promises nothing (F6, W26; contract-refres
   });
 
   it('sends the reader to the privacy notice, not to a reply to the invitation', () => {
-    expect(NO_HOUSEHOLD_COPY.next).toMatch(/privacy notice/);
-    expect(NO_HOUSEHOLD_COPY.next).not.toMatch(/repl/i);
+    const next =
+      NO_HOUSEHOLD_COPY.nextBefore + NO_HOUSEHOLD_COPY.nextLink + NO_HOUSEHOLD_COPY.nextAfter;
+    expect(next).toMatch(/privacy notice/);
+    expect(next).not.toMatch(/repl/i);
     expect(NO_HOUSEHOLD_COPY.wrongAccount).not.toMatch(/\bfix\b/i);
   });
 });

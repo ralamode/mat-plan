@@ -28,6 +28,7 @@ import {
   MOVEMENT_SEED_PUBLIC_IDS,
   MOVEMENT_SEED_ROWS,
   PROFILE_KIND,
+  RENAME_HOUSEHOLD_REFUSAL,
   PROFILE_NAME_MAX,
   PROGRAM_BLOCK_KIND,
   LEGACY_PROGRAM_FIXTURE,
@@ -86,6 +87,7 @@ import { liveHouseholdIds } from '../src/queries/household-scope';
 import { crossHouseholdMovementRefs, sharedMovementRows } from '../src/queries/movement-ownership';
 import { programDayRows } from '../src/queries/program-day';
 import { ownerScope, type HouseholdScope, type OwnerScope } from '../src/scope';
+import { renameHousehold } from '../src/writers/household';
 import {
   findAmendableBodyweight,
   insertBodyweightEntry,
@@ -160,6 +162,7 @@ import {
   expectRejectedBy,
   lockTimeoutSetBy,
   orFail,
+  rivalBeforeUpdate,
   asOwner,
   rolledBack,
   type VerifyContext,
@@ -181,6 +184,10 @@ function isFixtureLibraryRow(m: {
 }
 import { ADVISORY_LOCK } from '../src/writers/locks';
 import { migratePglite } from './verify/pglite';
+import { verifyExtrasOnAClearedDay } from './verify/extras';
+import { verifyHouseholdRename } from './verify/household';
+import { verifyMovementRename } from './verify/movement-rename';
+import { verifyStarter } from './verify/starter';
 import { verifyProgram } from './verify/program';
 import { verifySchema } from './verify/schema';
 import { verifySetup } from './verify/setup';
@@ -7044,43 +7051,12 @@ console.log(
   // (d) The race, on one connection: a rival rename runs just before the writer's own UPDATE (after
   //     its pre-read and duplicate guard). The UPDATE's `name = seenName` conjunct matches 0 rows and
   //     the re-read answers stale. Mutation 430 (the conjunct dropped) overwrites and answers `ok`.
-  const rivalBeforeUpdate = (rival: () => Promise<unknown>) => {
-    let fired = false;
-    const builder = (b: object): object =>
-      new Proxy(b, {
-        get(target, prop, receiver) {
-          const v = Reflect.get(target, prop, receiver) as unknown;
-          if (prop === 'then') {
-            const then = (v as (ok: unknown, err: unknown) => unknown).bind(target);
-            return (ok: unknown, err: unknown) => {
-              const go = fired ? Promise.resolve() : ((fired = true), rival());
-              return go.then(() => then(ok, err), err as never);
-            };
-          }
-          return typeof v === 'function'
-            ? (...args: unknown[]) => {
-                const out = (v as (...a: unknown[]) => unknown).apply(target, args);
-                return out && typeof out === 'object' ? builder(out) : out;
-              }
-            : v;
-        },
-      });
-    return new Proxy(asPg, {
-      get(target, prop, receiver) {
-        const v = Reflect.get(target, prop, receiver) as unknown;
-        if (prop === 'update') {
-          return (...args: unknown[]) =>
-            builder((v as (...a: unknown[]) => object).apply(target, args));
-        }
-        return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
-      },
-    }) as typeof asPg;
-  };
+  // The rival staging is the harness's `rivalBeforeUpdate`, on the module-level handle here.
   const setStoredName = (name: string) => () =>
     db.update(schema.profiles).set({ name }).where(eq(schema.profiles.publicId, ST_P));
   assert.deepEqual(
     await renameProfile(
-      rivalBeforeUpdate(setStoredName('Stale Rival')),
+      rivalBeforeUpdate(asPg, setStoredName('Stale Rival')),
       A_SCOPE,
       ST_P,
       'Stale Mine',
@@ -7093,7 +7069,7 @@ console.log(
   // …and a rival that wrote the SAME name answers ok through the 0-row re-read.
   assert.deepEqual(
     await renameProfile(
-      rivalBeforeUpdate(setStoredName('Stale Same')),
+      rivalBeforeUpdate(asPg, setStoredName('Stale Same')),
       A_SCOPE,
       ST_P,
       'Stale Same',
@@ -7112,7 +7088,7 @@ console.log(
     kind: PROFILE_KIND.kid,
     householdId: households[0].id,
   });
-  const goneUnderUs = rivalBeforeUpdate(() =>
+  const goneUnderUs = rivalBeforeUpdate(asPg, () =>
     db
       .update(schema.profiles)
       .set({ deletedAt: new Date() })
@@ -9298,5 +9274,41 @@ await verifySetup(verifyContext);
 await verifyAdmissionPurge(verifyContext);
 // Beta 1 G1 chunk 2w (2w2): the admit correction's own rules, driven on this database. LAST.
 await verifyAdmitCorrection(verifyContext);
+// Beta 1 G1b chunk 8 (8.5, MOV-1): renaming an item a group made. LAST.
+await verifyMovementRename();
+// Beta 1 G1 chunk 2w (2w10, K11): copying the starter.
+await verifyStarter();
+
+// GROUP-1 PR 1: an admin renames their own group. LAST.
+await verifyHouseholdRename();
+
+// GROUP-1 PR 1: 🔴 a FORGED owner scope (role=member, cast past `ownerScope()`) renames nothing. Here,
+// not in `verify/household.ts`, because this is the one file `src/scope.test.ts` lets forge an
+// OwnerScope. The DAL answers a real member `not_owner` before the writer is reached
+// (`apps/web/lib/dal/household-settings.ts`, its test); this is the writer's own half: `isOwnerOf`
+// binds `'member' = 'owner'`, the UPDATE matches 0 rows, and the re-read finds the name the form
+// showed, so the answer is `retry`, never `ok`. A mutation patch drops `isOwnerOf` from the UPDATE.
+{
+  const forged = { ...A_SCOPE, role: HOUSEHOLD_ROLE.member } as OwnerScope;
+  const [before] = await db
+    .select({ name: schema.households.name, updatedAt: schema.households.updatedAt })
+    .from(schema.households)
+    .where(eq(schema.households.id, households[0].id));
+  assert.ok(before, 'GROUP-1: household A exists');
+  assert.deepEqual(
+    await renameHousehold(asPg, forged, { name: 'Forged Name', seenName: before.name }),
+    { ok: false, reason: RENAME_HOUSEHOLD_REFUSAL.retry },
+    'GROUP-1: a forged member scope is answered retry, never ok',
+  );
+  const [after] = await db
+    .select({ name: schema.households.name, updatedAt: schema.households.updatedAt })
+    .from(schema.households)
+    .where(eq(schema.households.id, households[0].id));
+  assert.deepEqual(after, before, 'GROUP-1: and a forged member scope renames nothing');
+  console.log('✓ GROUP-1: a forged OwnerScope carrying role=member renames no group');
+}
+
+// Beta 1 G1 chunk 2w (2w8): extras and Clear this day, after Restore all's own proofs (B2-0). LAST.
+await verifyExtrasOnAClearedDay();
 
 console.log('✓ verify passed');

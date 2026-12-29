@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { cn } from '@/lib/utils';
+
 import { buttonVariants } from './button';
 
 // V1-12. These pin the two a11y properties that live in `buttonVariants`' BASE string — the place a
@@ -37,5 +39,42 @@ describe('buttonVariants — focus-visible ring', () => {
     expect(cls).toContain('focus-visible:ring-3');
     expect(cls).toContain('focus-visible:ring-ring');
     expect(cls).not.toContain('focus-visible:ring-ring/');
+  });
+});
+
+describe('buttonVariants — aria-disabled looks inactive', () => {
+  const VARIANTS = ['default', 'outline', 'secondary', 'ghost', 'destructive'] as const;
+  const classes = (variant: (typeof VARIANTS)[number]) =>
+    cn(buttonVariants({ variant })).split(/\s+/);
+
+  it.each(VARIANTS)('%s: no press nudge, and a readable focus ring', (variant) => {
+    const cls = classes(variant);
+    expect(cls.filter((c) => c.endsWith('translate-y-px'))).toEqual([
+      'active:not-aria-[haspopup]:not-aria-disabled:translate-y-px',
+    ]);
+    expect(cls).toContain('aria-disabled:focus-visible:ring-foreground');
+  });
+
+  it.each(VARIANTS)('%s: every hover fill has an inactive reset, per theme', (variant) => {
+    const cls = classes(variant);
+    const has = (prefix: string) => cls.some((c) => c.startsWith(prefix));
+    expect(has('hover:bg-')).toBe(true);
+    expect(has('aria-disabled:hover:bg-')).toBe(true);
+    // A `dark:hover:` outranks the plain reset, so it needs its own.
+    expect(has('dark:aria-disabled:hover:bg-')).toBe(has('dark:hover:bg-'));
+  });
+
+  it('destructive goes grey, never faded red, with a cue under forced colours', () => {
+    const cls = classes('destructive');
+    expect(cls).toEqual(
+      expect.arrayContaining([
+        'aria-disabled:bg-muted',
+        'aria-disabled:text-muted-foreground',
+        'aria-disabled:hover:bg-muted',
+        'aria-disabled:opacity-100',
+        'forced-colors:aria-disabled:text-[GrayText]',
+      ]),
+    );
+    expect(cls).not.toContain('aria-disabled:opacity-60');
   });
 });

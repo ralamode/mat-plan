@@ -3,7 +3,7 @@ import 'server-only';
 import { revalidatePath } from 'next/cache';
 
 import { PROGRAMS_PATH } from '@/lib/program-routes';
-import { APP_HOME_PATH, athletePath } from '@/lib/constants';
+import { APP_HOME_PATH, athletePath, SETTINGS_MOVEMENTS_PATH } from '@/lib/constants';
 
 /**
  * What a program write revalidates, beside the DAL that owns the assignment (FAM-1 step 15c). Two
@@ -15,6 +15,16 @@ import { APP_HOME_PATH, athletePath } from '@/lib/constants';
 /** The builder's pages: the list, each program and each workout editor live under it. */
 export function refreshPrograms() {
   revalidatePath(PROGRAMS_PATH, 'layout');
+}
+
+/**
+ * A renamed item's new name shows on the rename screen, in every workout that uses it and on each
+ * athlete's day, past days included (`MOV-1`).
+ */
+export function refreshItemNames() {
+  revalidatePath(SETTINGS_MOVEMENTS_PATH);
+  refreshPrograms();
+  revalidatePath(athletePath('[profileId]'), 'page');
 }
 
 /**

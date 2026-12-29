@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
+index 0d7ec0d9..735602c1 100644
+--- a/packages/db/src/writers/hide.ts
++++ b/packages/db/src/writers/hide.ts
+@@ -66,7 +66,7 @@ const uuidArray = (ids: readonly string[]) => sql`${sql.param(ids)}::uuid[]`;
+  * `ENTRY_HIDE_REASON_HIDDEN_CHECK` (`23514`). `no-bare-unhide.test.ts` fails on any other
+  * un-hide in this package or the app's DAL. FAM-1 11c-ii's D35 revive (`day/log-row.ts`) spreads it.
+  */
+-export const UNHIDE = { deletedAt: null, hideReason: null } as const;
++export const UNHIDE = { deletedAt: null, hideReason: null, amended: null } as const;
+ 
+ /** The transaction-local setting that holds a transaction's hide clock (`HIDE_CLOCK`). */
+ const HIDE_CLOCK_SETTING = 'mat_plan.hide_clock';

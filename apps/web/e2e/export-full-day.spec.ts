@@ -15,6 +15,7 @@ import {
 import { expect, type Page, test } from '@playwright/test';
 
 import {
+  EXPORT_PROBE_BODYWEIGHT,
   isoDaysAgo,
   logBodyweight,
   logPractice,
@@ -54,13 +55,6 @@ import {
  * read. So: this spec owns Athlete One's yesterday, and every assertion is "this exact row is
  * present" or "this day's rows are unchanged", except the headers, which are genuinely global.
  */
-
-/**
- * A DECIMAL on purpose — `formatNumeric` must keep `84.5` a string end to end. Distinct from every
- * other spec's weigh-in, though since V1-24 PR 1a it no longer has to be: this spec owns Athlete One's
- * YESTERDAY outright (see the test), so the value in the CSV is the one it typed.
- */
-const PROBE_BODYWEIGHT = '84.5';
 
 type Csv = { header: string; lines: string[]; raw: string };
 
@@ -124,7 +118,7 @@ test('a full day logged through the UI round-trips through the CSV export', asyn
 
   // ── 1. Bodyweight ─────────────────────────────────────────────────────────────
   // Via the shared helper, not an inline copy: it asserts the receipt and focus.
-  await logBodyweight(page, PROBE_BODYWEIGHT, { timeout: 15_000 });
+  await logBodyweight(page, EXPORT_PROBE_BODYWEIGHT, { timeout: 15_000 });
 
   // ── 2. Practice ───────────────────────────────────────────────────────────────
   // V1-24 3b-page: the strength form left the page (its export is proved in Vitest and `db:verify`
@@ -159,7 +153,7 @@ test('a full day logged through the UI round-trips through the CSV export', asyn
   // keeps it one. A float round-trip is what would corrupt this, and it would corrupt it silently.
   // The two trailing commas are `context` (which the form cannot write) and `notes`, both empty —
   // trailing empty fields are WRITTEN, per the contract.
-  expect(bw.lines).toContain(`${day},${PROBE_BODYWEIGHT},,`);
+  expect(bw.lines).toContain(`${day},${EXPORT_PROBE_BODYWEIGHT},,`);
 
   // ── 6. Check-ins carry this day's practice (FAM-1 14b) ────────────────────────
   // Containment, like bodyweight: a sibling spec logs practice on Athlete One's other days.
@@ -176,7 +170,7 @@ test('a full day logged through the UI round-trips through the CSV export', asyn
   expect(checkins.lines).toContain(practiceRow);
   // …and this day's weigh-in is in the bodyweight file only, never here (bodyweight is privileged).
   expect(
-    checkins.lines.filter((l) => l.startsWith(`${day},`) && l.includes(PROBE_BODYWEIGHT)),
+    checkins.lines.filter((l) => l.startsWith(`${day},`) && l.includes(EXPORT_PROBE_BODYWEIGHT)),
   ).toEqual([]);
 
   // ── 7. Determinism ────────────────────────────────────────────────────────────

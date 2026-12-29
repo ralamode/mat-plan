@@ -2,6 +2,7 @@ import { MODALITY_LABELS, MOVEMENT_FAMILY_LABELS } from '@mat-plan/shared';
 import { expect, test, type Page } from '@playwright/test';
 
 import { previewHref } from '../app/design/program/preview-registry';
+import { EXTRA_COPY } from '../components/day/day-copy';
 import { ITEM_PICKER_COPY, newItemLabel } from '../components/program-builder/builder-text';
 import { MOVEMENT_PICKER_COPY as COPY } from '../lib/movements/movement-picker-copy';
 import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
@@ -33,6 +34,15 @@ async function check(page: Page, state: string) {
 
 const filtersButton = (page: Page) => page.getByRole('button', { name: /^Filters, / });
 const search = (page: Page) => page.getByRole('searchbox');
+/** Open the picker from its page's button. A tap before the page hydrates does nothing, so tap until it opens. */
+async function openPicker(page: Page, button: string) {
+  await expect(async () => {
+    if (!(await search(page).isVisible())) {
+      await page.getByRole('button', { name: button, exact: true }).click();
+    }
+    await expect(search(page)).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+}
 const muscle = (page: Page, label: string) =>
   page.getByRole('checkbox', { name: new RegExp(`^${label}${COPY.choiceJoin}`) });
 /**
@@ -109,8 +119,10 @@ async function expectRoomInFamily(page: Page, minName: number, context: string) 
 test("the movement picker's states meet the a11y bar at 360px (P15)", async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto(EDITOR);
-  await page.getByRole('button', { name: ITEM_PICKER_COPY.open, exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await openPicker(page, ITEM_PICKER_COPY.open);
+  // The box shows the short word; its name keeps the noun.
+  await expect(search(page)).toHaveAttribute('placeholder', ITEM_PICKER_COPY.searchPlaceholder);
+  await expect(search(page)).toHaveAccessibleName(ITEM_PICKER_COPY.searchLabel);
 
   // The test library holds more than BROWSE_OPEN_AT_MOST rows, so its kinds start closed.
   await test.step('browsing with no filter: a kind opens from the keyboard and keeps focus', async () => {
@@ -268,4 +280,54 @@ test("the movement picker's states meet the a11y bar at 360px (P15)", async ({ p
     await expect(page.getByRole('searchbox')).toHaveCount(0);
     await check(page, 'new-item form');
   });
+});
+
+/** Text sizes and widths at which the search box is narrowest: large text, and a page zoomed in. */
+const NARROW_SEARCH = [
+  { name: '320px at 200% text', width: 320, rootText: '200%' },
+  { name: '360px at 200% text', width: NARROW_VIEWPORT.width, rootText: '200%' },
+  { name: '195 CSS px (390px zoomed to 200%)', width: 195, rootText: '' },
+] as const;
+
+test('the search box shows the whole of its placeholder at large text and zoom', async ({
+  page,
+}) => {
+  // The day page's picker, not the workout editor's: a page wider than the screen widens the sheet
+  // over it, and at 200% text the editor is wider (its superset and Save buttons do not wrap).
+  await page.goto(previewHref({ screen: 'day', fixture: 'extras-today', failNext: false }));
+  const box = search(page);
+  await openPicker(page, EXTRA_COPY.add);
+  await expect(box).toHaveAttribute('placeholder', COPY.searchPlaceholder);
+  await expect(box).toHaveAccessibleName(COPY.searchLabel);
+
+  /**
+   * Whether the box cuts `text`. A cut placeholder changes no measurement, so the text is typed in:
+   * the same font in the same room, beside the clear button Chromium keeps space for either way.
+   */
+  const cuts = async (text: string) => {
+    await box.fill(text);
+    return box.evaluate((el) => el.scrollWidth > el.clientWidth);
+  };
+
+  for (const size of NARROW_SEARCH) {
+    await page.setViewportSize({ width: size.width, height: NARROW_VIEWPORT.height });
+    await page.evaluate((text) => {
+      document.documentElement.style.fontSize = text;
+    }, size.rootText);
+    await expect
+      .poll(async () => (await page.getByRole('dialog').boundingBox())?.width, {
+        message: `${size.name}: the sheet is as wide as the screen`,
+      })
+      .toBe(size.width);
+    // Control: the check sees a cut. This name was also the day page's placeholder, and was cut.
+    expect(await cuts(COPY.searchLabel), `${size.name}: the control`).toBe(true);
+    // One box in every mode: the builder's words, the day page's, and the mode that can also create.
+    for (const text of [
+      ITEM_PICKER_COPY.searchPlaceholder,
+      COPY.searchPlaceholder,
+      COPY.searchOrAddPlaceholder,
+    ]) {
+      expect(await cuts(text), `${size.name}: "${text}" is cut`).toBe(false);
+    }
+  }
 });

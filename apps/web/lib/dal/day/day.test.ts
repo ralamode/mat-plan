@@ -33,16 +33,37 @@ vi.mock('@mat-plan/db', () => ({
   untickRow: vi.fn(async () => ({ ...LOGGED, hiddenAt: HIDDEN_AT })),
   retickRow: vi.fn(async () => LOGGED),
   amendRow: vi.fn(async () => LOGGED),
+  addExtra: vi.fn(async () => EXTRA),
+  removeExtra: vi.fn(async () => ({ ...EXTRA, hiddenAt: HIDDEN_AT })),
+  restoreExtra: vi.fn(async () => EXTRA),
 }));
 
-import { amendRow, logRow, resolveDayPlan, retickRow, untickRow } from '@mat-plan/db';
+import {
+  addExtra,
+  amendRow,
+  logRow,
+  removeExtra,
+  resolveDayPlan,
+  restoreExtra,
+  retickRow,
+  untickRow,
+} from '@mat-plan/db';
 
 import { getActivityTypeIdByKey } from '../catalog';
 import { db } from '../db';
 import { getHouseholdScope } from '../household';
 import { listProfiles } from '../profiles';
 import { DbWriteError } from '../quiet-db-errors';
-import { amendDayRow, getDayPlan, logDayRow, retickDayRow, untickDayRow } from './day';
+import {
+  addDayExtra,
+  amendDayRow,
+  getDayPlan,
+  logDayRow,
+  removeDayExtra,
+  restoreDayExtra,
+  retickDayRow,
+  untickDayRow,
+} from './day';
 import { reportRowMiss } from './report-miss';
 import { rowScope } from './row-scope';
 
@@ -62,6 +83,7 @@ const PROFILE_ID = fixture.profilePublicId;
 const ENTRY_ID = '019826b4-0000-7000-8000-0000000000e1';
 const HIDDEN_AT = '2026-11-17T18:30:00.000000Z';
 const LOGGED = { ok: true, entryPublicId: ENTRY_ID, values: { reps: 5, quantities: [] } } as const;
+const EXTRA = { ok: true, entryPublicId: ENTRY_ID, sets: 3, amount: 10, unit: null } as const;
 // A day far from the real clock, so a DAL that read one would hand the writer a different day.
 const TODAY = '2031-03-04';
 // The row's day differs from today, so a DAL that handed the writer `day` as `today` is caught.
@@ -92,6 +114,16 @@ const amend = {
   entryPublicId: ENTRY_ID,
   values: { reps: 6, quantities: [] },
 };
+
+const newExtra = {
+  clientId: '019826b4-0000-7000-8000-0000000000c2',
+  profilePublicId: PROFILE_ID,
+  day: YESTERDAY,
+  itemPublicId: '019826b4-0000-7000-8000-0000000000a1',
+  sets: 3,
+  amount: 10,
+};
+const anExtraId = { ...untick, clientId: '019826b4-0000-7000-8000-0000000000c3' };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -302,4 +334,57 @@ describe('the row writes (FAM-1 12b; Change, 12d)', () => {
       expect((thrown as Error).message).not.toContain(leak);
     }
   });
+});
+
+/** The three extras writes (Beta 1 G1 chunk 2w 2w8): the row writes' rules, over their own writers. */
+describe('the extras writes (Beta 1 K9)', () => {
+  const calls = [
+    ['addExtra', addExtra, () => addDayExtra(newExtra, TODAY)],
+    ['removeExtra', removeExtra, () => removeDayExtra(anExtraId, TODAY)],
+    ['restoreExtra', restoreExtra, () => restoreDayExtra(anExtraId, TODAY)],
+  ] as const;
+
+  it('each goes through the caller’s scope, once, with today handed in, and answers as the writer did', async () => {
+    expect(await addDayExtra(newExtra, TODAY)).toEqual(EXTRA);
+    expect(getActivityTypeIdByKey).toHaveBeenCalledWith(ACTIVITY_TYPE_KEYS.workout_item);
+    expect(addExtra).toHaveBeenCalledWith(db, {
+      scope: SCOPE,
+      today: TODAY,
+      activityTypeId: ACTIVITY_TYPE_ID,
+      input: newExtra,
+    });
+    expect(await removeDayExtra(anExtraId, TODAY)).toEqual({ ...EXTRA, hiddenAt: HIDDEN_AT });
+    expect(removeExtra).toHaveBeenCalledWith(db, { scope: SCOPE, today: TODAY, input: anExtraId });
+    expect(await restoreDayExtra(anExtraId, TODAY)).toEqual(EXTRA);
+    expect(restoreExtra).toHaveBeenCalledWith(db, { scope: SCOPE, today: TODAY, input: anExtraId });
+    expect(vi.mocked(rowScope).mock.calls).toEqual([[PROFILE_ID], [PROFILE_ID], [PROFILE_ID]]);
+    expect(getHouseholdScope).not.toHaveBeenCalled();
+  });
+
+  it.each(calls)(
+    '🔴 %s for an athlete outside the household, or no household: not_found, and no writer runs',
+    async (_name, writer, call) => {
+      vi.mocked(rowScope).mockResolvedValueOnce(null);
+      expect(await call()).toEqual({ ok: false, reason: ROW_REFUSAL.not_found });
+      expect(writer).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(calls)(
+    '%s: a refusal passes through and is not reported as a row miss; a database error carries no data out',
+    async (_name, writer, call) => {
+      const refused = { ok: false, reason: ROW_REFUSAL.not_found } as const;
+      vi.mocked(writer).mockResolvedValueOnce(refused);
+      expect(await call()).toEqual(refused);
+      expect(reportRowMiss).not.toHaveBeenCalled();
+
+      const leak = 'Knee drill, 12.5';
+      vi.mocked(writer).mockRejectedValueOnce(
+        new DrizzleQueryError('insert into "entries" values ($1)', [leak], new Error(leak)),
+      );
+      const thrown = await call().catch((error: unknown) => error);
+      expect(thrown).toBeInstanceOf(DbWriteError);
+      expect(String((thrown as Error).stack)).not.toContain(leak);
+    },
+  );
 });

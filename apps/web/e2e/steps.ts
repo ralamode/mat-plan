@@ -5,6 +5,7 @@ import {
   PRACTICE_UNIT,
   PROFILE_KIND,
   PROFILE_KIND_LABELS,
+  TRACKING_TYPE,
   WEEKDAYS,
   type ProfileKind,
 } from '@mat-plan/shared';
@@ -17,6 +18,7 @@ import {
   COPY_COPY,
   copyTitle,
   copyToLabel,
+  ITEM_PICKER_COPY,
   PUT_ON_COPY,
   putOnTitle,
   startingNamesText,
@@ -42,6 +44,7 @@ import {
 } from '../lib/constants';
 import { localDayIso } from '../lib/date';
 import { formatValueUnit } from '../lib/entries/format-value-unit';
+import { noteWhen } from '../lib/entries/last-time';
 
 /**
  * The seeded profile's Today route. Single-sourced here (V1-12) because three callers need it — the
@@ -63,6 +66,13 @@ export const SEED_PROFILE_2_ROUTE = `/p/${SEED_PROFILE_2_PUBLIC_ID}`;
  * bound now rejects) and a decimal, so the receipt spec can assert the exact value it renders.
  */
 export const WARMUP_BODYWEIGHT = '61.5';
+
+/**
+ * `export-full-day.spec.ts`'s weigh-in on Athlete One's YESTERDAY, which that spec owns. A DECIMAL on
+ * purpose: `formatNumeric` must keep `84.5` a string end to end. Shared because
+ * `log-bodyweight.spec.ts`'s far-weight note on Athlete One's today is measured from it.
+ */
+export const EXPORT_PROBE_BODYWEIGHT = '84.5';
 
 /**
  * An ISO day `n` days before today **in the app's zone** (`DEFAULT_TIME_ZONE`). Shared by the
@@ -148,11 +158,17 @@ export const shownWeight = (value: string) =>
  * - **By default the note must not show**: every caller's weight is within 8% of any earlier one, or
  *   has none before it, so a note there is a bug (a far-weight check that fires on a normal weight)
  *   and fails here, by name, rather than being answered and passing unnoticed.
- * - **`farNote: 'confirm'`** taps Save when the note shows: it stores at once, where a second ✓ would
- *   be ignored inside the note's grace. Only `log-bodyweight.spec.ts` passes it. Its Athlete One today
- *   (72.5 lb) meets the note only when `export-full-day` has logged their 84.5 lb yesterday first
- *   (today's is then 14% below it; under `fullyParallel` either can land first), and the reverse order meets none (the
+ * - **`farNote: { from, on }`** names the one weigh-in the note may be measured from: the weight
+ *   `from`, logged on the ISO day `on`. When the note shows, the step first asserts it is exactly that
+ *   one (`farNoteName`: this weight, the difference, `on`'s day and `from`), then taps its Save: it
+ *   stores at once, where a second ✓ would be ignored inside the note's grace. A note measured from
+ *   any other weigh-in (another athlete's, a wrong day) fails here, by name. Only
+ *   `log-bodyweight.spec.ts` passes it. Its Athlete One today (72.5 lb) meets the note only when
+ *   `export-full-day` has logged their `EXPORT_PROBE_BODYWEIGHT` yesterday first (today's is then 14%
+ *   below it; under `fullyParallel` either can land first), and the reverse order meets none (the
  *   note measures from an earlier day only). So the opt-in tolerates the note; it does not require it.
+ *   The name it expects has no "Did you mean kg?" line: a caller whose value fits the other unit
+ *   widens the match first (`bodyweight-receipt.spec.ts` builds that name with a regex).
  *
  * Assumes the page is already authenticated and on a profile-scoped Today (`/p/[profileId]`).
  * `timeout` is only overridden for the cold warmup; the real coverage uses the default.
@@ -160,7 +176,7 @@ export const shownWeight = (value: string) =>
 export async function logBodyweight(
   page: Page,
   value: string,
-  { timeout, farNote }: { timeout?: number; farNote?: 'confirm' } = {},
+  { timeout, farNote }: { timeout?: number; farNote?: { from: string; on: string } } = {},
 ): Promise<void> {
   const opts = { timeout };
   const section = bodyweightSection(page);
@@ -177,13 +193,27 @@ export async function logBodyweight(
       exact: true,
     });
     await expect(saved.or(confirm)).toBeVisible(opts);
-    if (farNote === 'confirm') {
-      if (await confirm.isVisible()) await confirm.click();
+    if (farNote) {
+      if (await confirm.isVisible()) {
+        // The note is named by its whole sentence, so this finds it only when it measured this
+        // weight from the expected weigh-in; the Save tapped is that note's own.
+        const note = section.getByRole('group', {
+          name: farNoteName(value, farNote.from, noteWhen(isoDaysAgo(0), farNote.on)),
+          exact: true,
+        });
+        await expect(
+          note,
+          `the far-weight note on ${shownWeight(value)} should measure it from ${farNote.on}'s ${shownWeight(farNote.from)}`,
+        ).toBeVisible();
+        await note
+          .getByRole('button', { name: WEIGH_IN_COPY.saveValue(shownWeight(value)), exact: true })
+          .click();
+      }
     } else {
       // The note never leaves on its own (nothing stores until a tap), so a Save here is still there.
       await expect(
         confirm,
-        `a far-weight note asked about ${shownWeight(value)}; pass { farNote: 'confirm' } only where one is expected`,
+        `a far-weight note asked about ${shownWeight(value)}; pass { farNote: { from, on } } only where one is expected`,
       ).toHaveCount(0);
     }
     await expect(saved).toBeVisible(opts);
@@ -193,6 +223,26 @@ export async function logBodyweight(
   }
 
   await expect(saved).toBeVisible(opts);
+}
+
+/**
+ * A difference to a tenth, as the change line and the far note show it: in whole thousandths (a
+ * weight's three places), a half away from zero. Written here, never imported from the app.
+ */
+export const tenth = (n: number) =>
+  (Math.sign(n) * Math.round(Math.abs(Math.round(n * 1000)) / 100)) / 10;
+
+/**
+ * The far weigh-in note's name (L13): `value` set against `reference`, the weigh-in logged on
+ * `when` (as `noteWhen` says it). The difference is unsigned and to a tenth, as the note words it;
+ * built from the copy and the numbers, never from the app's `judgeWeighIn`.
+ */
+export function farNoteName(value: string, reference: string, when: string): string {
+  return WEIGH_IN_COPY.checkNumber(
+    shownWeight(value),
+    formatValueUnit(tenth(Math.abs(Number(value) - Number(reference))), DEFAULT_BODYWEIGHT_UNIT),
+    WEIGH_IN_COPY.refDay(when, shownWeight(reference)),
+  );
 }
 
 /** The minutes the specs log (a typical session; the app has no default since 3b-life-b). */
@@ -511,3 +561,14 @@ export const dayNav = (page: Page) => page.getByRole('navigation', { name: DAY_N
  * the page's title, which is the same day, and Playwright reads its shadow root too.
  */
 export const dayLineText = (page: Page, text: RegExp) => dayNav(page).getByText(text);
+
+/** From the open item picker: "+ New item", counted in reps. Leaves the picker open, the item ticked. */
+export async function makeNewItem(picker: Locator, name: string): Promise<void> {
+  await picker.getByRole('button', { name: ITEM_PICKER_COPY.newItem }).click();
+  await picker.getByLabel(ITEM_PICKER_COPY.name, { exact: true }).fill(name);
+  await picker.getByLabel(ITEM_PICKER_COPY.tracks).selectOption(TRACKING_TYPE.reps);
+  await picker.getByRole('button', { name: ITEM_PICKER_COPY.create, exact: true }).click();
+  await expect(
+    picker.getByRole('checkbox', { name: new RegExp(`^${escapeRegExp(name)}\\s*,`) }),
+  ).toBeChecked();
+}

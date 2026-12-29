@@ -25,6 +25,7 @@ import type {
   ExtraResult,
   MoveWorkout,
   MoveWorkoutResult,
+  PutOnResult,
   RemoveExtra,
   RestoreExtra,
   SaveWorkoutResult,
@@ -48,7 +49,7 @@ import type {
  *
  * `limit_reached` (contract change C35): the write would take the household's own items, a
  * program's workouts or a weekday's workouts past its cap (`MAX_HOUSEHOLD_ITEMS`,
- * `MAX_PROGRAM_WORKOUTS`, `MAX_DAY_SLOTS` in `./program-shapes`). Its own word, because `invalid`
+ * `MAX_PROGRAM_WORKOUTS`, `MAX_DAY_SLOTS` in `./limits`). Its own word, because `invalid`
  * reads as "something you typed is wrong" and a screen marks a field for it. A move answers it too, onto
  * a day that already holds the most moved workouts it may (RG03); a move home never does.
  *
@@ -166,18 +167,15 @@ export const CHANGE_DAYS_REFUSALS = [
 ] as const satisfies readonly ProgramRefusal[];
 export type ChangeDaysRefusal = (typeof CHANGE_DAYS_REFUSALS)[number];
 
-/**
- * **What comparing one prescribed weight with one athlete's last found** (chunk 9 plan R19): not far
- * above it, far above it, or no logged weight to compare with. One vocabulary for every write that
- * checks; each says which outcomes make it ask (`./weight-check`). `near` is never sent.
- */
-export const WEIGHT_OUTCOMES = ['near', 'far', 'no_history'] as const;
-export type WeightOutcome = (typeof WEIGHT_OUTCOMES)[number];
-export const WEIGHT_OUTCOME = keyBySelf(WEIGHT_OUTCOMES);
+// What comparing a weight found, and the entry that keeps one: defined zod-free in `./kept-weights`,
+// re-exported here, where their importers find them.
+export { keptProgramWeight, keptWeight, WEIGHT_OUTCOME, WEIGHT_OUTCOMES } from './kept-weights';
+export type { WeightOutcome } from './kept-weights';
 
 /**
- * **The workout save's own word: nothing was saved, and these weights need a look first** (R19). Not
- * in `PROGRAM_REFUSALS`: it comes with the weights, and only the writes that check can answer it.
+ * **Nothing was stored, and these weights need a look first** (R19, R20): the workout save's word, and
+ * Put on's. Not in `PROGRAM_REFUSALS`: it comes with the weights, and only a write that checks can
+ * answer it.
  */
 export const CHECK_WEIGHTS = 'check_weights';
 
@@ -265,7 +263,11 @@ export interface ProgramActions {
       isBodyweight: boolean;
     }>
   >;
-  putOn?(draft: AssignDraft): Promise<ProgramResult>;
+  /**
+   * **With `keptWeights`, it asks before anyone starts** (`putOnResultSchema`, `./writes`), about the
+   * weights far above an athlete's last and those they have nothing to compare with.
+   */
+  putOn?(draft: AssignDraft): Promise<PutOnResult>;
   /**
    * Resolves what it did, so the screen can say it truthfully (`takeOffSchema` has the rule):
    * `lastDay` is the day the athlete stays on through (today), or `null` when the start was removed
