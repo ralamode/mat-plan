@@ -154,7 +154,7 @@ confirmed on the verified channel (runbooks.md → "Delete a household" → Prec
 the address their account signs in with, and a reply from it. Before anything runs, the asker is told
 who else will be written to, when, and that in a group with two admins the other will know who asked.
 
-**The rule, proposed (Q1). When two admins each ask, the earlier membership is believed, unless the
+**The rule (Q1). When two admins each ask, the earlier membership is believed, unless the
 maintainer finds otherwise.** "Earlier" is `created_at`. Two memberships with the same `created_at`,
 which is how `create-household` binds a couple, have no earlier one.
 
@@ -319,17 +319,19 @@ sequenceDiagram
 
 | PR  | What                                                                          | Waits on                                                         |
 | --- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| 1   | The ledger's `member` grain, its runbook format, the inventory and the notice | This plan's approval                                             |
+| 1   | The ledger's `member` grain, its runbook format, the inventory and the notice | This plan on `main`                                              |
 | 2   | The correction: hide, undo, replay, the two-admin rule, the runbook           | PR 1                                                             |
 | 3   | Invites, here and at Clerk                                                    | `JOIN-1` PR 3 on `main`                                          |
 | 4   | Deletion requests made in the app                                             | `DEL-1` PR 2 on `main`. If that is there first, it may join PR 3 |
-| 5   | Erasing a removed adult's hidden membership when they ask, if Q4 says so      | PRs 2 to 4                                                       |
+| 5   | Erasing a removed adult's hidden membership when they ask (Q4)                | PRs 2 to 4                                                       |
 
 - **`JOIN-1`'s PR 6 needs PRs 1 to 3, and `DEL-1`'s PR 6 needs PR 4.** Both plans and the backlog row
   say so.
 - **"Widen to 3–5" needs all five.**
 - **PRs 2 to 4 merge only with `db:concurrency` green on their last commit.** It isn't a required
   check, and the lock's proofs run only there.
+- **PR 5 gets its own short plan first,** through the same three lenses. This plan settles only what it
+  does and what it owes (Q4), so the file list and tests below stop at PR 4.
 - After PR 2, whichever of `JOIN-1` PR 1 and `DEL-1` PR 2 comes next merges `main` in before it
   merges, or the edge test goes red on `main`.
 
@@ -431,33 +433,32 @@ keeps for a restored group's owner, and which would give a new date and no state
 ## Out of scope
 
 Removing or leaving in the app, the Member role and an audit record (gate 2); moving an athlete or
-their history to another group (`ID-1`); changing what the notice promises about a removed adult's
-identifier and statement (Q4); a list of people who may not be invited again.
+their history to another group (`ID-1`); the design of PR 5 (Q4); a list of people who may not be invited again.
 
-## Open questions
+## Decided
 
-1. **Two admins who each ask.** _Recommended:_ D3's table. The earlier membership is believed unless
-   the maintainer finds otherwise, and once both have asked the maintainer decides before anyone is
-   removed. The alternative is the join plan's proposal as written, where the earlier admin's request
-   runs the same day with nobody reviewing it. It is quicker, and it lets the parent who set the group up remove the
+The maintainer took all five recommendations on 2026-12-29. Q1 to Q5 above point here.
+
+1. **Two admins who each ask.** D3's table. Once both have asked, nobody is removed until the
+   maintainer has looked, and the earlier membership is believed unless the maintainer finds otherwise.
+   _Not chosen:_ the join plan's first proposal, where the earlier admin's request runs the same day
+   with nobody reviewing it. It is quicker, and it lets the parent who set the group up remove the
    other the moment they object.
-2. **The last admin asks to leave.** _Recommended:_ refuse. They either have another adult join first,
-   or ask for the group to be deleted. Otherwise a minor's records sit where nobody can reach, export or
-   delete them.
+2. **The last admin asks to leave.** Refused. They either have another adult join first, or ask for the
+   group to be deleted. Otherwise a minor's records sit where nobody can reach, export or delete them.
 3. **A removed adult's own record.** They lose their own log at once, and the runbook today sends
-   anyone without a live membership to the maintainer. _Recommended:_ they are told they may ask for a
-   full copy of their own record, or for it to be erased, by the existing adult-athlete procedure, with
-   a hidden membership in this group accepted. Which profile is theirs is confirmed by an admin **who did not
+   anyone without a live membership to the maintainer. They are told they may ask for a full copy of
+   their own record, or for it to be erased, by the existing adult-athlete procedure, with a hidden
+   membership in this group accepted. Which profile is theirs is confirmed by an admin **who did not
    ask for the removal**, or by the maintainer if there is none.
-4. **How long the hidden membership is kept.** It holds an account identifier and the 13+ statement
-   until the group is deleted, which may be never and is not that adult's to decide.
-   [tech-debt.md](../tech-debt.md) asks whether that fits "another adult can delete their own data".
-   _Recommended:_ erase it when that adult asks (PR 5), before widening. By then nothing else points
-   at it, bar a row that crosses two groups (D4), which PR 5 checks for first, and `moved_by` clears itself, so it needs no migration; it does need notice wording, an
-   inventory line, and a ledger record of its own. The
-   alternative is to erase it for everyone when the ledger entry goes, which ends undo then too.
-5. **The ledger entry.** D6 keeps a short record of a removal for 7 days and 6 hours, and the notice
-   has to say so. _Recommended:_ yes. Without it a restored database gives the adult access again.
+4. **How long the hidden membership is kept.** It is erased when that adult asks (PR 5, before
+   widening); otherwise it stays until the group is deleted. It holds an account identifier and the 13+
+   statement. By then nothing else points at it, bar a row that crosses two groups (D4), which PR 5
+   checks for first, and `moved_by` clears itself, so it needs no migration. It does need notice
+   wording, an inventory line, and a ledger record of its own. _Not chosen:_ erasing it for everyone
+   when the ledger entry goes, which ends undo then too.
+5. **The ledger entry.** D6's short record of a removal is kept for 7 days and 6 hours, and the privacy
+   notice gets a line that says so. Without the record a restored database gives the adult access again.
 
 ## Review-response log
 
@@ -530,7 +531,7 @@ Every first-round P0 and P1 is closed, bar R1. The rest were introduced by the f
 | R7  | Correctness (P2)                              | Rows that cross two groups would keep the closing check from ever passing | **accepted**         | D4: outside "left"; Q4                                                                              |
 | R8  | Privacy (P2)                                  | The ledger entry holds the request list, which D6 did not say             | **accepted**         | D6                                                                                                  |
 | R9  | Privacy (P2)                                  | An emailed request's ledger entry does not say which admin asked          | **accepted**         | D5: read the mail too                                                                               |
-| R10 | Privacy (P2)                                  | PR 5 has no file list                                                     | **deferred**         | Q4 names what it owes; it is planned if Q4 is approved                                              |
+| R10 | Privacy (P2)                                  | PR 5 has no file list                                                     | **deferred**         | Q4 is approved; PR 5 gets its own plan before it is built                                           |
 | R11 | Privacy (P2)                                  | The dry run's Clerk lookup does not say what it keeps                     | **moot**             | There is no lookup since R1                                                                         |
 
 **R1's fix, read again on `3befa5e9e`** by a fresh correctness lens (fable): closed on every path. It
@@ -543,3 +544,9 @@ The remaining notes of round 1 (lock mode, malformed inputs, a coarse before-and
 what to do about `admit --remove`, a lost Google account) are in D1, D2, D4, the runbook section and the test
 plan. `writers/ownership.ts`'s comment that `householdMemberInHousehold` has one consumer is already
 wrong on `main`; it is filed as tech debt.
+
+### The maintainer's answers, 2026-12-29
+
+All five recommendations were taken, so no decision changed. The open questions became
+[Decided](#decided), PR 5 is no longer conditional and owes its own plan, and the join plan's J9 now
+points at D3 in place of its first proposal.

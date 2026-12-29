@@ -319,7 +319,7 @@ No athlete, count or other member does. PR 2 records that as a dated spec delta.
 
 An admin who invites the wrong person has given them everything, and nothing takes it back yet. The
 member-removal correction (`MANUAL-1` A4) is its own backlog row, [`MEMBER-1`](../plan.md#member-1),
-with no plan yet. **It is a gate on PR 6,** which turns inviting on (decision 2). What this row
+with [its own plan](./member-1-remove-an-adult.md). **It is a gate on PR 6,** which turns inviting on (decision 2). What this row
 needs from it:
 
 - It removes an adult at an admin's request, or a joiner at their own.
@@ -327,8 +327,9 @@ needs from it:
   included), and commits. **Then,** holding no household, it runs Cancel's step 2 for each, trying
   the admit lock again if it is busy, so a send in progress leaves no address at Clerk. It cancels a
   deletion request they made.
-- It has a written rule for two admins who each ask to remove the other. Proposed: the earlier
-  membership is believed, and the other is told the same day.
+- It has a written rule for two admins who each ask to remove the other. Settled in that plan's D3
+  _(maintainer, 2026-12-29)_: once both have asked, nobody is removed until the maintainer has looked,
+  and the earlier membership is believed unless the maintainer finds otherwise.
 
 ## The flow
 
