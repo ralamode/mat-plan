@@ -104,6 +104,8 @@ export async function waitUntilBlocked(
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     if (statement.settled()) {
+      // A statement that failed did not overtake the lock: its own error is the news.
+      await statement.promise;
       assert.fail(`${what}: ${waiter.name} finished without waiting for a lock`);
     }
     const { rows } = await observer.client.query<{ blocked: boolean }>(

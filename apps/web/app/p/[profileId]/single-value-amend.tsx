@@ -33,7 +33,8 @@ export type AmendAsk = {
   /** The text changed, or the editor closed: the question and its answer are forgotten. */
   clear: () => void;
   /**
-   * A save's result came back: the question hides (its answer may be kept for a retry). Called
+   * A save's result came back. The row decides what that does to its question: hide it, or keep it
+   * while the editor holds for the saved value (the weigh-in's, `bodyweight-amend.tsx`). Called
    * after an `await`, from the render that sent the save, so it must be stable and only set state.
    */
   settled: () => void;
@@ -55,13 +56,13 @@ export type AmendAsk = {
  * A day before yesterday is read-only (`dayPageFlags`), so the section does not pass this control
  * there, and both actions refuse it too: they bound the write by the row's own day.
  *
- * ## The editor drops beneath the value, and its line never wraps
+ * ## The editor drops beneath the value, and its line wraps only at `narrow:`
  *
  * At 360px the row has ~294px usable, and an editor beside the value would WRAP, not overflow, so the
  * number being corrected would land in a narrow box in the gutter, and neither CI gate can see that.
  * So the form is `w-full` and drops beneath the value deterministically. Its first line is the field,
  * the unit and the icon-only ✓ / ✕ (`InlineEditActions`, maintainer 2026-11-16): ~139px fixed, so the
- * field keeps ~155px. What keeps the pair on that line is the field's `flex-1 min-w-0` (a zero
+ * field keeps ~155px. What keeps the ✓ ✕ on that line is the `flex-1 min-w-0` on the field and on its wrapper (a zero
  * basis that shrinks), not the absence of `flex-wrap`: a fixed field width over ~155px would push the
  * ✕ onto its own line, which passes every gate, so the a11y spec measures that the pair shares the
  * field's row. The
@@ -71,12 +72,20 @@ export type AmendAsk = {
  * **Except at or below 20rem** (BETA1-G1 3a R7c, carried by L2-3; L16): the `narrow:` variant
  * (`app/globals.css`) follows the browser's text size, so it fires at 320px with normal text and up to
  * 640px with 200% text. At 320px with 200% text the row has ~222px (288 less the row's border and
- * `px-4`), and the ✓ ✕ alone are 192: on one line the field fell to ~50px, hiding the number, and the
- * ✕ spilled past the section. So at `narrow:` the line may wrap, and does only when the field, at its
- * own width, cannot share it: the ✓ ✕ (one flex item, `InlineEditActions`) drop beneath, right-aligned
- * so the ✕ stays at the outer edge, and the field grows beside its unit. Measured (Chromium, 200%):
- * the field is ~179px at 320 and ~249px at 390, the unit on its line. `bodyweight-receipt.spec.ts`
- * holds the line to that at both widths.
+ * `px-4`), and the ✓ ✕ alone are 192. So at `narrow:` the line may wrap: the field and its unit are one
+ * flex item, the ✓ ✕ (`InlineEditActions`) the other, and the ✓ ✕ drop beneath, right-aligned so the ✕
+ * stays at the outer edge, whenever the field's item would fall under its minimum width.
+ * - **The minimum, `5.875rem + 26px`, is the widest weight beside its unit**: `200.000` with `kg`, the
+ *   wider unit (`lb`'s `500.000` needs less), and the gap between them, in rem since they grow with
+ *   the text; then the field's own padding and border in px, since those don't. Practice's `300 min`
+ *   needs less. It is on the wrapper of the two, never on the field alone, which would push `min` off the number's
+ *   line at 320px. `min(100%, …)` keeps it inside a row narrower than that.
+ * - **The field's side padding stays 12px** (`narrow:px-[12px]`): `px-3` would be 24px a side at 200%,
+ *   and at 320px that hid the last digit of a three-decimal weight.
+ * - Measured (Chromium, 200%): 144px of text room for kg at 320px, where `200.000` needs ~133; the ✓ ✕ beneath
+ *   up to ~515px, on the field's line from 520. `bodyweight-receipt.spec.ts` holds it from 320 to
+ *   540px, and at 150% text and at 260px (a phone zoomed to 150%), where the minimum is tightest;
+ *   `bodyweight-section.test.tsx` ties the 26px to the field's padding and border.
  *
  * ## The unit is text, never a picker
  *
@@ -86,11 +95,15 @@ export type AmendAsk = {
  * ## A blank ✓ clears, and the hint says so before it is tapped
  *
  * The ✓ looks the same whether it saves or clears (maintainer, 2026-11-16: no red Clear, no trash);
- * the line under the field always says a blank clears, and the ✓'s NAME follows the same predicate
+ * the line under the field says a blank clears, and the ✓'s NAME follows the same predicate
  * as the clear (`clears`): `Clear weight` while it would clear. `isBlankEntry` is the one
  * predicate the name, the report and the server share. An archived athlete (`canClear` false) keeps
  * the save name and no hint, and a blank is refused: their page has no empty field to re-enter a
  * cleared value into.
+ *
+ * The hint gives way while a row's question stands (`ask`, below): clearing is not one of its answers,
+ * and at 320px with 200% text the hint pushed the number asked about off the top of the screen.
+ * Emptying the field ends the question, so the hint is back before a blank ✓ can clear.
  *
  * ## Escape cancels, from anywhere in the editor, but never mid-save
  *
@@ -114,11 +127,11 @@ export type AmendAsk = {
  *
  * ## A row may ask before a save is sent (`ask`, BETA1-G1 3a R7)
  *
- * Optional, and absent on every row today. A ✓ that would save asks `ask.holds` first; a clear is
+ * Optional: the weigh-in's Change asks, practice's does not. A ✓ that would save asks `ask.holds` first; a clear is
  * never asked. A held ✓ sends nothing, sets the last refusal aside and shows `ask.render`'s question
  * under the field, which it then describes, and only while the field still holds the text it was
- * asked about (a revalidated value hides it). Typing, opening, ✕ and Escape forget the question; a
- * save's result hides it. While a save is in flight or held, a submit sends nothing more. The
+ * asked about (a revalidated value hides it). Typing, opening, ✕ and Escape forget the question; on
+ * a save's result the row decides (`settled`). While a save is in flight or held, a submit sends nothing more. The
  * question's rules (what it asks, its grace, its buttons) are the row's, never this editor's.
  */
 export function SingleValueAmend({
@@ -131,6 +144,7 @@ export function SingleValueAmend({
   hiddenFields,
   submit,
   ask,
+  announceChanged,
   describedBy: changeDescribedBy,
 }: {
   logged: { entryId: string; value: number; unit: Unit };
@@ -140,13 +154,22 @@ export function SingleValueAmend({
   /** The field's accessible name; the visible unit beside it is `aria-hidden`. */
   fieldLabel: string;
   inputMode: 'decimal' | 'numeric';
-  /** The typed text as the value it saves, or `null`: used only for the "changed to" line. */
+  /**
+   * The typed text as the value it saves, or `null`: read after a save, for the announcement and to
+   * know whether to hold for a new value.
+   */
   parse: (text: string) => number | null;
   /** Posted beside `value`: what the row's action needs to address and guard the row. */
   hiddenFields: Readonly<Record<string, string>>;
   submit: (formData: FormData) => Promise<AmendOutcome>;
   /** Asks before a save is sent (R7); absent, every ✓ is sent as before. */
   ask?: AmendAsk;
+  /**
+   * What a save that changed the value announces, given the shared "changed to" line and the number
+   * saved: a row adds to the line here (the weigh-in's difference since the one before). Absent, the
+   * shared line alone. Called after an `await`, so it must only build text.
+   */
+  announceChanged?: (done: string, saved: number) => string;
   /**
    * Ids of lines that describe the closed Change button (BETA1-G1 3a, R7b: the weigh-in's change
    * since last time, L12). Absent, Change has no `aria-describedby`, as before.
@@ -188,10 +211,10 @@ export function SingleValueAmend({
           // `logged.value` here is the row's value when the save was sent (this closure's render).
           if (saved === null || saved === logged.value) setEditing(false);
           else setHoldingFrom(logged.value);
+          const done = copy.announcedChanged(formatValueUnit(saved ?? logged.value, logged.unit));
+          const changed = saved !== null && saved !== logged.value;
           live.report({
-            message: copy.announcedChanged(
-              formatValueUnit(parse(String(submitted)) ?? logged.value, logged.unit),
-            ),
+            message: changed && announceChanged ? announceChanged(done, saved) : done,
             tone: 'sr',
             focus: ['change'],
           });
@@ -298,10 +321,12 @@ export function SingleValueAmend({
         })
       : null;
   const asking = question !== null && question !== undefined && question !== false;
+  /** One predicate for the hint and for the id that points at it. */
+  const showHint = canClear && !asking;
   const describedBy =
     // A kept "already logged" alert (the only one that survives Change opening) names the number
     // that was not saved, so the field this editor focuses is described by it too.
-    [canClear ? ids.hint : null, valueErr ? ids.error : null, asking ? ids.ask : null, live.alertId]
+    [showHint ? ids.hint : null, valueErr ? ids.error : null, asking ? ids.ask : null, live.alertId]
       .filter(Boolean)
       .join(' ') || undefined;
 
@@ -382,38 +407,41 @@ export function SingleValueAmend({
       ))}
       <input type="hidden" name="seenValue" value={logged.value} readOnly />
 
-      {/* The field's `flex-1 min-w-0` keeps the ✓ and ✕ on this line (the docblock's width math),
-          except at `narrow:` (20rem, the browser's text size included; BETA1-G1 3a R7c): there the
-          ✓ ✕ wrap beneath the field and its unit when they cannot share the line, at the right. */}
+      {/* The `flex-1 min-w-0` on the field and on its wrapper keeps the ✓ and ✕ on this line (the
+          docblock's width math), except at `narrow:` (20rem, the browser's text size included;
+          BETA1-G1 3a R7c): there the ✓ ✕ wrap beneath, at the right, when sharing the line would
+          leave the wrapper less than the widest weight and its unit need. */}
       <div className="flex items-center gap-2 narrow:flex-wrap narrow:justify-end">
-        <label htmlFor={ids.value} className="sr-only">
-          {fieldLabel}
-        </label>
-        <input
-          ref={(node) => {
-            inputRef.current = node;
-            return takeField(node);
-          }}
-          id={ids.value}
-          name="value"
-          type="text"
-          inputMode={inputMode}
-          autoComplete="off"
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setBlankRefused(false);
-            // The question was about the number it judged; a new one is judged again (L13).
-            ask?.clear();
-          }}
-          readOnly={busy}
-          aria-invalid={valueErr ? true : undefined}
-          aria-describedby={describedBy}
-          className={`${INPUT_CLASS} min-w-0 flex-1`}
-        />
-        <span aria-hidden="true" className="text-base">
-          {logged.unit}
-        </span>
+        <div className="flex min-w-0 flex-1 items-center gap-2 narrow:min-w-[min(100%,calc(5.875rem+26px))]">
+          <label htmlFor={ids.value} className="sr-only">
+            {fieldLabel}
+          </label>
+          <input
+            ref={(node) => {
+              inputRef.current = node;
+              return takeField(node);
+            }}
+            id={ids.value}
+            name="value"
+            type="text"
+            inputMode={inputMode}
+            autoComplete="off"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setBlankRefused(false);
+              // The question was about the number it judged; a new one is judged again (L13).
+              ask?.clear();
+            }}
+            readOnly={busy}
+            aria-invalid={valueErr ? true : undefined}
+            aria-describedby={describedBy}
+            className={`${INPUT_CLASS} min-w-0 flex-1 narrow:px-[12px]`}
+          />
+          <span aria-hidden="true" className="text-base">
+            {logged.unit}
+          </span>
+        </div>
         <InlineEditActions
           confirm={{ label: saveLabel }}
           cancelLabel={copy.cancelLabel}
@@ -422,7 +450,7 @@ export function SingleValueAmend({
         />
       </div>
 
-      {canClear ? (
+      {showHint ? (
         // On a plain surface: the row drops its tint while this editor is open (LOGGED_ROW_CLASS).
         <p id={ids.hint} className="text-muted-foreground text-sm">
           {copy.clearHint}

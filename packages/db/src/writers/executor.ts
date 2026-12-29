@@ -60,8 +60,9 @@ export async function setLocalTimeouts(tx: Reads, statementTimeout: '30s' | '60s
 
 /**
  * `lock_timeout` alone, for a request write that waits on an advisory lock (`ADVISORY_LOCK`) before
- * it counts: `newItem` and `createProfile`; and for `clearDay`, which waits on a row lock (the
- * profile `FOR SHARE`, then the day's entries). Without it a second request queued behind a lock that is
+ * it counts: `newItem` and `createProfile`; and for `clearDay` and the day's row writers
+ * (`openProfile`, which must run inside `rowTransaction`), which wait on row locks (the profile
+ * `FOR SHARE`, then entries). Without it a second request queued behind a lock that is
  * never released (a stuck transaction) waits until the platform kills the function; with it, the
  * wait ends after `LOCK_TIMEOUT` as a thrown 55P03, which reaches `error.tsx` like any other throw.
  * ⚠️ It bounds every LATER lock wait in the same transaction too, not only the advisory lock: the

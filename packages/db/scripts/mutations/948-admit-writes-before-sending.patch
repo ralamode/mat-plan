@@ -1,23 +1,22 @@
-diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index 4c5f0d07..f3008337 100644
---- a/packages/db/scripts/corrections/admit.ts
-+++ b/packages/db/scripts/corrections/admit.ts
-@@ -516,16 +516,9 @@
- 
-   // Step 4: act.
-   if (mode === 'fresh') await deleteInvitationsOf(port, email, progress);
+diff --git a/packages/db/src/admit/core.ts b/packages/db/src/admit/core.ts
+index 3efdf566d..356586021 100644
+--- a/packages/db/src/admit/core.ts
++++ b/packages/db/src/admit/core.ts
+@@ -352,15 +352,9 @@ export async function decideAdmit(
+   if (mode === 'fresh' && (await deleteInvitationsOf(port, email, tally)) === 'no_id') {
+     return { kind: 'undeletable_invitation' };
+   }
 -  const created = await port.createInvitation(email, ADMIT_DAYS);
-+  const r = await writeAdmission(exec, assertHeld, email, 'now+ADMIT_DAYS', replaceExpired);
++  const r = await writeAdmission(hold, email, 'now+ADMIT_DAYS', replaceExpired);
 +  await port.createInvitation(email, ADMIT_DAYS);
-   progress.sent += 1;
+   tally.sent += 1;
 -  const createdAt = invitationOf(created)?.createdAt;
 -  const r = await writeAdmission(
--    exec,
--    assertHeld,
+-    hold,
 -    email,
 -    createdAt === undefined ? 'now+ADMIT_DAYS' : new Date(createdAt + ADMIT_DAYS * DAY_MS),
 -    replaceExpired,
 -  );
-   progress.admissionWritten = r === 'written';
-   if (r === 'already') return [ALREADY_LINE];
-   return [
+   return wroteOrAlready(hold, email, r, tally, { via: 'sent', replaced: replaceExpired });
+ }
+ 

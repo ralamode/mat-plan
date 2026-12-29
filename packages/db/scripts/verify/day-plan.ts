@@ -10,6 +10,8 @@ import {
   ENTRY_KIND,
   ENTRY_STATUS,
   ENTRY_UNIT_WITHOUT_QUANTITY,
+  HIDE_REASON,
+  HOUSEHOLD_ROLE,
   TRACKING_TYPE,
   localWeekday,
   newId,
@@ -51,7 +53,9 @@ import {
   type ValueOrigins,
 } from '@mat-plan/shared';
 import { CATALOG_FIXTURE } from '@mat-plan/shared/catalog/fixture';
-import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { inMoveHorizon } from '@mat-plan/shared/program/dueness';
+import { scheduleKeys } from '@mat-plan/shared/program/schedule-rules';
+import { and, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 
 import { schema } from '../../src/client';
 import {
@@ -60,19 +64,23 @@ import {
   type ResolvedDayPlan,
 } from '../../src/queries/day/day-plan';
 import { prescriptionLiveIn } from '../../src/queries/day/prescription-live-in';
+import { scheduleFacts } from '../../src/queries/program/schedule-facts';
 import type { HouseholdScope } from '../../src/scope';
+import { addExtra } from '../../src/writers/day/extras';
 import { logRow, untickRow } from '../../src/writers/day/log-row';
 import { hideEntries } from '../../src/writers/hide';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
 import {
   insertProgramBlockOwnedBy,
   insertWorkoutOwnedBy,
+  movementIsGlobal,
   programBlockByClientId,
 } from '../../src/writers/ownership';
 import { reorderPrograms, saveWeek, saveWorkout } from '../../src/writers/program';
 import { insertEntrySetRows } from '../../src/writers/session-rows';
 import { activityTypeIdOf, entriesInAnotherProfilesSession, expectOk, inSavepoint } from './day';
 import { asDb, asTx, rolledBack, type VerifyTx } from './harness';
+import { seedMoves, seedWeekdays } from './move-facts';
 import {
   ARCHIVE_ONLY_FIXTURES,
   FIXED_WORLD_FIXTURE_COUNT,
@@ -81,7 +89,8 @@ import {
   REPLAY_FIXTURES,
 } from './fixture-groups';
 import { entriesOnForeignPrescriptions, sessionsOnForeignWorkouts } from './schema';
-import { withoutPaths } from '../../../shared/src/test-support/deep-keys';
+import { factsOf } from '../../../shared/src/program/fixtures/build';
+import { valueKeys, withoutPaths } from '../../../shared/src/test-support/deep-keys';
 
 /**
  * `db:verify` proofs for **the day resolver** (FAM-1 steps 12a-i and 12a-ii; plan
@@ -94,7 +103,7 @@ import { withoutPaths } from '../../../shared/src/test-support/deep-keys';
  *
  * - **Programs, workouts, the week, prescriptions, quantities and assignments by direct insert, in
  *   REVERSE order**, so no internal id matches an `idx` and an order taken from ids goes red. Each
- *   assignment gets its seven weekday rows, as a put-on writes them. ⚠️ A world's `assign.to` is the
+ *   assignment gets its seven weekday rows, dated from its first day, as a put-on writes them. ⚠️ A world's `assign.to` is the
  *   first day OFF; `active_to` is the inclusive last day, so `to − 1`. The inserts stay direct
  *   because ids must run opposite to `idx`, which `saveWorkout` cannot write; 12a-ii's calibration
  *   save keeps them honest (`docs/tech-debt.md`).
@@ -125,6 +134,10 @@ export async function verifyDayPlan(): Promise<void> {
   await verifyReplayRules();
   await verifyRules();
   await verifyPendingOrigins();
+  await verifyMoves();
+  await verifyMoveRules();
+  // Chunk 2w 2w4's, last, so a patch to the read the proofs above share still fails on its own first.
+  await verifyDatedWeekdays();
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────────────────────────
@@ -292,15 +305,18 @@ async function seedWorld(tx: VerifyTx, world: World, label: string, activityType
     }
   }
 
+  // By the id `factsOf` gives the same assignment: `athlete/its place in their list`.
+  const assignments = new Map<string, number>();
   for (const [athlete, list] of Object.entries(world.assign).reverse()) {
     for (const [idx, a] of [...list.entries()].reverse()) {
-      await assignTo(tx, {
+      const assignmentId = await assignTo(tx, {
         profileId: profiles.get(athlete)!.id,
         blockId: blocks.get(a.prog)!,
         idx,
         activeFrom: a.from,
         activeTo: a.to ? addDays(a.to, -1) : null,
       });
+      assignments.set(`${athlete}/${idx}`, assignmentId);
     }
   }
 
@@ -372,6 +388,42 @@ async function seedWorld(tx: VerifyTx, world: World, label: string, activityType
     );
     await plantOrigins(tx, r.entryPublicId, u.origins);
   }
+  // Chunk 2w 2w8: a G1 world's extras, through the real writer, in the order they were logged, so
+  // the resolver's list is the writer's and the fake's fixture is compared with both. Before the
+  // archived athletes below: an extra is logged while its athlete may still log.
+  for (const x of world.g1 ? [...(world.extras ?? [])].sort((a, b) => a.n - b.n) : []) {
+    const r = await addExtra(asDb(tx), {
+      scope: SEEDED_SCOPE,
+      today: x.day,
+      activityTypeId,
+      input: {
+        clientId: newId(),
+        profilePublicId: profiles.get(x.ath)!.publicId,
+        day: x.day,
+        itemPublicId: ids.get(fixtureIds.item(x.iid))!,
+        ...(x.sets === undefined ? {} : { sets: x.sets }),
+        ...(x.amount === undefined ? {} : { amount: x.amount }),
+      },
+    });
+    assert.ok(r.ok, `G1 2w8 ${label}: the seeder adds extra e${x.n} (got ${JSON.stringify(r)})`);
+    ids.set(fixtureIds.entry(x.n), r.entryPublicId);
+  }
+  // Chunk 2w 2w5: a G1 world's weekday periods, its moves and its archived athletes, last, so every
+  // ✓ above lands on a day the workout is due at home.
+  if (world.g1) {
+    await seedWeekdays(tx, world, assignments);
+    await seedMoves(tx, world, {
+      assignments,
+      profileIdOf: (athlete) => profiles.get(athlete)!.id,
+      workoutIdOf: (wid) => workouts.get(wid)!,
+    });
+    for (const { id } of world.athletes.filter((a) => a.archived)) {
+      await tx
+        .update(schema.profiles)
+        .set({ archivedAt: new Date() })
+        .where(eq(schema.profiles.id, profiles.get(id)!.id));
+    }
+  }
   // Lane A's pre-flight (f) and (g) detectors read nothing on a seeded world: the planted rows below
   // are the only foreign pointers any proof sees.
   assert.deepEqual(
@@ -390,11 +442,12 @@ async function seedWorld(tx: VerifyTx, world: World, label: string, activityType
     blocks,
     workouts,
     prescriptions,
+    assignments,
     entries,
   };
 }
 
-/** One assignment row and its seven weekday rows, as a put-on writes them. */
+/** One assignment row and its seven weekday rows, dated from its first day, as a put-on writes them. */
 async function assignTo(
   tx: VerifyTx,
   a: {
@@ -411,7 +464,9 @@ async function assignTo(
     .returning({ id: schema.programAssignments.id });
   await tx
     .insert(schema.programAssignmentWeekdays)
-    .values(WEEKDAYS.map((weekday) => ({ assignmentId: row.id, weekday })));
+    .values(
+      WEEKDAYS.map((weekday) => ({ assignmentId: row.id, weekday, effectiveFrom: a.activeFrom })),
+    );
   return row.id;
 }
 
@@ -444,6 +499,35 @@ async function resolve(
     'FAM-1 12a: every scheduled workout’s programPublicId names one of the day’s programs',
   );
   return parsed;
+}
+
+/**
+ * A main fixture as the resolver answers it today: translated, with the schedule keys its world gives
+ * (`movedAway`, `occurrences`), which a FAM-1 fixture does not carry (its world has no `g1`). They
+ * come from the contract's own `scheduleKeys` over the WORLD's facts, so the database's facts are
+ * what is compared.
+ */
+function expectedPlan(
+  name: FixtureName,
+  ids: ReadonlyMap<string, string>,
+): Omit<DayPlan, 'athletes'> {
+  const { world, athlete, day } = DAY_PLAN_FIXTURE_SOURCES[name];
+  const { athletes: _athletes, ...fixture } = DAY_PLAN_FIXTURES[name] as DayPlan;
+  const keys = scheduleKeys(factsOf(world, athlete), world.today, day);
+  const listed = day >= addDays(world.today, -1) && inMoveHorizon(day, world.today);
+  return asJson(
+    translate(
+      {
+        ...fixture,
+        // Beta 1 G1 2w8: a FAM-1 world logs no extras, and the resolver lists `extras` on every day.
+        extras: [],
+        movedAway: keys.movedAway ?? [],
+        ...(listed ? { occurrences: keys.occurrences } : {}),
+      },
+      ids,
+      name,
+    ),
+  );
 }
 
 // ── The fixtures ──────────────────────────────────────────────────────────────────────────────────
@@ -527,12 +611,7 @@ async function proveFixture(
 ): Promise<boolean> {
   const { world, athlete, day } = DAY_PLAN_FIXTURE_SOURCES[name];
   const actual = await resolve(tx, seeded, athlete, day, world.today);
-  const { athletes: _athletes, ...fixture } = DAY_PLAN_FIXTURES[name] as DayPlan;
-  assert.deepStrictEqual(
-    actual,
-    asJson(translate(fixture, seeded.ids, name)),
-    `${title}, deep-equals ${name}`,
-  );
+  assert.deepStrictEqual(actual, expectedPlan(name, seeded.ids), `${title}, deep-equals ${name}`);
   if (!actual.writable || actual.workouts.length === 0) return false;
   await roundTrip(tx, seeded, name, actual, activityTypeId);
   return true;
@@ -615,11 +694,12 @@ const ORIGIN_FIXTURES = [
 ] as const;
 
 /**
- * The G1 keys no producer emits yet, removed from both sides (P48's paths): extras and moves are
- * chunk 2w's. `noCopy` is compared: no writer stores it until G1b, but the read hands back a planted
- * one, and `origins-and-marked-weight` plants it.
+ * The G1 keys of a day no producer emits yet, removed from both sides (P48's paths): none since
+ * chunk 2w's 2w8 produced `extras`, which `seedWorld` adds through the real writer. Kept as the one
+ * place a later key is listed. `noCopy` is compared: no writer stores it until G1b, but the read
+ * hands back a planted one, and `origins-and-marked-weight` plants it.
  */
-const NOT_PRODUCED_YET = ['extras', 'movedAway', 'occurrences'];
+const NOT_PRODUCED_YET: string[] = [];
 
 /**
  * **Chunk 2b's read against its pending fixtures** (plan § 2b): each one's G1 world seeded, its
@@ -638,12 +718,304 @@ async function verifyPendingOrigins(): Promise<void> {
       const { athletes: _athletes, ...fixture } = PENDING_DAY_PLAN_FIXTURES[name] as DayPlan;
       assert.deepStrictEqual(
         withoutPaths(actual, NOT_PRODUCED_YET),
-        withoutPaths(asJson(translate(fixture, seeded.ids, name)), NOT_PRODUCED_YET),
+        asJson(translate(withoutPaths(fixture, NOT_PRODUCED_YET), seeded.ids, name)),
         `G1 2b: the resolver, on the planted state, deep-equals pending ${name}`,
       );
-      console.log(`✓ G1 2b: the resolver deep-equals pending ${name}, less the keys of 2w`);
+      console.log(`✓ G1 2b: the resolver deep-equals pending ${name}`);
     });
   }
+}
+
+// ── Chunk 2w 2w5: moves ───────────────────────────────────────────────────────────────────────────
+
+/**
+ * **Moves on a day** (plan § 2w5): every other pending day fixture's world seeded, its weekday
+ * periods, moves and archived athletes included, then the resolver deep-equals the fixture, less
+ * extras. So `workouts` (the order, the label), `moved`, `movedAway` and `occurrences` are the
+ * contract's. No write is replayed on a moved workout: the ✓ learns of moves with their writer (2w6).
+ */
+async function verifyMoves(): Promise<void> {
+  type Pending = keyof typeof PENDING_DAY_PLAN_FIXTURE_SOURCES;
+  const names = (Object.keys(PENDING_DAY_PLAN_FIXTURE_SOURCES) as Pending[]).filter(
+    (name) => !(ORIGIN_FIXTURES as readonly string[]).includes(name),
+  );
+  const seen = { moved: 0, movedAway: 0, occurrences: 0 };
+  for (const name of names) {
+    await rolledBack(async (tx) => {
+      const { world, athlete, day } = PENDING_DAY_PLAN_FIXTURE_SOURCES[name];
+      const seeded = await seedWorld(tx, world as World, name, await workoutItemTypeId(tx));
+      const actual = await resolve(tx, seeded, athlete, day, world.today);
+      const { athletes: _athletes, ...fixture } = PENDING_DAY_PLAN_FIXTURES[name] as DayPlan;
+      assert.deepStrictEqual(
+        withoutPaths(actual, NOT_PRODUCED_YET),
+        asJson(translate(withoutPaths(fixture, NOT_PRODUCED_YET), seeded.ids, name)),
+        `G1 2w5: the resolver, on the seeded moves, deep-equals pending ${name}`,
+      );
+      seen.moved += actual.workouts.filter((w) => w.moved).length;
+      seen.movedAway += actual.movedAway?.length ?? 0;
+      seen.occurrences += actual.occurrences?.length ?? 0;
+    });
+  }
+  assert.ok(
+    seen.moved > 0 && seen.movedAway > 0 && seen.occurrences > 0,
+    'G1 2w5: the pending days hold a workout moved in, one moved away and a movable one',
+  );
+  console.log(
+    `✓ G1 2w5: the resolver deep-equals ${names.length} pending days with seeded moves and extras`,
+  );
+}
+
+/** What no fixture shows: whose moves are read, which rows, what starts an occurrence, who moved it. */
+async function verifyMoveRules(): Promise<void> {
+  const { world, athlete, day } = PENDING_DAY_PLAN_FIXTURE_SOURCES['move-destination'];
+  await rolledBack(async (tx) => {
+    const activityTypeId = await workoutItemTypeId(tx);
+    const H = await seedWorld(tx, world as World, 'moves-h', activityTypeId);
+    const F = await seedWorld(tx, world as World, 'moves-f', activityTypeId);
+    const mover = H.profiles.get(athlete)!;
+    const other = H.profiles.get('a1')!;
+    const heavyA = H.ids.get(fixtureIds.workout('w2'))!;
+    const raw = (x: VerifyTx, on = day, today = world.today) =>
+      resolveDayPlan(asTx(x), {
+        scope: H.scope,
+        profilePublicId: mover.publicId,
+        day: on,
+        today,
+        catalog: H.catalog,
+      });
+    const factsFor = async (x: VerifyTx, seeded: Seeded = H, profileId = mover.id) =>
+      (
+        await scheduleFacts(asTx(x), seeded.scope, [{ id: profileId, current: [] }], world.today)
+      ).get(profileId);
+    const row = {
+      profileId: mover.id,
+      assignmentId: H.assignments.get(`${athlete}/0`)!,
+      workoutId: H.workouts.get('w2')!,
+    };
+    const calibration = await raw(tx);
+    assert.deepEqual(
+      calibration?.workouts.filter((w) => w.moved).map((w) => w.workoutPublicId),
+      [heavyA],
+      'G1 2w5 calibration: Heavy A is moved onto the day',
+    );
+
+    // ── A superseded row is history: only the active one is read ──
+    await inSavepoint(tx, async (sp) => {
+      await sp.insert(schema.workoutMoves).values({
+        ...row,
+        changeId: newId(),
+        firstDueDay: YESTERDAY,
+        fromDay: YESTERDAY,
+        toDay: addDays(day, 1),
+        supersededAt: new Date(),
+        supersededByChangeId: newId(),
+      });
+      const next = await raw(sp, addDays(day, 1));
+      assert.deepEqual(
+        next?.workouts.filter((w) => w.moved),
+        [],
+        'G1 2w5: a superseded move brings nothing to its day',
+      );
+      assert.deepEqual(
+        await raw(sp),
+        calibration,
+        'G1 2w5: a superseded move changes nothing on the active move’s day',
+      );
+    });
+
+    // ── Who moved it is stored, and no read hands it back ──
+    await inSavepoint(tx, async (sp) => {
+      const [member] = await sp
+        .insert(schema.householdMembers)
+        .values({
+          publicId: newId(),
+          householdId: H.householdId,
+          clerkUserId: 'user_verify_2w5',
+          role: HOUSEHOLD_ROLE.owner,
+        })
+        .returning({ id: schema.householdMembers.id });
+      await sp
+        .update(schema.workoutMoves)
+        .set({ movedBy: member!.id })
+        .where(eq(schema.workoutMoves.profileId, mover.id));
+      const keys = [...valueKeys([await factsFor(sp), await raw(sp), await raw(sp, YESTERDAY)])];
+      assert.ok(
+        keys.includes('firstDueDay'),
+        'G1 2w5 calibration: the scanned reads hold the move',
+      );
+      assert.deepEqual(
+        keys.filter((k) => /moved_?by/i.test(k)),
+        [],
+        'G1 2w5: no read returns who moved a workout',
+      );
+    });
+
+    // ── Whose: the athlete's own, in the caller's household ──
+    assert.equal((await factsFor(tx))?.moves.length, 1, 'G1 2w5 calibration: one move is read');
+    assert.deepEqual(
+      (await factsFor(tx, H, other.id))?.moves,
+      [],
+      'G1 2w5: another athlete’s move is not read',
+    );
+    assert.equal(
+      await factsFor(tx, F),
+      undefined,
+      'G1 2w5: another household’s scope reads nothing about this athlete',
+    );
+    await inSavepoint(tx, async (sp) => {
+      // A row no writer makes: this athlete's, naming a workout of the other household.
+      await sp.insert(schema.workoutMoves).values({
+        ...row,
+        workoutId: F.workouts.get('w3')!,
+        changeId: newId(),
+        firstDueDay: YESTERDAY,
+        fromDay: YESTERDAY,
+        toDay: day,
+      });
+      assert.deepEqual(
+        (await factsFor(sp))?.moves.map((m) => m.workoutPublicId),
+        [heavyA],
+        'G1 2w5: a move naming another household’s workout is not read',
+      );
+    });
+
+    // ── What was removed: a start, a weekday, a program, a workout ──
+    const deletedAt = new Date();
+    const assignmentId = row.assignmentId;
+    const before = (await factsFor(tx))!;
+    const weekdaysOfMover = before.weekdays.length;
+    assert.ok(
+      before.assignments.length === 1 && weekdaysOfMover > 0,
+      'G1 2w5 calibration: the mover has one start, with its weekdays',
+    );
+    await inSavepoint(tx, async (sp) => {
+      await sp
+        .update(schema.programAssignments)
+        .set({ deletedAt })
+        .where(eq(schema.programAssignments.id, assignmentId));
+      const facts = await factsFor(sp);
+      assert.deepEqual(
+        [facts?.assignments, facts?.weekdays],
+        [[], []],
+        'G1 2w5: a removed start and its weekdays are not read',
+      );
+    });
+    await inSavepoint(tx, async (sp) => {
+      const [removed] = await sp
+        .update(schema.programAssignmentWeekdays)
+        .set({ deletedAt })
+        .where(
+          and(
+            eq(schema.programAssignmentWeekdays.assignmentId, assignmentId),
+            eq(schema.programAssignmentWeekdays.weekday, 6),
+          ),
+        )
+        .returning({ weekday: schema.programAssignmentWeekdays.weekday });
+      assert.ok(removed, 'G1 2w5 calibration: the start had that weekday');
+      assert.deepEqual(
+        (await factsFor(sp))?.weekdays.map((d) => d.weekday),
+        before.weekdays.map((d) => d.weekday).filter((weekday) => weekday !== removed.weekday),
+        'G1 2w5: a removed weekday is not read',
+      );
+    });
+    await inSavepoint(tx, async (sp) => {
+      await sp
+        .update(schema.programBlocks)
+        .set({ deletedAt })
+        .where(eq(schema.programBlocks.id, H.blocks.get('p1')!));
+      const facts = await factsFor(sp);
+      assert.deepEqual(
+        [facts?.assignments.length, facts?.moves.length],
+        [1, 1],
+        'G1 2w5: a hidden program’s start and move are still read',
+      );
+      assert.deepEqual(
+        facts?.programs.map((p) => p.live),
+        [false],
+        'G1 2w5: a hidden program is read as hidden',
+      );
+      const past = await raw(sp, YESTERDAY);
+      assert.deepEqual(
+        [(await raw(sp))?.occurrences, past?.occurrences, past?.movedAway],
+        [[], [], []],
+        'G1 2w5: a hidden program lists nothing to move',
+      );
+    });
+    await inSavepoint(tx, async (sp) => {
+      await sp
+        .update(schema.workouts)
+        .set({ deletedAt })
+        .where(eq(schema.workouts.id, row.workoutId));
+      const reads = [await raw(sp), await raw(sp, YESTERDAY)];
+      assert.deepEqual(
+        reads.flatMap((plan) =>
+          [
+            ...(plan?.workouts ?? []),
+            ...(plan?.movedAway ?? []),
+            ...(plan?.occurrences ?? []),
+          ].filter((w) => w.workoutPublicId === heavyA),
+        ),
+        [],
+        'G1 2w5: a hidden workout’s move is listed nowhere',
+      );
+    });
+
+    // ── Move back is judged against TODAY, whatever day is open ──
+    const daysOn = 8; // Yesterday's Heavy A is then first due before the move window opens.
+    assert.equal(
+      (await raw(tx, YESTERDAY))?.movedAway?.[0]?.canMoveBack,
+      true,
+      'G1 2w5 calibration: Heavy A can move back today',
+    );
+    assert.deepEqual(
+      (await raw(tx, YESTERDAY, addDays(world.today, daysOn)))?.movedAway?.map((m) => [
+        m.workoutPublicId,
+        m.canMoveBack,
+      ]),
+      [[heavyA, undefined]],
+      'G1 2w5: past the move window, a moved-away workout cannot move back',
+    );
+
+    // ── What starts an occurrence: a live or an un-ticked set, never a cleared day's ──
+    const startedDays = async (x: VerifyTx) =>
+      (await factsFor(x))?.sets.filter((s) => s.workoutPublicId === heavyA).map((s) => s.day);
+    assert.deepEqual(await startedDays(tx), [], 'G1 2w5 calibration: Heavy A is not started');
+    for (const [what, hidden, expected] of [
+      ['live', { deletedAt: null }, [YESTERDAY]],
+      ['un-ticked', { deletedAt: new Date() }, [YESTERDAY]],
+      ['cleared', { deletedAt: new Date(), hideReason: HIDE_REASON.clear_day }, []],
+    ] as const) {
+      await inSavepoint(tx, async (sp) => {
+        const sessionId = await plantSession(sp, {
+          profileId: mover.id,
+          day: YESTERDAY,
+          workoutId: row.workoutId,
+          workoutName: 'Heavy A',
+        });
+        const { publicId } = await plantRow(sp, {
+          profileId: mover.id,
+          day: YESTERDAY,
+          sessionId,
+          movementId: H.movements.get('hollow')!,
+          movementName: world.catalog.hollow.name,
+          prescriptionId: H.prescriptions.get('w2:hollow')!,
+          set: 1,
+          snapshot: '',
+          unit: ENTRY_UNIT_WITHOUT_QUANTITY.check,
+          activityTypeId,
+        });
+        await sp.update(schema.entries).set(hidden).where(eq(schema.entries.publicId, publicId));
+        assert.deepEqual(
+          await startedDays(sp),
+          expected,
+          `G1 2w5: a ${what} set ${expected.length ? 'starts' : 'does not start'} its workout’s day`,
+        );
+      });
+    }
+  });
+  console.log(
+    '✓ G1 2w5: only an athlete’s own active moves are read, never who made one; Move back is judged against today; an un-ticked set starts a workout, a cleared one does not',
+  );
 }
 
 // ── The rules no fixture exercises ────────────────────────────────────────────────────────────────
@@ -972,6 +1344,61 @@ async function verifyRules(): Promise<void> {
       );
     });
     console.log('✓ FAM-1 12a (f): a session on a foreign workout is dropped, with its rows');
+
+    // ── MOV-1: a logged item's name, once its card is gone ──────────────────────────────────────
+    // F's own item shows its current name, so a rename reaches past days; a library movement shows
+    // what was typed, which no rename touched. Both rows carry a typed name unlike the item's own.
+    await inSavepoint(tx, async (sp) => {
+      const [library] = await sp
+        .select({ id: schema.movements.id, publicId: schema.movements.publicId })
+        .from(schema.movements)
+        .where(
+          and(
+            movementIsGlobal(),
+            isNotNull(schema.movements.modality),
+            eq(schema.movements.trackingType, TRACKING_TYPE.reps),
+          ),
+        )
+        .limit(1);
+      assert.ok(library, 'MOV-1 day: the database holds a library movement counted in reps');
+      const sessionId = await plantSession(sp, {
+        profileId: fAthlete.id,
+        day: YESTERDAY,
+        workoutId: F.workouts.get('w900')!,
+        workoutName: ONE_OF_EACH,
+      });
+      const logged = (movementId: number, movementName: string) =>
+        plantRow(sp, {
+          profileId: fAthlete.id,
+          day: YESTERDAY,
+          sessionId,
+          movementId,
+          movementName,
+          set: 1,
+          snapshot: '',
+          unit: ENTRY_UNIT_WITHOUT_QUANTITY.reps,
+          activityTypeId,
+          values: { reps: 5, quantities: [] },
+        });
+      await logged(fMove, 'own item, as typed');
+      await logged(library.id, 'library movement, as typed');
+      const shown = workoutOf(await resolve(sp, F, 'a1', YESTERDAY), F, 'w900')!.items;
+      const nameOf = (publicId: string) =>
+        shown.find((it) => it.itemPublicId === publicId && it.prescriptionPublicId === null)?.name;
+      assert.equal(
+        nameOf(F.ids.get(fixtureIds.item('grip'))!),
+        F_WORLD.catalog.grip.name,
+        'MOV-1 day: a logged item the group owns shows its current name',
+      );
+      assert.equal(
+        nameOf(library.publicId),
+        'library movement, as typed',
+        'MOV-1 day: a logged library movement keeps the name it was logged with',
+      );
+    });
+    console.log(
+      '✓ MOV-1 day: the group’s own item by its current name, a library movement as typed',
+    );
 
     // ── (g): F's entry naming H's prescription, with H's rendering and superset label (E1) ──────
     const plantG = async (sp: VerifyTx, prescriptionId: number, snapshot: string) => {
@@ -1551,10 +1978,11 @@ async function verifyRules(): Promise<void> {
         .update(schema.profiles)
         .set({ archivedAt: new Date() })
         .where(eq(schema.profiles.id, H.profiles.get(athlete)!.id));
-      const { athletes: _athletes, ...fixture } = DAY_PLAN_FIXTURES['future-preview'] as DayPlan;
+      const { occurrences: _live, ...expected } = expectedPlan('future-preview', H.ids);
       assert.deepStrictEqual(
         await resolve(sp, H, athlete, day, world.today),
-        asJson(translate(fixture, H.ids, 'future-preview')),
+        // An archived athlete has nothing to move: `[]` where the day carries the list at all.
+        { ...expected, ...(_live ? { occurrences: [] } : {}) },
         'FAM-1 12a R1: an archived athlete’s future day deep-equals future-preview',
       );
     });
@@ -1574,10 +2002,9 @@ async function verifyRules(): Promise<void> {
             .set({ archivedAt: new Date() })
             .where(eq(schema.profiles.id, H.profiles.get(id)!.id));
         }
-        const { athletes: _athletes, ...fixture } = DAY_PLAN_FIXTURES[name] as DayPlan;
         assert.deepStrictEqual(
           await resolve(sp, H, athlete, day, world.today),
-          asJson(translate(fixture, H.ids, name)),
+          expectedPlan(name, H.ids),
           `FAM-1 12a R1: an archived athlete’s today deep-equals ${name}`,
         );
       });
@@ -2458,5 +2885,191 @@ async function verifyReplayRules(): Promise<void> {
   });
   console.log(
     '✓ FAM-1 12a-ii R4: a removed prescription is its own item, by prescription, headed by its lowest set; one movement twice',
+  );
+}
+
+// ── Beta 1 chunk 2w 2w4 — the day lists a program's workouts only on a weekday in effect ─────────────
+
+/**
+ * **The day's list follows the dated weekday rows** (plan § 2w4; spec P1). One athlete on the Family
+ * program (`p1`: Friday holds w1 and w2, Saturday w1, w3 and w4), every weekday dated from its first
+ * day. Each day is read as its own today, except the last case, which reads both days from one later
+ * today, so a read that asked about today instead of the day would show. A
+ * weekday whose row has not started or has ended lists none of the program's workouts, while the
+ * program stays on the day (`programs`, `onProgram`); and a later dated row, as Change days will
+ * write one, leaves the day before it as it was (P1's last line).
+ */
+async function verifyDatedWeekdays(): Promise<void> {
+  await rolledBack(async (tx) => {
+    const activityTypeId = await workoutItemTypeId(tx);
+    const H = await seedWorld(
+      tx,
+      DAY_PLAN_FIXTURE_SOURCES['today-two-programs'].world as World,
+      'dated',
+      activityTypeId,
+    );
+    const [athlete] = await tx
+      .insert(schema.profiles)
+      .values({
+        publicId: newId(),
+        name: 'Verify 2w4 dated weekdays',
+        kind: PROFILE_KIND.kid,
+        householdId: H.householdId,
+      })
+      .returning({ id: schema.profiles.id, publicId: schema.profiles.publicId });
+    H.profiles.set('dated', athlete);
+    const p1 = H.ids.get(fixtureIds.program('p1'))!;
+    const assignmentId = await assignTo(tx, {
+      profileId: athlete.id,
+      blockId: H.blocks.get('p1')!,
+      idx: 0,
+      activeFrom: '2026-11-01',
+      activeTo: null,
+    });
+    const workoutIds = (wids: string[]) => wids.map((wid) => H.ids.get(fixtureIds.workout(wid))!);
+    const read = async (sp: VerifyTx, day: string, today = day) => {
+      const plan = await resolve(sp, H, 'dated', day, today);
+      return {
+        onProgram: plan.onProgram,
+        programs: plan.programs.map((p) => p.programPublicId),
+        workouts: plan.workouts
+          .filter((w) => w.scheduled && w.programPublicId === p1)
+          .map((w) => w.workoutPublicId),
+      };
+    };
+    const listed = (wids: string[]) => ({
+      onProgram: ON_PROGRAM.yes,
+      programs: [p1],
+      workouts: workoutIds(wids),
+    });
+    const nothingDue = listed([]);
+    const w = schema.programAssignmentWeekdays;
+    const ofWeekday = (weekday: number) =>
+      and(eq(w.assignmentId, assignmentId), eq(w.weekday, weekday));
+    const SATURDAY = FIXTURE_TODAY; // 2026-11-14
+    const FRIDAY = addDays(SATURDAY, -1);
+    assert.deepEqual(
+      [localWeekday(FRIDAY), localWeekday(SATURDAY)],
+      [5, 6],
+      'chunk 2w 2w4 calibration: the proof’s Friday and Saturday',
+    );
+    const FRIDAY_LIST = ['w1', 'w2'];
+    const SATURDAY_LIST = ['w1', 'w3', 'w4'];
+    assert.deepEqual(
+      [await read(tx, FRIDAY), await read(tx, SATURDAY)],
+      [listed(FRIDAY_LIST), listed(SATURDAY_LIST)],
+      'chunk 2w 2w4 calibration: with every weekday in effect, Friday and Saturday list the program’s workouts',
+    );
+
+    // A Saturday row that starts a week later: this Saturday lists none, the next one lists them.
+    await inSavepoint(tx, async (sp) => {
+      await sp
+        .update(w)
+        .set({ effectiveFrom: addDays(SATURDAY, 7) })
+        .where(ofWeekday(6));
+      assert.deepEqual(
+        await read(sp, SATURDAY),
+        nothingDue,
+        'chunk 2w 2w4: on a weekday whose row has not started, the day lists the program but none of its workouts',
+      );
+      assert.deepEqual(
+        await read(sp, addDays(SATURDAY, 7)),
+        listed(SATURDAY_LIST),
+        'chunk 2w 2w4: from the row’s first day, the weekday lists the program’s workouts again',
+      );
+    });
+
+    // A Saturday row that ended last Saturday: due on its last day, nothing due this Saturday.
+    await inSavepoint(tx, async (sp) => {
+      await sp
+        .update(w)
+        .set({ effectiveTo: addDays(SATURDAY, -7) })
+        .where(ofWeekday(6));
+      assert.deepEqual(
+        await read(sp, addDays(SATURDAY, -7)),
+        listed(SATURDAY_LIST),
+        'chunk 2w 2w4: a weekday row lists the program’s workouts on its last day (inclusive)',
+      );
+      assert.deepEqual(
+        await read(sp, SATURDAY),
+        nothingDue,
+        'chunk 2w 2w4: on a weekday whose row has ended, the day lists the program but none of its workouts',
+      );
+    });
+
+    // P1's last line: from day X (Saturday) Friday is dropped. The day before X keeps the weekdays in
+    // effect on it; X and after follow the new rows. Every open row closes and each kept weekday
+    // reopens from X, so a kept weekday's two periods meet at X. Change days itself will write less:
+    // it closes and opens only the weekdays that change (`decideChangeDays`).
+    // 🔴 The first Friday is also read from the Friday after the change: read as its own today, it could
+    // not tell "due on the day" from "due today". By then it is closed and shows only what was logged,
+    // so one set of w1 is logged on it; the workout stays due (`scheduled`) rather than one that left.
+    await inSavepoint(tx, async (sp) => {
+      const NEXT_FRIDAY = addDays(FRIDAY, 7);
+      const fridayBefore = await read(sp, FRIDAY);
+      const w1 = (await resolve(sp, H, 'dated', FRIDAY, FRIDAY)).workouts.find(
+        (x) => x.workoutPublicId === workoutIds(['w1'])[0],
+      )!;
+      expectOk(
+        await logRow(asDb(sp), {
+          scope: H.scope,
+          today: FRIDAY,
+          activityTypeId,
+          write: {
+            clientId: newId(),
+            profilePublicId: athlete.publicId,
+            day: FRIDAY,
+            workoutPublicId: w1.workoutPublicId!,
+            prescriptionPublicId: w1.items[0].prescriptionPublicId!,
+            set: 1,
+            values: { quantities: [] },
+          },
+        }),
+        'chunk 2w 2w4: the proof logs a set of w1 on the Friday',
+      );
+      assert.deepEqual(
+        await read(sp, FRIDAY, NEXT_FRIDAY),
+        listed(['w1']),
+        'chunk 2w 2w4 calibration: a week later, last Friday lists the workout logged on it, still due that day',
+      );
+      // An ended row beside an open one of the same weekday is legal once migration (h) replaces this
+      // unique key with one that holds `effective_from`; dropped here as (h) will, as `seedWeekdays`
+      // does. The savepoint rolls it back.
+      await sp.execute(sql`drop index uq_program_assignment_weekdays_assignment_weekday`);
+      await sp
+        .update(w)
+        .set({ effectiveTo: FRIDAY })
+        .where(and(eq(w.assignmentId, assignmentId), isNull(w.effectiveTo)));
+      await sp.insert(w).values(
+        WEEKDAYS.filter((weekday) => weekday !== 5).map((weekday) => ({
+          assignmentId,
+          weekday,
+          effectiveFrom: SATURDAY,
+        })),
+      );
+      assert.deepEqual(
+        await read(sp, FRIDAY),
+        fridayBefore,
+        'chunk 2w 2w4: a past day’s list is unchanged after a later dated row (P1): the Friday before the change still lists Friday’s workouts',
+      );
+      assert.deepEqual(
+        await read(sp, FRIDAY, NEXT_FRIDAY),
+        listed(['w1']),
+        'chunk 2w 2w4: read from a Friday after the change, the logged workout on the Friday before it is still due that day',
+      );
+      assert.deepEqual(
+        await read(sp, SATURDAY),
+        listed(SATURDAY_LIST),
+        'chunk 2w 2w4: from the change’s first day, a weekday it kept lists the program’s workouts from the new row',
+      );
+      assert.deepEqual(
+        await read(sp, NEXT_FRIDAY),
+        nothingDue,
+        'chunk 2w 2w4: a Friday after a change that dropped Friday lists the program but none of its workouts',
+      );
+    });
+  });
+  console.log(
+    '✓ chunk 2w 2w4: the day lists a program’s workouts only on a weekday whose row is in effect that day, keeps the program on the day, and a later dated row leaves an earlier day as it was',
   );
 }

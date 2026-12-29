@@ -48,6 +48,39 @@ describe('listEntriesForDay — ownership scope (DAL-1 + TEN-1)', () => {
     expect(entries.values).toContain(ONE_HOUSEHOLD_ID);
   });
 
+  it('🔴 MOV-1: a renamed item shows its own name only through THIS household, never another one’s', async () => {
+    await listEntriesForDay(PROFILE, '2026-09-30');
+    const entries = queryMatching(recording, /from "entries"/);
+    expect(entries.text).toMatch(
+      /left join "movements" on \("entries"\."movement_id" = "movements"\."id" and "movements"\."household_id" = \$\d+\)/,
+    );
+  });
+
+  it.each([
+    ['its own item was renamed', 'Porch Jump', 'Porch Jumpz', 'Porch Jump'],
+    ['nothing of its own joined', null, 'Box jump', 'Box jump'],
+  ])('MOV-1: the shown name when %s', async (_when, ownName, loggedName, shown) => {
+    const shared = await import('./recording-db');
+    const db = shared.createRecordingDb((sql) => {
+      if (!/from "entries"/.test(sql)) return shared.oneHouseholdThenEmpty(sql);
+      // Rows are arrays in `.select({…})` order: the logged name fifth, the item's own sixth.
+      const row: unknown[] = Array.from({ length: 23 }, () => null);
+      row[0] = 77;
+      row[1] = '019826b4-0000-7000-8000-0000000000e1';
+      row[3] = 'count';
+      row[4] = loggedName;
+      row[5] = ownName;
+      row[8] = ENTRY_STATUS.done;
+      return [row];
+    });
+    vi.doMock('./db', () => ({ db: db.db }));
+    vi.resetModules();
+    const { listEntriesForDay: read } = await import('./entries');
+    expect((await read(PROFILE, '2026-09-30'))[0]?.movementName).toBe(shown);
+    vi.doUnmock('./db');
+    vi.resetModules();
+  });
+
   it('emits NO entries query at all when no household resolves', async () => {
     // The dark-app path. `getHouseholdScope()` → null must short-circuit BEFORE the read, or a
     // zero-household database would run an unscoped query and the "dark, not leaky" claim is prose.
@@ -74,14 +107,14 @@ describe('listEntriesForDay — sets through readLiveSets', () => {
   it('reads live sets by the entry ids, then quantities of those set ids, into the DTO', async () => {
     const shared = await import('./recording-db');
     const withSet = shared.createRecordingDb((sql) => {
-      // Rows are arrays in `.select({…})` order: the entry's internal id first, `movementId` sixth.
+      // Rows are arrays in `.select({…})` order: the entry's internal id first, `movementId` seventh.
       if (/from "entries"/.test(sql)) {
-        const row: unknown[] = Array.from({ length: 22 }, () => null);
+        const row: unknown[] = Array.from({ length: 23 }, () => null);
         row[0] = ENTRY_ID;
         row[1] = '019826b4-0000-7000-8000-0000000000e1';
         row[3] = 'count';
-        row[5] = 5;
-        row[7] = ENTRY_STATUS.done;
+        row[6] = 5;
+        row[8] = ENTRY_STATUS.done;
         return [row];
       }
       if (/from "entry_sets"/.test(sql)) {

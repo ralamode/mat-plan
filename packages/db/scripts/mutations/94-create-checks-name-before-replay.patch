@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/writers/program/create-program.ts b/packages/db/src/writers/program/create-program.ts
-index 51a54ae6..269d9bf4 100644
+index 8bed1ca..e3b9ad0 100644
 --- a/packages/db/src/writers/program/create-program.ts
 +++ b/packages/db/src/writers/program/create-program.ts
-@@ -41,13 +41,13 @@ export async function createProgram(
+@@ -49,13 +49,13 @@ export async function createProgram(
        : { ok: true, programPublicId: block.publicId };
    };
  
@@ -18,4 +18,4 @@ index 51a54ae6..269d9bf4 100644
 +
    const slug = await freeProgramSlug(exec, scope, name);
    await lostSlugRace(exec, (tx) =>
-     insertProgramBlockOwnedBy(tx, scope, { clientId, slug, name, notes: null }),
+     insertProgramBlockOwnedBy(tx, scope, { clientId, slug, name, notes: null, ...internal }),

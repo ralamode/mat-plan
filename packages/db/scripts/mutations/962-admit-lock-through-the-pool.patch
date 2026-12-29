@@ -1,8 +1,8 @@
 diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index af451d6e..de1d7fff 100644
+index 390e7191a..9476dbefd 100644
 --- a/packages/db/scripts/corrections/admit.ts
 +++ b/packages/db/scripts/corrections/admit.ts
-@@ -630,10 +630,11 @@ export function admitLockOn(db: Database): WithAdmitLock {
+@@ -691,10 +691,11 @@ export function admitLockOn(db: Database): WithAdmitLock {
      try {
        const exec = drizzle(client, { schema, casing: 'snake_case' });
        const ns = ADVISORY_LOCK.admitCorrection;

@@ -11,6 +11,8 @@
  * shape it planned was the same one: the SQLSTATE plus the constraint name, nothing else.
  */
 
+import { driverErrorOf } from '../../src/admit/driver-error';
+
 /**
  * A refusal a correction raises on purpose. **Its message is built only from counts and positions**
  * ("account 2 of 2"), never from an input value, so it passes through `redactedFailure` unchanged.
@@ -55,10 +57,8 @@ export function redactedFields(err: unknown): { code: string; constraint: string
   return { code: fieldOn(source, 'code'), constraint: fieldOn(source, 'constraint') };
 }
 
-/** The driver's error: drizzle's wrapper's `cause`, or `err` itself when nothing wraps it. */
-export function driverErrorOf(err: unknown): unknown {
-  return (err as { cause?: unknown } | null | undefined)?.cause ?? err;
-}
+// The driver's error, from `src/admit/driver-error.ts` (the admit core needs it too).
+export { driverErrorOf } from '../../src/admit/driver-error';
 
 /** What a failure that is not a refusal says about the transaction (see `redactedFailure`). */
 export const FAILED_AT = '(nothing committed, unless it failed at COMMIT: re-run the dry run)';
