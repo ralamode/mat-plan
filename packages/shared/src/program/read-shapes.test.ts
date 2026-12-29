@@ -1,9 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
+import { join, sep } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import * as clearDayShapes from '../clear-day-shapes';
+import * as hide from '../hide';
 import * as sharedRoot from '../index';
+import * as practiceShapes from '../practice-shapes';
 import * as setupShapes from '../setup-shapes';
 import { quantitySlotSchema } from '../quantity-slots';
 import { CONTRACT_SCHEMAS, contractSchemasOf } from '../test-support/contract-schemas';
@@ -14,6 +18,7 @@ import {
   schemaPropertyNames,
   valueKeys,
 } from '../test-support/deep-keys';
+import { SRC } from '../test-support/source-graph';
 import * as dueness from './dueness';
 import * as contract from './index';
 import * as prescribedText from './prescribed-text';
@@ -58,9 +63,14 @@ const namesOf = (schema: z.ZodType) => schemaPropertyNames(jsonOf(schema));
  * (chunk 0 PR 7a) and `program/schedule-rules` (PR 8a) hold no schema either: the G1 due rule and
  * the schedule write rules, nor `program/weight-check` and
  * `program/kept-weights-form` (chunk 9 plan R19, R20), nor `program/starters` (chunk 2w 2w10), listed
- * because each is a `./program/*` subpath and so a schema added there is held. A module added to the contract is added here once.
+ * because each is a `./program/*` subpath and so a schema added there is held. The three older ones beside
+ * `program/` (`hide`, `practice-shapes`, `clear-day-shapes`) joined in Beta 1 gate 2, F0. A module added
+ * to the contract is added here once; the walk below fails on one that is not.
  */
 const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
+  'clear-day-shapes': clearDayShapes,
+  hide,
+  'practice-shapes': practiceShapes,
   'program/dueness': dueness,
   'program/index': contract,
   'program/prescribed-text': prescribedText,
@@ -72,6 +82,167 @@ const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
   'program/writes': writes,
   'setup-shapes': setupShapes,
 };
+
+/**
+ * **The modules whose schemas are not the contract**, each with why, and the schemas it may export.
+ * The names are listed so that a schema ADDED to one of these is a decision too: it goes on this
+ * list, or it is the contract's and is registered.
+ */
+const NOT_THE_CONTRACT: Record<string, { why: string; schemas: readonly string[] }> = {
+  'activity-categories': { why: 'a list of words', schemas: ['activityCategorySchema'] },
+  'activity-shapes': { why: 'a list of words', schemas: ['activityInputShapeSchema'] },
+  bodyweight: {
+    why: 'the weigh-in form’s input, read from FormData by an action older than the contract',
+    schemas: ['logBodyweightSchema', 'editBodyweightSchema'],
+  },
+  'catalog-activity-types': { why: 'a seed row', schemas: ['activityTypeSeedRowSchema'] },
+  'catalog-metrics': { why: 'a seed row', schemas: ['metricDefinitionSeedRowSchema'] },
+  'catalog-movements': { why: 'a seed row', schemas: ['movementSeedRowSchema'] },
+  'catalog/entry': {
+    why: 'the movement library’s own records',
+    schemas: ['catalogInstructionsSchema', 'catalogMediaSchema', 'catalogMovementSchema'],
+  },
+  'catalog/option': {
+    why: 'the movement library, as the picker reads it',
+    schemas: ['listedItemsSchema', 'catalogHowToSchema'],
+  },
+  'catalog/vocabulary': {
+    why: 'lists of words',
+    schemas: [
+      'equipmentSchema',
+      'muscleSchema',
+      'modalitySchema',
+      'supervisionSchema',
+      'mediaKindSchema',
+    ],
+  },
+  date: { why: 'a building block: a calendar day', schemas: ['isoDaySchema'] },
+  day: { why: 'a building block: a weekday', schemas: ['weekdaySchema'] },
+  enums: {
+    why: 'lists of words',
+    schemas: [
+      'profileKindSchema',
+      'householdRoleSchema',
+      'muscleRoleSchema',
+      'entryKindSchema',
+      'entryStatusSchema',
+      'setStatusSchema',
+    ],
+  },
+  id: { why: 'a building block: an id', schemas: ['uuidSchema'] },
+  metrics: { why: 'lists of words', schemas: ['metricValueTypeSchema', 'metricAggregationSchema'] },
+  movements: {
+    why: 'lists of words, and a movement’s name as text',
+    schemas: [
+      'movementPatternSchema',
+      'trackingTypeSchema',
+      'movementLabelSchema',
+      'movementNameSchema',
+    ],
+  },
+  profiles: {
+    why: 'the athlete forms’ inputs, read from FormData by actions older than the contract',
+    schemas: [
+      'athleteNameSchema',
+      'renameAthleteSchema',
+      'athleteActionSchema',
+      'addAthleteSchema',
+    ],
+  },
+  programming: {
+    why: 'lists of words, and seed rows',
+    schemas: [
+      'dayRoleSchema',
+      'programBlockKindSchema',
+      'prescriptionTargetSeedRowSchema',
+      'prescriptionSeedRowSchema',
+      'programBlockSeedRowSchema',
+    ],
+  },
+  'quantity-slots': { why: 'a list of words', schemas: ['quantitySlotSchema'] },
+  readiness: { why: 'a list of words', schemas: ['gateColorSchema'] },
+  routine: {
+    why: 'the older activity list’s stored settings',
+    schemas: ['routineKeySchema', 'routineItemSchema', 'routineConfigSchema'],
+  },
+  sessions: { why: 'lists of words', schemas: ['sessionTypeSchema', 'sessionStatusSchema'] },
+  strength: { why: 'the older strength form’s set', schemas: ['numericSetSchema'] },
+  text: { why: 'a building block: a note as text', schemas: ['freeTextNoteSchema'] },
+  units: { why: 'lists of words', schemas: ['unitDimensionSchema', 'unitSchema'] },
+};
+
+/** Each schema a module exports by name. A function that builds one is not seen until it is called. */
+const schemasIn = (exports: Record<string, unknown>) =>
+  Object.entries(exports).filter(
+    (entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType,
+  );
+
+describe('every module of the package that exports a schema is accounted for', () => {
+  const modules = new Map<string, Record<string, unknown>>();
+
+  // The whole package is loaded, the movement library's data included, so this has its own time limit.
+  beforeAll(async () => {
+    const files = globSync('**/*.ts', { cwd: SRC, exclude: (file) => file.endsWith('.test.ts') });
+    for (const file of files) {
+      const name = file.replace(/\.ts$/, '').split(sep).join('/');
+      modules.set(name, (await import(join(SRC, file))) as Record<string, unknown>);
+    }
+  }, 60_000);
+
+  /**
+   * The schemas `loaded` exports that are neither the contract's nor listed as not. A schema is
+   * matched by itself, not by its module, so a file that only passes on another's (`program/pieces`
+   * through `program/index`, the root barrel) needs no line of its own.
+   */
+  const unaccounted = (loaded: ReadonlyMap<string, Record<string, unknown>>) => {
+    const known = new Set<unknown>(
+      Object.values(CONTRACT_MODULES).flatMap((exports) =>
+        schemasIn(exports).map(([, schema]) => schema),
+      ),
+    );
+    for (const [module, { schemas }] of Object.entries(NOT_THE_CONTRACT)) {
+      for (const name of schemas) known.add(loaded.get(module)?.[name]);
+    }
+    return [...loaded].flatMap(([module, exports]) =>
+      schemasIn(exports)
+        .filter(([, schema]) => !known.has(schema))
+        .map(([name]) => `${module}: ${name}`),
+    );
+  };
+
+  it('finds none that is neither registered nor listed as not the contract', () => {
+    // The premise: the walk reached the package, its folders included.
+    expect(modules.size).toBeGreaterThan(80);
+    expect([...modules.keys()]).toEqual(
+      expect.arrayContaining(['index', 'hide', 'program/writes', 'catalog/entry']),
+    );
+    // 🔴 A name here is a schema no proof in this file sees. Add its module to `CONTRACT_MODULES` and
+    // the schema to `contract-schemas.ts`, or say in `NOT_THE_CONTRACT` why it is not the contract.
+    expect(unaccounted(modules)).toEqual([]);
+  });
+
+  it('finds a new module’s schema, and one added to a listed module (control)', () => {
+    const planted = new Map(modules);
+    planted.set('streak/shapes', { streakSchema: z.object({ days: z.number() }), DAYS: 28 });
+    planted.set('text', { ...modules.get('text'), newTextSchema: z.string() });
+    expect(unaccounted(planted).sort()).toEqual([
+      'streak/shapes: streakSchema',
+      'text: newTextSchema',
+    ]);
+  });
+
+  it('lists no module twice, and no schema its module has stopped exporting', () => {
+    for (const [module, { schemas }] of Object.entries(NOT_THE_CONTRACT)) {
+      expect(Object.keys(CONTRACT_MODULES), module).not.toContain(module);
+      const exported = schemasIn(modules.get(module) ?? {}).map(([name]) => name);
+      expect(exported, module).toEqual(expect.arrayContaining([...schemas]));
+    }
+    // Nothing is both: a registered schema cannot also be called not the contract.
+    const registered = new Set(CONTRACT_SCHEMAS.map((entry) => entry.name));
+    const listed = Object.values(NOT_THE_CONTRACT).flatMap(({ schemas }) => schemas);
+    expect(listed.filter((name) => registered.has(name))).toEqual([]);
+  });
+});
 
 describe('the registry holds the whole contract', () => {
   const contractSchemas = Object.entries(CONTRACT_MODULES).flatMap(([module, exports]) =>
@@ -125,11 +296,12 @@ describe('the registry holds the whole contract', () => {
 });
 
 /**
- * FAM-1's action schemas, in the root barrel since before chunk 0's amendment (2026-12-01). Frozen:
- * a NEW write's input and result go on `/program/writes`, and moving these is a tech-debt row of
- * its own (docs/tech-debt.md), measured before it is done.
+ * The action schemas in the root barrel since before chunk 0's amendment (2026-12-01): FAM-1's, then
+ * the older practice, hide and clear ones. Frozen: a NEW write's input and result go on a subpath of
+ * their own, and moving these is a tech-debt row of its own (docs/tech-debt.md), measured before it
+ * is done.
  */
-const FAM1_WRITES_IN_THE_BARREL = new Set([
+const WRITES_ALREADY_IN_THE_BARREL = new Set([
   'workoutDraftSchema',
   'saveWorkoutSchema',
   'weekDraftSchema',
@@ -145,10 +317,20 @@ const FAM1_WRITES_IN_THE_BARREL = new Set([
   'rowRetickSchema',
   'rowAmendSchema',
   'rowResultSchema',
+  // Registered in Beta 1 gate 2, F0; in the barrel from their first PRs.
+  'hideEntriesSchema',
+  'restoreHiddenSchema',
+  'logPracticeSchema',
+  'editPracticeSchema',
+  'practiceAmendResultSchema',
+  'clearDaySchema',
+  'clearDayResultSchema',
+  'restoreClearSchema',
+  'restoreClearResultSchema',
 ]);
 
 describe('a write’s schemas are not client JavaScript (chunk 0 plan § Amendment, 2026-12-01)', () => {
-  it('keeps every registered input and result out of the root barrel, FAM-1’s aside', () => {
+  it('keeps every registered input and result out of the root barrel, the frozen list aside', () => {
     const writes = CONTRACT_SCHEMAS.filter(
       (entry) => entry.class === 'input' || entry.class === 'result',
     );
@@ -170,12 +352,12 @@ describe('a write’s schemas are not client JavaScript (chunk 0 plan § Amendme
       ]),
     );
     for (const { name } of writes) {
-      if (FAM1_WRITES_IN_THE_BARREL.has(name)) continue;
+      if (WRITES_ALREADY_IN_THE_BARREL.has(name)) continue;
       // 🔴 `@mat-plan/shared` is what a client component imports: a schema here ships to every route.
       expect(sharedRoot, `${name} is in the root barrel`).not.toHaveProperty(name);
     }
     // The control: the frozen list names schemas that are still there, so it cannot go stale.
-    for (const name of FAM1_WRITES_IN_THE_BARREL) expect(sharedRoot, name).toHaveProperty(name);
+    for (const name of WRITES_ALREADY_IN_THE_BARREL) expect(sharedRoot, name).toHaveProperty(name);
   });
 });
 

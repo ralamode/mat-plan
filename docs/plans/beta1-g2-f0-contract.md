@@ -136,7 +136,7 @@ zod schema must be in `CONTRACT_MODULES` or in a named list with a reason each (
 catalogs, enums, text). `hide.ts`, `practice-shapes.ts` and `clear-day-shapes.ts` are registered in the same
 PR, and their names join the frozen list of what the root barrel already ships, as FAM-1's did. **Every new module gets its
 own package subpath and stays out of the barrel.** If that takes PR 4 past about
-500 lines, it becomes a PR of its own, before it.
+500 lines, it becomes a PR of its own, before it. _(2026-12-29: it did, so it is its own PR.)_
 
 **No existing word list changes in F0** (Delta 1, item 25). `not_started`, `withdrawn`, `expired`, `replaced` and
 `archived` appear only in new actions' own results; each joins an existing list in the slice whose writer

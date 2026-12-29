@@ -1,7 +1,34 @@
 import type { z } from 'zod';
 
 import { CURRENT_AUDIENCE_STATEMENT_VERSION } from '../audience-statement';
+import { ACTIVITY_TYPE_KEYS } from '../catalog-activity-types';
+import {
+  CLEAR_DAY_CONFIRM_WORD,
+  clearDayResultSchema,
+  clearDaySchema,
+  clearEventSchema,
+  DAY_CLEAR_REFUSAL,
+  dayClearRefusalSchema,
+  restoreClearResultSchema,
+  restoreClearSchema,
+} from '../clear-day-shapes';
 import { addDays, WEEKDAYS } from '../day';
+import {
+  HIDE_REASON,
+  hiddenAtSchema,
+  hideEntriesSchema,
+  hideReasonSchema,
+  RESTORE_REASON,
+  restoreHiddenSchema,
+  restoreReasonSchema,
+} from '../hide';
+import {
+  editPracticeSchema,
+  logPracticeSchema,
+  PRACTICE_AMEND_REFUSAL,
+  practiceAmendRefusalSchema,
+  practiceAmendResultSchema,
+} from '../practice-shapes';
 
 import {
   assignDraftSchema,
@@ -118,8 +145,9 @@ import { QUANTITY_SLOT } from '../quantity-slots';
  * contract exports is here once, with its class and an input it accepts. The read-shape proof
  * (`program/read-shapes.test.ts`) and the id-case table (`program/id-case.test.ts`) read it, so a
  * schema added to the contract is added here, and both reach it without an edit of their own.
- * `read-shapes.test.ts` fails on a contract export that is missing, and on a `…ResultSchema`
- * classed as anything but a result. (`value-origins.test.ts`'s strip test keeps its own two
+ * `read-shapes.test.ts` fails on a contract export that is missing, on a module of this package
+ * whose schemas are neither here nor on its list of those that are not the contract, and on a
+ * `…ResultSchema` classed as anything but a result. (`value-origins.test.ts`'s strip test keeps its own two
  * writes: it needs a payload carrying origins at three depths, not an example.)
  *
  * - `read`: what a screen loads (a day, a program page, the Programs list).
@@ -405,6 +433,55 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     class: 'input',
     example: { name: 'Mat Rats', seenName: HOUSEHOLD_DEFAULT_NAME },
   },
+  // Hiding and restoring named entries. No action takes either yet.
+  {
+    name: 'hideEntriesSchema',
+    schema: hideEntriesSchema,
+    class: 'input',
+    example: { profilePublicId: A_PROFILE, day: A_DAY, entryPublicIds: [AN_ENTRY] },
+  },
+  {
+    name: 'restoreHiddenSchema',
+    schema: restoreHiddenSchema,
+    class: 'input',
+    example: {
+      profilePublicId: A_PROFILE,
+      day: A_DAY,
+      hiddenAt: A_HIDE_TOKEN,
+      entryPublicIds: [AN_ENTRY],
+      keepInsteadOf: fixtureIds.entry(2),
+    },
+  },
+  {
+    name: 'logPracticeSchema',
+    schema: logPracticeSchema,
+    class: 'input',
+    example: {
+      activityKey: ACTIVITY_TYPE_KEYS.wrestling_practice,
+      profileId: A_PROFILE,
+      clientId: A_CLIENT_ID,
+      day: A_DAY,
+      minutes: '90',
+    },
+  },
+  {
+    name: 'editPracticeSchema',
+    schema: editPracticeSchema,
+    class: 'input',
+    example: { profilePublicId: A_PROFILE, entryId: AN_ENTRY, value: '90', seenValue: 60 },
+  },
+  {
+    name: 'clearDaySchema',
+    schema: clearDaySchema,
+    class: 'input',
+    example: { profilePublicId: A_PROFILE, day: A_DAY, confirm: CLEAR_DAY_CONFIRM_WORD },
+  },
+  {
+    name: 'restoreClearSchema',
+    schema: restoreClearSchema,
+    class: 'input',
+    example: { profilePublicId: A_PROFILE, day: A_DAY, hiddenAt: A_HIDE_TOKEN },
+  },
 
   // Results
   {
@@ -466,6 +543,24 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     schema: renameHouseholdResultSchema,
     class: 'result',
     example: { ok: false, reason: 'stale', current: 'Mat Rats' },
+  },
+  {
+    name: 'practiceAmendResultSchema',
+    schema: practiceAmendResultSchema,
+    class: 'result',
+    example: { ok: false, reason: PRACTICE_AMEND_REFUSAL.stale },
+  },
+  {
+    name: 'clearDayResultSchema',
+    schema: clearDayResultSchema,
+    class: 'result',
+    example: { ok: true, count: 3 },
+  },
+  {
+    name: 'restoreClearResultSchema',
+    schema: restoreClearResultSchema,
+    class: 'result',
+    example: { ok: true, restored: 2, keptHidden: 1 },
   },
 
   // Pieces
@@ -612,6 +707,38 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     schema: programRefSchema,
     class: 'piece',
     example: { programPublicId: aProgram.programPublicId, name: aProgram.name },
+  },
+  { name: 'hiddenAtSchema', schema: hiddenAtSchema, class: 'piece', example: A_HIDE_TOKEN },
+  {
+    name: 'hideReasonSchema',
+    schema: hideReasonSchema,
+    class: 'piece',
+    example: HIDE_REASON.clear_day,
+  },
+  {
+    name: 'restoreReasonSchema',
+    schema: restoreReasonSchema,
+    class: 'piece',
+    example: RESTORE_REASON.slot_taken,
+  },
+  {
+    name: 'practiceAmendRefusalSchema',
+    schema: practiceAmendRefusalSchema,
+    class: 'piece',
+    example: PRACTICE_AMEND_REFUSAL.stale,
+  },
+  // One clear, as the day's read and the banner hold it.
+  {
+    name: 'clearEventSchema',
+    schema: clearEventSchema,
+    class: 'piece',
+    example: { hiddenAt: A_HIDE_TOKEN, count: 3 },
+  },
+  {
+    name: 'dayClearRefusalSchema',
+    schema: dayClearRefusalSchema,
+    class: 'piece',
+    example: DAY_CLEAR_REFUSAL.closed_day,
   },
 ];
 

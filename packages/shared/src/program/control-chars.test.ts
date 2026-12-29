@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { CURRENT_AUDIENCE_STATEMENT_VERSION } from '../audience-statement';
+import { ACTIVITY_TYPE_KEYS } from '../catalog-activity-types';
+import { CLEAR_DAY_CONFIRM_WORD, clearDaySchema } from '../clear-day-shapes';
 import { TRACKING_TYPE } from '../movements';
-import { CONTRACT_SCHEMAS } from '../test-support/contract-schemas';
+import { editPracticeSchema, logPracticeSchema } from '../practice-shapes';
+import { CONTRACT_SCHEMAS, EXAMPLE } from '../test-support/contract-schemas';
 import { inputHas, isFreeText } from '../test-support/deep-keys';
 import { heavyADraft } from './fixtures';
 import {
@@ -133,8 +136,48 @@ describe('the write schemas refuse a control character in every typed text', () 
   });
 });
 
+const clear = { profilePublicId: EXAMPLE.profile, day: EXAMPLE.day };
+const amend = { profilePublicId: EXAMPLE.profile, entryId: EXAMPLE.entry, seenValue: 60 };
+const practice = {
+  activityKey: ACTIVITY_TYPE_KEYS.wrestling_practice,
+  profileId: EXAMPLE.profile,
+  clientId: EXAMPLE.clientId,
+  day: EXAMPLE.day,
+};
+
+/** Texts that are read as a number or as one fixed word, with one each accepts. */
+const readAsAValue: Array<[string, string, (text: string) => boolean]> = [
+  [
+    'a practice’s minutes, on log',
+    '90',
+    (t) => logPracticeSchema.safeParse({ ...practice, minutes: t }).success,
+  ],
+  [
+    'a practice’s minutes, on amend',
+    '90',
+    (t) => editPracticeSchema.safeParse({ ...amend, value: t }).success,
+  ],
+  [
+    'the word that confirms a clear',
+    CLEAR_DAY_CONFIRM_WORD,
+    (t) => clearDaySchema.safeParse({ ...clear, confirm: t }).success,
+  ],
+];
+
+describe('a text read as a number or a fixed word refuses a control character too', () => {
+  it.each(readAsAValue)('%s', (_name, accepted, accepts) => {
+    expect(accepts(accepted)).toBe(true);
+    for (const control of ['\u0000', '\u001b']) {
+      // Inside the text, at its end, and alone (a blank amend clears, so alone must not be blank).
+      expect(accepts(`${accepted[0]}${control}${accepted.slice(1)}`)).toBe(false);
+      expect(accepts(`${accepted}${control}`)).toBe(false);
+      expect(accepts(control)).toBe(false);
+    }
+  });
+});
+
 /**
- * The schemas the table above parses, by their registry names, and the one input whose texts it
+ * The schemas the tables above parse, by their registry names, and the one input whose texts it
  * holds through another schema. The discovery below requires every input that takes text to be one
  * of these, so a write added to the contract with a text field, on the barrel or on the
  * `/program/writes` subpath, fails here until its field is in the table. (A required NAME also
@@ -152,6 +195,10 @@ const HELD = new Set([
   'setupHouseholdSchema',
   // Its `name`; its `seenName` is not typed (the last block below).
   'movementRenameSchema',
+  // Each a number or a fixed word: the second table. `logPracticeSchema`'s `day` is the last block's.
+  'logPracticeSchema',
+  'editPracticeSchema',
+  'clearDaySchema',
   // Both names: a group's `seenName` is held to the name rule, so it is in the table like any text.
   'renameHouseholdSchema',
 ]);
@@ -201,5 +248,16 @@ describe('the strings in a write schema that are NOT typed', () => {
       movementRenameSchema.safeParse({ movementPublicId: anyId, name: 'Feet flat', seenName })
         .success;
     expect(saw(NUL)).toBe(true);
+  });
+
+  /**
+   * A practice's `day` is a plain string here because its action reads the day through
+   * `resolveDeclaredDay` (apps/web), whose first step is `isoDaySchema`, so no other text reaches a
+   * query. That action's own tests hold it; this case exists so the gap is a decision.
+   */
+  it('a practice’s day accepts any text, by design: its action parses the day itself', () => {
+    const on = (day: string) =>
+      logPracticeSchema.safeParse({ ...practice, day, minutes: '90' }).success;
+    expect(on(NUL)).toBe(true);
   });
 });
