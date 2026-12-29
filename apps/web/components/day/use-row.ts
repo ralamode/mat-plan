@@ -278,6 +278,8 @@ export function useRow(
   const [toSay, setToSay] = useState<{ text: string } | null>(null);
   /** When the last tap was accepted (its `event.timeStamp`): a double tap is ignored (decided 2). */
   const lastTap = useRef(Number.NEGATIVE_INFINITY);
+  /** Taps made before this are part of a ✓ kept from before hydration (`holdEarly`). */
+  const earlyUntil = useRef(Number.NEGATIVE_INFINITY);
   /**
    * When this row's last Change landed (`performance.now()`, the clock `event.timeStamp` reads), so
    * a ✓ just after it confirms the set rather than un-ticking it (L6's grace, `press`). Only a
@@ -817,6 +819,7 @@ export function useRow(
    */
   async function press(at: number) {
     if (!canWrite) return;
+    if (at < earlyUntil.current) return;
     if (pending?.write === 'amend') return;
     const since = at - lastTap.current;
     if (since >= 0 && since < TICK_DOUBLE_TAP_MS) return;
@@ -840,6 +843,23 @@ export function useRow(
       return;
     }
     return send();
+  }
+
+  /**
+   * The row has taken over a ✓ tapped before the page's scripts arrived (`use-early-input.ts`), and
+   * `pressEarly` will send it. 🔴 From here `press` ignores every tap made earlier and delivered
+   * later, while hydration held the browser up: an impatient repeat of the same tap, which would
+   * un-tick the set, or the very tap that made React hydrate the row, which is sent in its turn.
+   */
+  function holdEarly() {
+    earlyUntil.current = performance.now();
+  }
+
+  /** Sends that ✓, unless a tap made since has pressed the row already. */
+  function pressEarly() {
+    if (logged !== null || busy) return;
+    holdEarly();
+    return press(earlyUntil.current);
   }
 
   const sendKeptTap = useEffectEvent((kept: KeptTap) => send(kept));
@@ -1009,6 +1029,8 @@ export function useRow(
     canWrite,
     hasField,
     press,
+    holdEarly,
+    pressEarly,
     /** Reload clears this row's message: the page's data is about to say what is true. */
     reload: () => {
       setError(null);
