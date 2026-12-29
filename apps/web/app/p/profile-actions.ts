@@ -10,7 +10,6 @@ import {
   profileKindSchema,
   renameAthleteSchema,
 } from '@mat-plan/shared';
-import { NOT_OWNER } from '@mat-plan/shared/caller-words';
 import { revalidatePath } from 'next/cache';
 import { redirect, RedirectType } from 'next/navigation';
 
@@ -256,7 +255,7 @@ async function runAthleteStateAction(
     // The DAL owns the ORDER that makes this distinction possible — see `archiveAthlete`. Here we
     // only map it, and `restoreAthlete` can never produce `not_owner`, which is why the caller
     // passes `null` for it rather than a string nobody can reach.
-    if (result.reason === NOT_OWNER && ownerOnlyMessage) {
+    if (result.reason === 'not_owner' && ownerOnlyMessage) {
       return { ok: false, error: ownerOnlyMessage };
     }
     return { ok: false, error: NO_ATHLETE_SAVE };

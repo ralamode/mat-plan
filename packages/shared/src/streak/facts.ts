@@ -3,7 +3,13 @@ import { z } from 'zod';
 import { ACTIVITY_TYPE_SEED_ROWS } from '../catalog-seed';
 import { isoDaySchema } from '../date';
 import { lowerCaseUuidSchema, setNumberSchema } from '../program/pieces';
-import { DAY_STAGES, OCCURRENCE_PLACES, STAND_IN_PRACTICE_STATES, STREAK_POLICIES } from './words';
+import {
+  DAY_STAGES,
+  OCCURRENCE_PLACES,
+  STAND_IN_KIND,
+  STAND_IN_PRACTICE_STATES,
+  STREAK_POLICIES,
+} from './words';
 
 /**
  * **What one day is judged on** (spec § The verdict): the input of S1's `judgeDay`, and of every row in
@@ -31,9 +37,9 @@ const factRowSchema = z.strictObject({
  * minutes yet, with minutes, and with its "completed" tick are three facts: only the tick is done.
  */
 const replacementSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('workout'), rows: z.array(factRowSchema) }),
+  z.strictObject({ kind: z.literal(STAND_IN_KIND.workout), rows: z.array(factRowSchema) }),
   z.strictObject({
-    kind: z.literal('practice'),
+    kind: z.literal(STAND_IN_KIND.practice),
     state: z.enum(STAND_IN_PRACTICE_STATES),
   }),
 ]);

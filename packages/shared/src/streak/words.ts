@@ -100,10 +100,22 @@ export const STAND_IN_PRACTICE_STATES = ['not_logged', 'logged', 'completed'] as
 export type StandInPracticeState = (typeof STAND_IN_PRACTICE_STATES)[number];
 export const STAND_IN_PRACTICE_STATE = keyBySelf(STAND_IN_PRACTICE_STATES);
 
+/** What stands in for a workout: another workout, or a practice. */
+export const STAND_IN_KINDS = ['workout', 'practice'] as const;
+export type StandInKind = (typeof STAND_IN_KINDS)[number];
+export const STAND_IN_KIND = keyBySelf(STAND_IN_KINDS);
+
 /** A mark in the month view: a workout moved onto the day, or off it. */
 export const MOVE_MARKS = ['moved_here', 'moved_away'] as const;
 export type MoveMark = (typeof MOVE_MARKS)[number];
 export const MOVE_MARK = keyBySelf(MOVE_MARKS);
+
+/**
+ * How long after a day it is final, at least and at most (spec § Capture and settle). Numbers of their
+ * own, because the date is stored when the day ends: if a move window changes, these only widen, so
+ * an old month still reads. `shapes.test.ts` ties them to today's windows.
+ */
+export const FINAL_AFTER_DAYS = { min: 8, max: 14 } as const;
 
 /** The longest excusal, both days counted, and the furthest ahead one may start. */
 export const EXCUSAL_MAX_DAYS = 31;

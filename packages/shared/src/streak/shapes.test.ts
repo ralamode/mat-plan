@@ -9,7 +9,7 @@ import { dayPlanSchema, rowResultSchema } from '../program';
 import * as programFixtures from '../program/fixtures';
 import * as pendingFixtures from '../program/fixtures/pending';
 import * as results from '../program/fixtures/results';
-import { MOVE_REASONS } from '../program/schedule';
+import { MISSED_MOVE_WINDOW_DAYS, MOVE_AHEAD_DAYS, MOVE_REASONS } from '../program/schedule';
 import { extraResultSchema } from '../program/writes';
 import { carriedKeys } from '../result-of';
 import { RENAME_HOUSEHOLD_REFUSALS } from '../setup-shapes';
@@ -29,6 +29,7 @@ import {
   DAY_OUTCOMES,
   EXCUSAL_MAX_DAYS,
   EXCUSAL_START_AHEAD_DAYS,
+  FINAL_AFTER_DAYS,
 } from './words';
 
 const jsonOf = (schema: z.ZodType) => z.toJSONSchema(schema, { io: 'input' });
@@ -57,6 +58,11 @@ describe('the words', () => {
       ['nothing_done', 'missed'],
     ]);
     expect(new Set(Object.values(BECAUSE_OUTCOME))).toEqual(new Set(DAY_OUTCOMES));
+    // A window that grew past these has to widen them; one that shrank leaves them.
+    expect(FINAL_AFTER_DAYS.min).toBeLessThanOrEqual(MISSED_MOVE_WINDOW_DAYS + 1);
+    expect(FINAL_AFTER_DAYS.max).toBeGreaterThanOrEqual(
+      MISSED_MOVE_WINDOW_DAYS + 1 + MOVE_AHEAD_DAYS,
+    );
     expect([EXCUSAL_MAX_DAYS, EXCUSAL_START_AHEAD_DAYS]).toEqual([31, 31]);
   });
 });

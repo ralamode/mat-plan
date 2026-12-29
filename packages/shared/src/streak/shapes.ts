@@ -4,7 +4,6 @@ import { CONFIRM_AGAIN, NOT_OWNER } from '../caller-words';
 import { isoDaySchema } from '../date';
 import { isoDayDiff } from '../iso-day-diff';
 import { TRANSPORT_REFUSALS } from '../program/actions';
-import { MISSED_MOVE_WINDOW_DAYS, MOVE_AHEAD_DAYS } from '../program/schedule';
 import { lowerCaseUuidSchema, moveReasonSchema, workoutNameSchema } from '../program/pieces';
 import { resultOf } from '../result-of';
 import {
@@ -16,6 +15,7 @@ import {
   DAY_OUTCOMES,
   ENDED_BECAUSES,
   EXCUSAL_MAX_DAYS,
+  FINAL_AFTER_DAYS,
   GROUP_ZONE,
   GROUP_ZONES,
   MOVE_MARKS,
@@ -161,14 +161,9 @@ export type StreakFor = z.infer<typeof streakForSchema>;
 /** A name as the day kept it. `null`: removed on request, so the screen says "a workout". */
 const keptNameSchema = workoutNameSchema.nullable();
 
-/**
- * A day is final from 8 to 14 days after it (spec § Capture and settle): the week a missed workout may
- * still be moved, later by as far ahead as a workout pulled forward onto it was first due.
- * The spec takes the longer of this window and forgotten work's; both are 7, and that one has no constant yet.
- */
 const settlesInTime = (day: string, settlesOn: string) => {
   const after = isoDayDiff(settlesOn, day);
-  return after > MISSED_MOVE_WINDOW_DAYS && after <= MISSED_MOVE_WINDOW_DAYS + 1 + MOVE_AHEAD_DAYS;
+  return after >= FINAL_AFTER_DAYS.min && after <= FINAL_AFTER_DAYS.max;
 };
 
 const calendarDaySchema = z
