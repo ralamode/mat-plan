@@ -218,7 +218,17 @@ describe('a plain Move back (the move left a day that is not the workout’s fir
     expect(sent[3]!.clientId).not.toBe(sent[1]!.clientId);
   });
 
-  it('🔴 a day that takes no ✓ still offers Move back: every day ahead is one', async () => {
+  // The move's own rule decides, not whether the day takes a ✓: every day ahead takes none, so tying the
+  // two hid Move back on all six (2w6's plan, UX finding B2). The write refuses a move back it can't make.
+  it('🔴 a day that stops taking a ✓ under the page keeps Move back', async () => {
+    const p = plan();
+    const { rerender } = show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
+    await tap('Move Conditioning');
+    rerender({ ...p, writable: false });
+    expect(screen.getByRole('button', { name: DAY_COPY.moveBackLabel('today') })).toBeTruthy();
+  });
+
+  it('🔴 a day that takes no ✓ from the start offers Move back', async () => {
     const p = { ...plan(), writable: false };
     show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
     await tap('Move Conditioning');
