@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-28. This is a beta."
+            "text": "Last updated: 2026-12-29. This is a beta."
           }
         ]
       }
@@ -3901,7 +3901,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "2026-12-28:"
+            "text": "2026-12-29:"
           }
         ]
       },
@@ -3914,7 +3914,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "2026-12-28:"
+            "text": "2026-12-29:"
           }
         ]
       },
@@ -3987,7 +3987,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "What changed on 28 December 2026"
+        "text": "What changed on 29 December 2026"
       }
     ]
   },
