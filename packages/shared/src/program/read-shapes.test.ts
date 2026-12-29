@@ -250,6 +250,9 @@ describe('every module of the package that exports a schema is accounted for', (
     expect(listed.filter(({ schema }) => registered.has(schema)).map(({ name }) => name)).toEqual([
       'uuidSchema',
     ]);
+    // And by name, so a listed schema cannot share a registered one's.
+    const registeredNames = new Set(CONTRACT_SCHEMAS.map((entry) => entry.name));
+    expect(listed.filter(({ name }) => registeredNames.has(name))).toEqual([]);
     // An answer is the contract's, whatever reason is given.
     expect(listed.filter(({ name }) => name.endsWith('ResultSchema'))).toEqual([]);
   });
