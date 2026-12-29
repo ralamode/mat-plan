@@ -855,7 +855,7 @@ or a practice (point 4). "Excused days: … neutral" becomes the outcome `excuse
 streak.
 
 **What this amendment does not decide:** where the pick between two versions is kept, and whether it can change before
-a set is logged (⚠️ _Amendment 9, point 3, says when_); the lock order between an edit and a first ✓ (F0);
+a set is logged (⚠️ _Amendment 9, point 3, says both_); the lock order between an edit and a first ✓ (F0);
 the action and refusal names (F0's shape PRs). Delta 2's items 12 and 13, a switched-off workout and its replacement
 earning nothing and an empty save asking first, change no outcome this record decides.
 
@@ -882,6 +882,7 @@ unless that workout is due that day in its own right.
 **3. The pick between two versions of a workout can change** (Amendment 8, point 7, and what it left open)
 until a set of the picked version is logged, for as long as a set can still be added to that day: seven days back. The pick is saved with that first set, on the day's session, and nothing
 else is stored _(maintainer, 2026-12-29)_. Until then a reload or another phone shows the choice again.
+A cleared day that is restored gets its pick back with its sets.
 
 **Signature.**
 

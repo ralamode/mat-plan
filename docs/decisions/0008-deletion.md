@@ -424,15 +424,18 @@ it. **Where it and an earlier part of this ADR disagree, this one wins.**
 
 **1. Any adult in the group may put back an archived athlete's deleted record,** as every other restore (Amendment 3,
 point 3). An archived athlete's record still can't be deleted, so one put back stays until an Admin restores the athlete.
+For the same reason a restore there never offers to replace a newer weigh-in (Amendment 3, point 2): it answers `slot_taken`.
 
 **2. Clear this day works on older days too, and removes training only.** Training is every set and every activity.
-Weigh-ins stay, each with its own delete. This changes today's Clear, which removes them on `main`; the dialog's
+Weigh-ins stay, and so do old check-ins that are not training, each with its own delete. This changes today's Clear, which removes them on `main`; the dialog's
 counts, its words and the notice change with it.
 
 **3. Who deleted a record is a link to that person's membership in the group, not a copy of their login** (Amendment 3,
 point 4). The rest of point 4 stands: when it is written, who can read it, and what the screen shows.
 
-- **An ended membership keeps its row,** so the link stays and the screen says "Someone no longer in the group".
+- **An ended membership keeps its row,** so the link stays and the screen says "Someone no longer in the group". Someone who left
+  and joined again is shown as the group lists them now.
+- **No writer stores a link until the purge runs and a membership can be erased on request,** both in production.
 - **Erasing the membership clears the link and leaves the record,** which then reads "Not recorded". This replaces
   "Deleting the account clears it wherever it is held", and keeps its proof.
 
