@@ -492,11 +492,12 @@ sequenceDiagram
   D->>DB: membership → scope · athlete in scope (isLiveProfile), before the transaction
   Note over D: no scope or no athlete → not_found, resolve_profile reported, no writer call
   D->>W: scope, today, workout_item id, RowWrite
-  W->>DB: profile in scope (isLiveProfile), archived?
+  W->>DB: lock_timeout · profile in scope (isLiveProfile) FOR SHARE, archived?
+  Note over W: the athlete's lock domain: a schedule write for them waits, or this waits on it
   Note over W: outside the window (today, yesterday) → closed_day
   W->>DB: who holds clientId? (unguarded, pinned)
   alt held by this write
-    DB-->>W: live → ok with stored values · hidden → own_hidden
+    DB-->>W: entry FOR SHARE · hidden → own_hidden · another ✓ took it over → slot_taken · changed since → ok, applied false · else ok with stored values
   else held by anything else
     DB-->>W: not_found
   end
@@ -504,6 +505,8 @@ sequenceDiagram
   W->>DB: prescription IN that workout + live quantities
   W->>DB: movement available to the household, FOR KEY SHARE (its name is copied)
   W->>DB: scheduledOn(block, workout, weekday of the day)
+  W->>DB: on the program that day (onProgramOn) → else program_changed
+  W->>DB: due that day: a weekday row in effect (assignmentDueOn) → else not_scheduled
   opt reps left empty, past set 1
     W->>DB: the item's logged earlier sets that day (rowCopy picks the nearest)
   end
@@ -526,7 +529,11 @@ changed answers as the first call did. A refusal is thrown as `RowRefused` and c
 transaction's edge, so a session the call created is never left behind. Un-tick and re-tick are the
 same profile and window steps, then `hideEntries` / `restoreHidden` (§2h) on a program row of that
 athlete and day only. Step 8, "on the program that day", is `isOnProgramThatDay`, on the same
-`onProgramOn` conjunct the day resolver reads (§2d), so the page and the ✓ agree.
+`onProgramOn` conjunct the day resolver reads (§2d), so the page and the ✓ agree. Step 8b, "due that
+day" (Beta 1 P1), is `isDueThatDay`: a weekday row in effect on the day, the predicate the resolver's
+`dueOnDay` reads. Every row write (✓, un-tick, re-tick, Change) takes the athlete's profile `FOR SHARE`
+first, under `lock_timeout`, so it never interleaves with a schedule write for that athlete
+([day-writers.md](./features/day-writers.md) invariant 38).
 
 ## 2d. Program read path — the day resolver, `resolveDayPlan` (FAM-1 12a)
 
@@ -541,8 +548,8 @@ flowchart TB
   P["profile: isLiveProfile(scope)<br/>missing or foreign → null"]
   W["writable = inWritableWindow(day, today) ∧ ¬archived (R1)<br/>future = day > today"]
   subgraph LIVE["Live branch — anchored on the assignment (E1)"]
-    A["dayAssignments: liveAthleteTemplateBlockIn(scope, profile)<br/>flags: onProgramOn(day) · assignmentCurrentAsOf(today) · onProgramOn(day + 1)"]
-    S["weekSlotsOn(blocks on the day): weekSlotOn(day), live workouts; scheduleFacts beside it: the moves"]
+    A["dayAssignments: liveAthleteTemplateBlockIn(scope, profile)<br/>flags: onProgramOn(day) · assignmentCurrentAsOf(today) · onProgramOn(day + 1) · assignmentDueOn(day)"]
+    S["weekSlotsOn(blocks due on the day): weekSlotOn(day), live workouts; scheduleFacts beside it: the moves"]
     PR["live prescriptions + live quantities<br/>prescriptionTerms → target, unit, text (E5)"]
   end
   subgraph LOGGED["Logged branch — anchored on the athlete (E1)"]

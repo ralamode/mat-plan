@@ -9,7 +9,7 @@ index abb6c410..d92096b9 100644
 -    // 3 — a replay, pinned. Before the program checks, so a replay answers as the first call did
 -    //     after the program changed.
 -    const earlier = await classifyRowHolder(tx, profileId, write);
--    if (earlier.held) return answerHolder(tx, earlier);
+-    if (earlier.held) return answerHolder(tx, earlier, write);
 -
      // 4 — the workout.
      const workout = await rowWorkout(tx, profileId, scope, { publicId: write.workoutPublicId });
@@ -19,7 +19,7 @@ index abb6c410..d92096b9 100644
        lockMovement: 'key share',
      });
 +    const earlier = await classifyRowHolder(tx, profileId, write);
-+    if (earlier.held) return answerHolder(tx, earlier);
++    if (earlier.held) return answerHolder(tx, earlier, write);
  
      // 7 — on the workout's week on this day.
      if (!(await isScheduledOn(tx, workout.blockId, workout.id, write.day))) {

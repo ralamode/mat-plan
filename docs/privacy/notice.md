@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-24. This is a beta.**
+**Last updated: 2026-12-29. This is a beta.**
 
 mat-plan is a training log for athletes 13 and older. It records what an athlete did in a session:
 the movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. Some
@@ -36,8 +36,9 @@ says so rather than leaving you to find out.
 
 ## What we store
 
-Everything here is entered by you or by your athlete, except what is recorded automatically: how
-each number in a program's set was entered (below), the technical bits and the sign-in details
+Everything here is entered by you or by your athlete, except a ready-made program your group
+chooses to copy (below) and what is recorded automatically: how
+each number in a logged set was entered (below), the technical bits and the sign-in details
 below. Nothing is bought, imported or inferred.
 
 ### About the people in your group
@@ -56,10 +57,14 @@ below. Nothing is bought, imported or inferred.
 ### What gets logged
 
 - **Bodyweight** — a number, a unit, a date, and whether it was morning or another time.
-- **Training** — the movements, how many sets, how many reps, the weight on the bar, whether the set
+- **Training** — the movements, how many sets, how many reps, the weight used or a time,
+  distance or count, whether the set
   was bodyweight or banded, and what day of the program it was. For a set logged from a program, the
   app also records whether each number was typed, filled in from the program's target, or copied from
   an earlier set. Sets logged before this was added may have no such record.
+  An **extra** is an exercise you add to today that is not in the athlete's program. The app stores the movement and,
+  if you enter them, how many sets and the reps, time or count, and no weight. The app also records
+  that the reps, time or count was typed.
 - **Wrestling practice** — how many minutes, and the day. Typed by whoever logs it (before 16
   November 2026 a tap always recorded 90 minutes).
 - **Earlier check-ins and wake-up times** — whether a habit was done or a count, and the day, and
@@ -79,12 +84,16 @@ below. Nothing is bought, imported or inferred.
   copy a workout from another of your programs, that program's name as it was when you copied it.
   For each exercise in a workout: its instructions and rest note, the name you give a superset
   (exercises done together), and the targets you set (sets, reps, and a weight, time, distance or
-  count). These belong to the group, so removing one athlete does not
+  count). **You can also copy a ready-made program**, Daily Five, into your group. Anyone signed in to your
+  group can copy it, and can change the copy. The copy is stored like a program you build. It comes with no
+  weights, and nobody is on it until someone in your group puts them on. The app also keeps which program is that
+  copy, even if you rename or change it, so that if someone asks for another, the app offers the one you
+  have. Programs, copied ones included, belong to the group, so removing one athlete does not
   remove them; deleting the group does. A movement name someone in your group types with "+ New item" is added to the list that anyone signed in to your group picks from, and it
   stays in that list whether or not any program still uses it. Anyone signed in to your group
   can rename it, in Group settings; it can't be removed in the
   app. Please type only the name of an exercise, never a person's name or anything personal.
-  In the builder, a workout taken off a day of the week or moved to another day (with its label) is hidden, not erased, and so is an exercise you remove from a workout or swap for another, a target you clear and a workout you save with nothing in it. These pile up: nothing in the app can show,
+  In the builder, a workout taken off a day of the program's week or moved to another day of that week (with its label) is hidden, not erased, and so is an exercise you remove from a workout or swap for another, a target you clear and a workout you save with nothing in it. These pile up: nothing in the app can show,
   restore, export or erase them, and they stay until the program or the group is removed.
   **Who is on which program**: which athlete is on it, from which day and through which day, and on
   which days of the week. That belongs to the athlete, and goes with them if they are removed. Taking
@@ -96,6 +105,19 @@ below. Nothing is bought, imported or inferred.
   does not change what was logged. A movement your group added is different: when someone renames
   it, the app shows the new name on past days too, and each log still holds the name it had when
   it was logged.
+- **A workout moved to another day.** Anyone signed in to your group can move one workout to another
+  day, for any athlete who is not archived. The app stores which workout it was, the day it was due, the
+  days it moved from and to, and a reason if you pick one (rest, competition, travel, family or other;
+  there is no box to type in). Everyone in your group can see the move and its reason.
+  If the workout is moved again, the app stops showing the earlier move but keeps it, with its reason.
+  **A move is kept until the athlete, the workout, its program or the group is deleted, unless the
+  workout is put back on its own day.** Putting it back erases the reasons from the database at once
+  and hides the days it moved between. Those days are deleted the first time, 48 hours or more later,
+  that the athlete is put on a program, taken off one or has a workout moved; if none of those
+  happens, they stay. A workout can be put back only while it is still due on its own day and the
+  athlete is not archived, until a set of it is logged on the new day, and for 7 days after the day it
+  was due. It also can't be put back while the same workout from another day has been moved onto that
+  day.
 
 **The text boxes have no filter.** The **group's name**; an **athlete's name**; and, in the program builder, a program's name, a workout's name and
 description, each exercise's instructions and rest note, the name of a superset, the label
@@ -109,7 +131,7 @@ it felt" does not, the athlete's name field does not (the export is filed under 
 and nothing else typed into the program builder does.
 
 **Technical bits**: a sign-in cookie, a cookie holding your timezone, your theme choice in the
-browser, and an identifier each device generates per logged item, per athlete added, and, in the
+browser, and an identifier made by your device or by the app per logged item, per athlete added, per move of a workout, and, in the
 program builder, per program, per workout, per copy and per exercise in a workout, so the same thing
 is not saved twice. Each is a random-looking code that also shows when it was made. The database also keeps the time each thing was saved and, where it applies, when it was last
 changed and hidden.
@@ -188,7 +210,8 @@ else still works.
 - **The maintainer.** The person who runs the app has direct access to the database and can see
   everything in it. There is no technical barrier to that, and pretending otherwise would be false.
 - **Everyone signed in to your group sees every program**: who is on each one, from which day
-  and through which day, and, for each athlete, which programs they are on. That includes an adult
+  and through which day, and, for each athlete, which programs they are on and which workouts were
+  moved to another day, with the reason if one was picked. That includes an adult
   athlete's own programs. These are the same people who can already open every athlete's page.
 - **Nobody else** — no page shows your data to anyone outside your group, there is no advertising,
   no analytics about you, and your data is never sold or shared for anyone else's purposes. Three
@@ -285,6 +308,7 @@ Clerk's own usage reporting is switched off in this app's code rather than left 
 | What                                                                      | How long                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Your training data                                                        | While you are using the app. Deleted when you ask, and we will ask you once when the beta ends.                                                                                                                                                                                                                                                                                                                                       |
+| **A workout moved to another day** (the move and its reason)              | Until the athlete, the workout, its program or the group is deleted. If it is put back on its own day, the reason goes at once, and the rest as "What gets logged" says. Database backups, below, hold it until they expire.                                                                                                                                                                                                          |
 | **Something you "delete" in the app**                                     | ⚠️ **Hidden, not erased.** See below.                                                                                                                                                                                                                                                                                                                                                                                                 |
 | The timezone cookie                                                       | One year. ⚠️ The access-code cookie listed here previously no longer exists; a browser still holding one is cleared on its next visit.                                                                                                                                                                                                                                                                                                |
 | **Your sign-in session** (a cookie, and the record at Clerk)              | Held by Clerk, not by this app. Its exact length is Clerk's setting and this notice does not yet state it — ask and you will be told. Signing out ends it immediately.                                                                                                                                                                                                                                                                |
@@ -309,8 +333,13 @@ weigh-in or a wrestling practice** on today or yesterday (tap Change, empty the 
 hides it, and the app **does not offer to put a cleared one back**, so re-enter the right number
 instead. Anyone signed in to your group can clear any athlete's weigh-in or practice, and the app
 does not record who did. A cleared one is not removed from the database, and it is **not in the
-export** (ask for a full copy, below, and it is included). The only ways anything comes out of the database today are deleting a whole athlete
-or group, and asking for one program, workout or typed item to be removed. **Nothing automatically removes a hidden row.** You should know that before you log
+export** (ask for a full copy, below, and it is included). You can also **remove an extra** on
+today or yesterday. That hides it, and **Undo** puts it back only until you add or remove another
+extra, or leave or reload the page. After that the app does not offer to put it back, and one from
+yesterday cannot be added again. It stays hidden in the database, is **not in the export** (a full
+copy includes it), and is deleted only when the athlete or the group is. Anyone signed in to your
+group can add or remove an extra for any athlete, and the app does not record who did. Apart from a workout move that was put back ("What gets logged", above), the only ways anything comes out of the database today are deleting a whole athlete
+or group, and asking for one program, workout or typed item to be removed. **Nothing else automatically removes a hidden row.** You should know that before you log
 something you might regret.
 
 **Clear this day.** On **today's** page, **Clear this day** hides every entry logged for that
@@ -354,7 +383,7 @@ still sees weigh-ins and every other entry in the app. You get a zip of spreadsh
 strength log, the bodyweight log and the check-ins: each practice's minutes, and the older check-ins
 (habits, counts and any wake-up time, written as a time of day). A workout an
 athlete logs from a program has one row per exercise in the strength log, with the **workout's name as
-it was that day** and its targets. **The athlete's name field is never written into the files**, and
+it was that day** and its targets. An extra has a row too, with no workout name and no target. **The athlete's name field is never written into the files**, and
 the folders are named by an internal identifier, not by a person. A workout's name goes out exactly as
 typed, and a typed movement name and a note on a logged entry or weigh-in go out in the file too, so a
 name typed into any of them goes with it. One change is made on the way out: a value that starts with
@@ -362,7 +391,7 @@ name typed into any of them goes with it. One change is made on the way out: a v
 as a formula.
 
 **What the export does not yet include**, so you are not surprised: the group's name, the daily readiness colour, the "how it felt" notes, the per-athlete prescribed
-targets, the programs you build and who is on which program (only a workout's name and the targets of
+targets, any workout moved to another day with its reason (what was logged goes out under the day it was done), the programs you build or copy, which program is a copy of the ready-made one, and who is on which program (only a workout's name and the targets of
 an exercise an athlete logged, in the "prescribed" column, go out), whether each logged number was
 typed, filled in or copied, and the name a movement had when it was logged, if your group has
 renamed it since (the export uses its current name, in lower case with hyphens for spaces). The export covers your logged training; it is
@@ -377,7 +406,8 @@ file — an empty zip looks exactly like a download that failed.
 cleared or hidden, which the export leaves out, and what Clerk holds about
 your login: your email address, your name, your profile picture, your Google account identifier, and when
 you signed in. An adult's copy includes their own 13+ statement (which version, its wording, and when
-they ticked it), never another adult's. **The full copy of an athlete 18 or older goes only to them.**
+they ticked it), never another adult's. A full copy includes the workouts moved to another day and their
+reasons, earlier moves included. **The full copy of an athlete 18 or older goes only to them.**
 So if an admin asks for one, it leaves out every other athlete 18 or older, and we say which; an admin
 can still export what those athletes logged, as above. And **export before you ask for a deletion**:
 once an athlete is erased there is nothing left to export.
@@ -391,7 +421,7 @@ admin archives an athlete; anyone signed in to the group can rename and restore 
 athlete is kept in full until you restore them, or until you ask us to delete them.
 
 **Ask, and one athlete is erased.** Their profile, every session and set they logged, their weigh-ins,
-readiness, the targets set for them, and which programs they were on and when are **permanently removed
+readiness, the targets set for them, which programs they were on and when, and the record of each workout of theirs that was moved to another day are **permanently removed
 from the database**. An admin of the group asks; or an adult athlete may ask about their own
 profile, in which case each admin is told first but **none can cancel it**: only the adult can,
 because it is their data. When an admin asks, whatever the athlete's age, every other admin of the
@@ -404,7 +434,7 @@ once with the request and again just before the deletion, **at the address they 
 Their full copy goes only to that address. An admin asking to erase their own adult profile is
 asking as that adult. **An adult with no sign-in to the group, whoever asks, cannot be told or
 confirm this way, so the request waits on the maintainer**, who decides case by case before anything
-happens. What stays is the group's: the programs you built, any name typed into a program, workout or
+happens. What stays is the group's: the programs you built or copied, any name typed into a program, workout or
 movement, including copies of that text kept on other athletes' logs, and every sign-in account; an
 adult athlete can ask for their own account to be deleted as well. Any athlete can be erased on
 request: every athlete in the app was added by someone using the app.
@@ -448,10 +478,10 @@ or you take the answer back, it is deleted then, or 7 days and 6 hours after the
 if that is later; if your whole group is deleted, it is deleted with your group's own
 record.
 
-**A program, a workout or a movement you typed can't be deleted in the app, but any admin of the group
+**A program (one you copied included), a workout or a movement you typed can't be deleted in the app, but any admin of the group
 can ask and it is removed.** First we tell you which athletes it affects, and offer a change that
 touches nobody's data instead: a rename where one is possible; for a program, taking everyone off it; for a workout, taking
-it off the week. If an adult athlete is affected, they are told first, can't cancel it, and are sent their own copy of their record of being on it and their targets; the removal waits until they confirm they have it, for at most 3 days. Otherwise it is removed with no waiting period. A copy of the whole database is saved just before the
+it off the week. If an adult athlete is affected, they are told first, can't cancel it, and are sent their own copy of their record of being on it, their targets and any moves of its workouts; the removal waits until they confirm they have it, for at most 3 days. Otherwise it is removed with no waiting period. A copy of the whole database is saved just before the
 removal and deleted 3 days later. It holds every group's data, so it is not a way to bring back what
 you asked us to remove: **a removal cannot be undone.** That is one more reason we offer a change
 that touches nobody's data first. When the removal is part of an athlete's erasure and comes within 4
@@ -465,7 +495,7 @@ names, the targets as they were prescribed and the name of a superset stay on th
 so a movement something logged still uses is not removed. For a movement your group has renamed,
 the app shows its current name there, and the log still holds the old one. The athletes' record of
 being on a removed
-program, and the targets set for them on it, are deleted with it, and their logs no longer count toward that program or workout in a per-program report. How it is done is in the public
+program, the targets set for them on it, and any moves of a removed workout or of a removed program's workouts, are deleted with it, and their logs no longer count toward that program or workout in a per-program report. How it is done is in the public
 runbook, "Remove one program, workout or typed item on request".
 
 Ask, and your group is deleted: every profile, every logged session, every set, every weigh-in,
@@ -518,12 +548,14 @@ the steps below stay in place:
   back. Only that admin's sign-in gets access back; anyone else gets access
   again only if that admin invites them. An adult athlete's own erasure stays erased if the group
   is put back. **The 13+ statement is not put back:** the admin is added back to the group by
-  hand, and has no statement on record from then on. What is being built puts back a whole group, not one athlete.
+  hand, and has no statement on record from then on. For now, a group that is put back does not get its
+  workout moves back: each moved workout is due on its own day again, and its reason is not kept. What was
+  logged on the day it had been moved to comes back, but the app can't change it. What is being built puts back a whole group, not one athlete.
 - **A copy made before a change to the database.** Before some changes to the database's
   structure, or to the data already in it, we save a copy of the whole database, kept at most 7 days,
   and sometimes a second copy to try the change on first, deleted when that work is finished and
   never kept more than 7 days. Anything deleted or removed while such a copy exists (a group,
-  one athlete, a program) is still in it until that copy is deleted.
+  one athlete, a program, a move that was put back) is still in it until that copy is deleted.
 - **A short record of the deletion itself.** So that if a backup ever has to be restored, your
   deletion is applied again rather than quietly undone. It holds an internal identifier for your
   group, your login ids, which of them asked for the deletion and whether each was deleted or
@@ -609,6 +641,10 @@ the fresh start, covering every re-review above.
 **2026-12-23:** re-reviewed against the setup screen asking for the 13+ statement: the setup screen now makes a group only with the tick, and which version was ticked, and when, is stored in the two fields that were already there for it. No new kind of information is stored.
 **2026-12-23:** re-reviewed against the setup screen going live: an invited adult now types the group's name, which no screen shows, the export leaves out and only we can change; and a refused setup, or a failed check with Clerk, sends Sentry a report with one fixed word.
 **2026-12-24:** re-reviewed against renaming a movement your group added: any signed-in member can do it, past days and new exports then use the new name, and the old name stays on what was already logged, where an admin can ask us to replace it. A refused rename can send Sentry that movement's id. No new kind of information is stored.
+**2026-12-29:** re-reviewed against extras going live: an exercise can be logged outside the program and
+removed. A removed one is hidden, with a short Undo. No new kind of information is stored.
+**2026-12-29:** re-reviewed against copying a ready-made program: anyone signed in to a group can copy Daily Five into it, and the app keeps which program is that copy. That mark says nothing about any athlete.
+**2026-12-29:** re-reviewed against moving a workout to another day: the app stores the move and a reason if one is picked. A move put back on its own day is the first thing about an athlete that the app deletes by itself.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -618,6 +654,20 @@ direction of understating what the app protects.
 **This notice must be reviewed again when** a new company starts receiving data, a retention period
 changes, a new kind of information starts being stored, sign-in goes live, or anything is made
 publicly visible. The engineering triggers are in [data-inventory.md](./data-inventory.md).
+
+## What changed on 29 December 2026
+
+- You can log an **extra**, an exercise that is not in the program, for today. The app stores what
+  you type for it, and it goes out in the export.
+- You can remove an extra, today or the day after. Removing hides it; it is deleted only when the
+  athlete or the group is.
+- **Your group can copy a ready-made program, Daily Five,** and change the copy. The app keeps
+  which program is that copy. The export leaves out both the program and that mark; a full copy on
+  request has them. Once an athlete logs its workout, the workout's name and targets go out with
+  their log, as for any program.
+- **A workout can be moved to another day,** with a reason picked from a short list. Everyone in your
+  group can see the move and its reason. If it is put back on its own day, the reason is erased.
+- **The export leaves moves out;** a full copy on request has them.
 
 ## What changed on 24 December 2026
 

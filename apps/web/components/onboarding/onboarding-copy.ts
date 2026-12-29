@@ -6,6 +6,10 @@ import {
   SIGN_OUT_COPY,
 } from '@/lib/constants';
 
+/** How a save whose answer never came is told: it may have landed, so never "couldn't save". */
+const notConfirmed = (tries: number) =>
+  tries === 1 ? 'Couldn’t confirm this saved.' : `Not confirmed after ${tries} tries.`;
+
 /**
  * **The onboarding screens' words** (BETA1-G1 chunk 0 PR 9, P36): lane O's module. The setup and
  * starter screens (chunk 5a) add theirs here; "Home", the setup field's initial value, is
@@ -82,11 +86,10 @@ export const ONBOARDING_COPY = {
        * passes through" → Clerk (the prototype said the app keeps the email; the notice says Clerk
        * does, with the name and profile picture Google gives it, and this app keeps an opaque
        * account id). "Your … from your Google account" so no one reads the picture as a child's.
-       * No reasons for moving a workout: nothing stores one, and the notice does not list one.
-       * Owed back, with the notice's line, by the first writer of `workout_moves.reason` (chunk 1
-       * migration (c)). The 13+ statement's version and time: "Who it is for".
+       * The move and its reason: "What gets logged", "A workout moved to another day". The 13+
+       * statement's version and time: "Who it is for".
        */
-      'The app keeps what your group enters: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and weigh-ins. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account. The app also keeps which version of the statement below you ticked, and when.',
+      'The app keeps what your group enters: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and weigh-ins. If a workout is moved to another day, the app keeps the move, and the reason if one is picked. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account. The app also keeps which version of the statement below you ticked, and when.',
       /**
        * "If you were invited" and the retention table's "The email address you were invited at":
        * setup clears the admission's address in the write that makes the group
@@ -120,6 +123,12 @@ export const ONBOARDING_COPY = {
     statementRequired: 'A group can be set up only if this is true. If it is, tick the box.',
     create: 'Create group',
     creating: 'Creating…',
+    /**
+     * Below Create in the server's HTML, seen only if the page is still not ready some seconds on: its
+     * scripts are slow, or never came. True of both, so it says to wait first.
+     */
+    notReady:
+      'This page hasn’t finished loading, so Create doesn’t work yet. Wait a little, or reload. Reloading clears the name and tick.',
     nameInvalid: 'Give the group a name.',
     /** The day page's words for a write that did not land (`day-copy.ts`), with the way forward. */
     retry: 'Couldn’t save. Try again.',
@@ -133,6 +142,19 @@ export const ONBOARDING_COPY = {
     retryAtName: 'Couldn’t create the group. Try again.',
     retryAgainAtName: (tries: number) => `Couldn’t create the group after ${tries} tries.`,
     /**
+     * The same two places once any answer never came: the group may exist, so neither says it does
+     * not. The line under the field names the group, or it would read as about the name, and stays on
+     * one line at 360px like the two above.
+     */
+    unsure: (tries: number) =>
+      tries === 1
+        ? `${notConfirmed(tries)} Try again.`
+        : `${notConfirmed(tries)} Check the connection and try again.`,
+    unsureAtName: (tries: number) =>
+      tries === 1
+        ? 'Couldn’t confirm the group saved. Try again.'
+        : `Group not confirmed after ${tries} tries.`,
+    /**
      * After an answer that never came, while the name in the box is not one that was sent: a retry
      * answers with the group an earlier send made, name and all. `names` are those sent, unanswered
      * and not in the box; it claims no order. `tries` 0: the note alone, with no failed save on screen.
@@ -143,9 +165,7 @@ export const ONBOARDING_COPY = {
       const listed = quoted.length > 0 ? `${quoted.join(', ')} or ${last}` : last;
       const note = `The group may already exist as ${listed} and keep that name.`;
       if (tries === 0) return note;
-      const lead =
-        tries === 1 ? 'Couldn’t confirm this saved.' : `Not confirmed after ${tries} tries.`;
-      return `${lead} ${note} Try again.`;
+      return `${notConfirmed(tries)} ${note} Try again.`;
     },
     /**
      * A tab left open across a deploy: no retry from it can work. It makes no claim about the group,
