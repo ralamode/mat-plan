@@ -13,10 +13,12 @@ plan. **Backlog id:** `API-1`. **Relates:** [ADR 0006](./0006-household-addressi
 PR 7 of [F0's plan](../plans/beta1-g2-f0-contract.md). It records what the spec's
 [§ Checked against ADR 0010](../specs/beta-1-g2-three-to-five-groups.md#checked-against-adr-0010) and
 [Delta 1](../specs/beta-1-g2-three-to-five-groups.md#delta-1-2026-12-23-details-settled-before-the-freeze)
-settled. **Nothing here is built.** Where it and the sections below disagree, this block wins.
+settled, and what [Delta 2](../specs/beta-1-g2-three-to-five-groups.md#delta-2-2026-12-24-the-maintainers-later-decisions)
+changed (a replacement can be taken off and put back until its day is official). **Nothing here is built.** Where
+it and the sections below disagree, this block wins.
 
-**It rests on ADR 0007's Amendment 7** (PR #1206, signed by the maintainer on 2026-12-24) for one thing:
-a day is captured when it ends and settled later. The bullets marked † follow from it.
+**It rests on ADR 0007's Amendments 7 and 8** for one thing: an ended day's facts are kept before an edit can
+change them, and the day is settled later. The bullets marked † follow from it.
 
 ### §1: the day's zone, and where the new actions sit
 
@@ -26,12 +28,12 @@ a day is captured when it ends and settled later. The bullets marked † follow 
   request whose header disagrees with it is not refused for that. Until a zone is stored, §1's rule
   stands: the header gives the zone, and a missing one is refused.
 
-| Action                                                                                                                                                                                                    | Kind of call      | So                                                                                                                    |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `addForgottenSets`, `logUnplannedSet`, `logActivity`; the corrections `amendUnplannedSet` and `amendActivity`; delete and restore (`hideEntriesSchema`, `restoreHiddenSchema`, widened)                   | Logging writes    | A Server Action at G2; the sync route once v1.5 adds the outbox, and §5 covers them                                   |
-| `setItemNote`, `removeItemNote`                                                                                                                                                                           | Online only at G2 | Each sends the version of the note the person saw (below). No time is taken from the phone, so §5 does not cover them |
-| `replaceWorkout`, `cancelReplacement`; `saveRotation`, `setStartingSlot`; `setTarget`, `removeTarget`; `copyProgram`, `copyAndSwitch`; archiving and restoring a program or a movement; `setHideCounters` | Planning writes   | Online only                                                                                                           |
-| `setTrainingZone`, `setStreakPolicy`; `excuseDays`, `changeExcusal`, `revokeExcusal`; `changeRole`, `removeMember`, `leaveHousehold`; archiving and restoring an athlete; `askForExport` and its download | Household admin   | Web only                                                                                                              |
+| Action                                                                                                                                                                                                                          | Kind of call      | So                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `addForgottenSets`, `logUnplannedSet`, `logActivity`; the corrections `amendUnplannedSet` and `amendActivity`; delete and restore (`hideEntriesSchema`, `restoreHiddenSchema`, widened)                                         | Logging writes    | A Server Action at G2; the sync route once v1.5 adds the outbox, and §5 covers them                                   |
+| `setItemNote`, `removeItemNote`                                                                                                                                                                                                 | Online only at G2 | Each sends the version of the note the person saw (below). No time is taken from the phone, so §5 does not cover them |
+| `replaceWorkout`, `cancelReplacement`, `putBackReplacement`; `saveRotation`, `setStartingSlot`; `setTarget`, `removeTarget`; `copyProgram`, `copyAndSwitch`; archiving and restoring a program or a movement; `setHideCounters` | Planning writes   | Online only                                                                                                           |
+| `setTrainingZone`, `setStreakPolicy`; `excuseDays`, `changeExcusal`, `revokeExcusal`; `changeRole`, `removeMember`, `leaveHousehold`; archiving and restoring an athlete; `askForExport` and its download                       | Household admin   | Web only                                                                                                              |
 
 - **Archiving and restoring an athlete leave §1's planning writes** ("profiles"), because an owner
   confirms them from G2's groups slice (S7) on. Adding and changing an athlete stay there.
@@ -51,25 +53,25 @@ action:
 - **State:** the thing is already as asked.
 - **Intent:** the `clientId` its audit row keeps.
 
-| Action                                           | Known by                                        | A repeat answers                                                                                             |
-| ------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `addForgottenSets`                               | Row, one `clientId` for each set                | One result for each set, in input order; the first result, while the row is unchanged ‡                      |
-| `logUnplannedSet`, `logActivity`                 | Row: the entry's `clientId`                     | The first result, while the row is unchanged ‡                                                               |
-| Amend, un-tick, delete, restore                  | As today                                        | As today                                                                                                     |
-| `setItemNote`                                    | Last, judged **before** `stale`                 | `ok`, while the note is still the one that save wrote. Changed since: `stale`                                |
-| `removeItemNote`                                 | State                                           | `ok`, while no note is there. Another note there: `stale`                                                    |
-| `replaceWorkout`; `cancelReplacement`            | Row; state                                      | The first result, while the row is unchanged ‡; `ok`                                                         |
-| `saveWorkout`, `saveRotation`                    | Last: `saveClientId`, judged **before** `stale` | `ok`, while the saved version is still the one that save wrote. Changed since: `stale`, with the saved draft |
-| A new workout's first save (`editVersion: null`) | Its `workoutClientId`, then `saveClientId`      | As the row above; never a second workout                                                                     |
-| `setStartingSlot`, `setHideCounters`             | State                                           | `ok`                                                                                                         |
-| `setTarget`; `removeTarget`                      | Last; state                                     | `ok`                                                                                                         |
-| `copyProgram`, `copyAndSwitch`                   | Row: the new program's `clientId`               | The first result; never a second program                                                                     |
-| Archiving and restoring a program or a movement  | State                                           | `ok`                                                                                                         |
-| `setTrainingZone`, `setStreakPolicy`             | Row                                             | `ok`. The newest policy row for a start day applies, so a late repeat of an older one changes nothing        |
-| `excuseDays`; `changeExcusal`; `revokeExcusal`   | Row; last; state (the excusal's revoked mark)   | `ok`, never `settled`, for a repeat that is recognized; for `excuseDays`, while the row is unchanged ‡       |
-| `changeRole`; `removeMember`                     | Intent; intent, then state                      | `ok`, never `last_owner`                                                                                     |
-| `leaveHousehold`                                 | State, by the membership's public id            | `ok`                                                                                                         |
-| `askForExport`                                   | Row, in `export_requests`                       | The first result. The download uses it up, once                                                              |
+| Action                                                      | Known by                                        | A repeat answers                                                                                             |
+| ----------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `addForgottenSets`                                          | Row, one `clientId` for each set                | One result for each set, in input order; the first result, while the row is unchanged ‡                      |
+| `logUnplannedSet`, `logActivity`                            | Row: the entry's `clientId`                     | The first result, while the row is unchanged ‡                                                               |
+| Amend, un-tick, delete, restore                             | As today                                        | As today                                                                                                     |
+| `setItemNote`                                               | Last, judged **before** `stale`                 | `ok`, while the note is still the one that save wrote. Changed since: `stale`                                |
+| `removeItemNote`                                            | State                                           | `ok`, while no note is there. Another note there: `stale`                                                    |
+| `replaceWorkout`, `putBackReplacement`; `cancelReplacement` | Row; state                                      | The first result, while the row is unchanged ‡; `ok`                                                         |
+| `saveWorkout`, `saveRotation`                               | Last: `saveClientId`, judged **before** `stale` | `ok`, while the saved version is still the one that save wrote. Changed since: `stale`, with the saved draft |
+| A new workout's first save (`editVersion: null`)            | Its `workoutClientId`, then `saveClientId`      | As the row above; never a second workout                                                                     |
+| `setStartingSlot`, `setHideCounters`                        | State                                           | `ok`                                                                                                         |
+| `setTarget`; `removeTarget`                                 | Last; state                                     | `ok`                                                                                                         |
+| `copyProgram`, `copyAndSwitch`                              | Row: the new program's `clientId`               | The first result; never a second program                                                                     |
+| Archiving and restoring a program or a movement             | State                                           | `ok`                                                                                                         |
+| `setTrainingZone`, `setStreakPolicy`                        | Row                                             | `ok`. The newest policy row for a start day applies, so a late repeat of an older one changes nothing        |
+| `excuseDays`; `changeExcusal`; `revokeExcusal`              | Row; last; state (the excusal's revoked mark)   | `ok`, never `settled`, for a repeat that is recognized; for `excuseDays`, while the row is unchanged ‡       |
+| `changeRole`; `removeMember`                                | Intent; intent, then state                      | `ok`, never `last_owner`                                                                                     |
+| `leaveHousehold`                                            | State, by the membership's public id            | `ok`                                                                                                         |
+| `askForExport`                                              | Row, in `export_requests`                       | The first result. The download uses it up, once                                                              |
 
 - **Two people on one note** _(maintainer, 2026-12-24)_. Saving or removing a note sends the version the
   person saw, or says they saw none. If the note there now is a different one, or the one they saw is gone
@@ -100,14 +102,15 @@ minutes.
   too, never written again; [ADR 0008](./0008-deletion.md) (Amendment 3, point 7) leaves how to
   S3's plan, and F0's PR 8 settles what it answers before the shape is frozen.
 - **‡ Still owed, by the F0 PR that writes each shape, before it is frozen:** what a repeat of
-  `addForgottenSets`, `logUnplannedSet`, `logActivity`, `replaceWorkout` or `excuseDays` answers
+  `addForgottenSets`, `logUnplannedSet`, `logActivity`, `replaceWorkout`, `putBackReplacement` or `excuseDays` answers
   when its row was corrected, hidden, cancelled or revoked since. The spec says how the repeat is
   known, not that answer. It rests on a stored fact, as § Delta 2026-11-30 asks, and may need its
   own arm in the result, as the ✓ needed `applied: false`.
 
 ### §5: a set that arrives late
 
-- **† It answers `closed_day`, never `settled`.** Only the three excusal writes answer `settled`. A
+- **† It answers `closed_day`, never `settled`.** Only the three excusal writes, and taking off or
+  putting back a replacement, answer `settled`. A
   forgotten set's window shuts before its day can settle, for an offline client's set too.
 - **† A later program edit does not drop it.** The ended day was captured before that edit, and the
   capture still lists the row. This keeps § Delta 2026-11-30's third rule for an ended day, against
@@ -134,13 +137,14 @@ minutes.
 - **Every other word G2 adds is a domain word:** 409, no amendment needed.
 - **A refusal may carry data, and it travels as extension members beside `reason`:**
 
-| `reason`        | Carries                                                                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settled`       | `firstAllowedDay`                                                                                                                                             |
-| `overlaps`      | The public id and the two days of the excusal in the way, never its reason                                                                                    |
-| `in_use`        | The people on the program now, in the archive panel's row shape                                                                                               |
-| `stale`         | From `saveWorkout` and `saveRotation`, the saved draft with its `editVersion`; from a copy, `setItemNote` and `removeItemNote`, nothing: the page reads again |
-| `check_weights` | `CheckWeight` or `CheckProgramWeight`: the weights asked about, the athletes, and each one's last weight and its day, or that they have none to compare       |
+| `reason`                                                                                                | Carries                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settled`                                                                                               | From the excusal writes, `firstAllowedDay`; from `cancelReplacement` and `putBackReplacement`, what F0's programs shapes give it                              |
+| The question before a save empties a replacement (Delta 2, item 13; F0's programs shapes name the word) | The replacement that would have nothing left to do                                                                                                            |
+| `overlaps`                                                                                              | The public id and the two days of the excusal in the way, never its reason                                                                                    |
+| `in_use`                                                                                                | The people on the program now, in the archive panel's row shape                                                                                               |
+| `stale`                                                                                                 | From `saveWorkout` and `saveRotation`, the saved draft with its `editVersion`; from a copy, `setItemNote` and `removeItemNote`, nothing: the page reads again |
+| `check_weights`                                                                                         | `CheckWeight` or `CheckProgramWeight`: the weights asked about, the athletes, and each one's last weight and its day, or that they have none to compare       |
 
 - **What a refusal carries is as private as a read. Only `reason` may ever be logged or reported.**
   Names, drafts, days and weights go to no log and no error report, on any transport. So a handler never
