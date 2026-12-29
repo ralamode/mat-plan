@@ -1,7 +1,7 @@
 diff --git a/packages/db/src/writers/day/extras.ts b/packages/db/src/writers/day/extras.ts
 --- a/packages/db/src/writers/day/extras.ts
 +++ b/packages/db/src/writers/day/extras.ts
-@@ -159,7 +159,6 @@
+@@ -167,7 +167,6 @@
      if (!entry) {
        // Another attempt with this `clientId` committed first: answer as its replay.
        const again = await heldBy(tx, profile.id, input);

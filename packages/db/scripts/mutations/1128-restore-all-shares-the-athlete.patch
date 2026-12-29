@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
+--- a/packages/db/src/writers/hide.ts
++++ b/packages/db/src/writers/hide.ts
+@@ -693,7 +693,7 @@
+       .select({ id: schema.profiles.id })
+       .from(schema.profiles)
+       .where(isLiveProfile(args.profilePublicId, args.scope))
+-      .for('no key update');
++      .for('share');
+     if (!athlete) return { notFound: true };
+ 
+     const cleared = await tx

@@ -77,6 +77,20 @@ describe('every un-hide clears the hide reason (V1-9b B2-0)', () => {
     }
   });
 
+  it('each caller of restoreHidden is known, so each has answered to the day’s limit of extras', () => {
+    // `restoreHidden` brings back any entry and counts nothing (`MAX_DAY_EXTRAS`). Undo and Restore
+    // all count first; the re-tick restores program rows only. A new caller says which it is.
+    const callers = globSync('**/*.ts', { cwd: SRC })
+      .filter((file) => !file.endsWith('.test.ts'))
+      .filter((file) =>
+        readFileSync(join(SRC, file), 'utf8')
+          .split('\n')
+          .some((line) => !isComment(line) && /(?<!function )\brestoreHidden\(/.test(line)),
+      )
+      .sort();
+    expect(callers).toEqual(['writers/day/extras.ts', 'writers/day/log-row.ts', 'writers/hide.ts']);
+  });
+
   it('UNHIDE is defined exactly once, and clears the reason', () => {
     const hide = readFileSync(join(SRC, 'writers/hide.ts'), 'utf8');
     expect(hide.match(new RegExp(UNHIDE_DEFINITION, 'g'))).toHaveLength(1);

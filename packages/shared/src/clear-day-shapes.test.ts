@@ -76,6 +76,7 @@ describe('restoreClearResultSchema', () => {
     { ok: true, restored: 1, keptHidden: 1 },
     { ok: true, restored: 0, keptHidden: 2 },
     { ok: true, restored: 0, keptHidden: 0 },
+    { ok: true, restored: 3, keptHidden: 0, pastLimit: 2 },
     { ok: false, reason: DAY_CLEAR_REFUSAL.closed_day },
   ])('parses %o', (result) => {
     expect(restoreClearResultSchema.safeParse(result).success).toBe(true);
@@ -84,6 +85,7 @@ describe('restoreClearResultSchema', () => {
   it.each([
     { ok: true },
     { ok: true, restored: -1, keptHidden: 0 },
+    { ok: true, restored: 3, keptHidden: 0, pastLimit: 0 },
     { ok: false, reason: ROW_REFUSAL.slot_taken },
   ])('refuses %o', (result) => {
     expect(restoreClearResultSchema.safeParse(result).success).toBe(false);
