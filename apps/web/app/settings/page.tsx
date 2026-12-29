@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { AppShell } from '@/components/layout/app-shell';
 import { NOTICE_CONTACT_ID } from '@/app/privacy/notice-article';
 import { AthleteList } from '@/app/settings/athlete-list';
+import { RENAME_COPY } from '@/app/settings/movements/rename-copy';
 import { NoHouseholdPage } from '@/components/onboarding/no-household-page';
 import { ONBOARDING_COPY } from '@/components/onboarding/onboarding-copy';
 import {
@@ -11,8 +12,10 @@ import {
   HOME_LINK,
   INLINE_LINK_CLASS,
   NAV_LINK_CLASS,
+  NAV_ROW_CLASS,
   PRIVACY_PATH,
   SETTINGS_COPY,
+  SETTINGS_MOVEMENTS_PATH,
 } from '@/lib/constants';
 import { HOUSEHOLD_STATE, householdState } from '@/lib/dal/household';
 import { listHouseholdAthletes, listProfiles } from '@/lib/dal/profiles';
@@ -76,6 +79,15 @@ export default async function SettingsPage() {
         canArchive={canArchiveAthletes}
         canExport={canExportAthletes}
       />
+      <section aria-labelledby="settings-exercises" className="flex flex-col gap-3">
+        <h2 id="settings-exercises" className="text-lg font-semibold">
+          {RENAME_COPY.settingsHeading}
+        </h2>
+        <Link href={SETTINGS_MOVEMENTS_PATH} className={NAV_ROW_CLASS}>
+          <span className="font-medium">{RENAME_COPY.settingsLink}</span>
+          <span className="text-muted-foreground text-sm">{RENAME_COPY.settingsLinkHint}</span>
+        </Link>
+      </section>
       {/* O5's way to reach the maintainer: prose pointing at the notice's address, never a copy.
           A plain `<a>`, not `<Link>`: a full load to the fragment moves the browser's focus start
           to "Asking for anything", so the next Tab or swipe begins there. Next's soft navigation

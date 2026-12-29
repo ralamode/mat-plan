@@ -28,9 +28,10 @@ import {
   catalogOption,
   householdOption,
   LIBRARY_OPTIONS,
-  pickerTrigger,
+  openFromShut,
   stubSheetHistory,
   TEST_TAXONOMY,
+  unmountSheet,
   unreadRow,
 } from '@/test/movement-picker-fixtures';
 
@@ -123,7 +124,7 @@ function Harness({
   );
 }
 
-const open = () => act(() => void pickerTrigger().click());
+const open = openFromShut;
 const input = () => document.querySelector<HTMLInputElement>('input[type="search"]')!;
 const type = (value: string) => act(() => void fireEvent.change(input(), { target: { value } }));
 const enter = () => act(() => void fireEvent.keyDown(input(), { key: 'Enter' }));
@@ -140,8 +141,8 @@ const choice = (groupName: string, label: string) =>
 const muscle = (label: string) => choice(COPY.musclesLegend, label);
 const radio = (label: string) => choice(COPY.equipmentLegend, label);
 const tick = (box: HTMLElement) => act(() => void fireEvent.click(box));
-const press = (key: string) =>
-  act(() => void fireEvent.keyDown(screen.getByRole('dialog'), { key }));
+const press = (key: string, init: { repeat?: boolean } = {}) =>
+  act(() => void fireEvent.keyDown(screen.getByRole('dialog'), { key, ...init }));
 const h3s = () => screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent);
 /** A browse group's disclosure, by its accessible name: its label, then its count (CAT-3 B3). */
 const groupButton = (label: string, n: number) =>
@@ -214,6 +215,39 @@ describe('the panel (P7; panel rows 11 to 13, 17)', () => {
     expect(document.activeElement).toBe(filtersButton());
     press('Escape');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a held Escape closes the panel and stops there; a new press closes the sheet', () => {
+    render(<Harness />);
+    open();
+    openPanel();
+    const held = () => press('Escape', { repeat: true });
+    // Held since before the panel opened: not a press for it.
+    held();
+    expect(screen.getByRole('heading', { name: COPY.filtersHeading })).toBeTruthy();
+    press('Escape');
+    held();
+    held();
+    expect(screen.queryByRole('heading', { name: COPY.filtersHeading })).toBeNull();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(document.activeElement).toBe(filtersButton());
+    press('Escape');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Filters holds back a held Enter once Back returns focus to it', () => {
+    // jsdom makes no click from a keydown, so the guard shows as the keydown's default prevented;
+    // the reopen itself was seen in Chromium (a repeat on Filters after Back or Show). Show and the
+    // list's Clear filters focus the same button (their own tests, below), so one path proves the
+    // guard.
+    render(<Harness />);
+    open();
+    openPanel();
+    act(() => void fireEvent.click(screen.getByRole('button', { name: COPY.filtersBack })));
+    expect(document.activeElement).toBe(filtersButton());
+    expect(fireEvent.keyDown(filtersButton(), { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(filtersButton(), { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(filtersButton(), { key: 'Tab', repeat: true })).toBe(true);
   });
 
   it('says each change once in the sheet\'s ONE region: "Lats on. 2 movements."', () => {
@@ -318,7 +352,7 @@ describe('the panel (P7; panel rows 11 to 13, 17)', () => {
     type('qxqx zzvv');
     expect(shown()).toHaveLength(1);
     // Control: the default single mode leaves it to the status (and "Use as typed").
-    cleanup();
+    unmountSheet();
     render(<Harness />);
     open();
     withLats();
@@ -423,6 +457,9 @@ describe('equipment items (P7)', () => {
       ITEMS.slice(0, EQUIPMENT_FILTER_SHOWN_FIRST).map((item) => EQUIPMENT_LABELS[item]),
     );
     const more = screen.getByRole('button', { name: COPY.showAllEquipment(EQUIPMENT.length) });
+    // A held Enter is one press here too (`ignoreHeldEnter`).
+    expect(fireEvent.keyDown(more, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(more, { key: 'Enter' })).toBe(true);
     expect(more.getAttribute('aria-expanded')).toBe('false');
     act(() => void fireEvent.click(more));
     expect(more.getAttribute('aria-expanded')).toBe('true');

@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/program/schedule-facts.ts b/packages/db/src/queries/program/schedule-facts.ts
+index 05fa9e318..3cb6e8b0a 100644
+--- a/packages/db/src/queries/program/schedule-facts.ts
++++ b/packages/db/src/queries/program/schedule-facts.ts
+@@ -161,7 +161,7 @@ export async function scheduleFacts(
+         blockOfAthlete,
+         programRow(),
+         isNotNull(e.movementId),
+-        or(isNull(e.deletedAt), and(isNull(e.hideReason), isNull(s.deletedAt))),
++        or(isNull(e.deletedAt), isNull(s.deletedAt)),
+         // `least` skips a NULL: an athlete with no active move reads from the window's start.
+         sql`${e.activityDate} >= least(${windowStart}::date, (${firstLanding}))`,
+       ),

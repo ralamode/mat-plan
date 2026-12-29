@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/program/schedule-facts.ts b/packages/db/src/queries/program/schedule-facts.ts
+index 05fa9e318..f898ed673 100644
+--- a/packages/db/src/queries/program/schedule-facts.ts
++++ b/packages/db/src/queries/program/schedule-facts.ts
+@@ -124,7 +124,7 @@ export async function scheduleFacts(
+     .where(and(blockOfAthlete, inArray(b.id, blockIds), isNull(slot.deletedAt)))
+     .orderBy(asc(slot.blockId), asc(slot.weekday), asc(slot.idx));
+ 
+-  const activeMove = and(eq(m.profileId, profile.id), isNull(m.supersededAt), isNull(m.clearedAt));
++  const activeMove = and(isNull(m.supersededAt), isNull(m.clearedAt));
+   const moves = exec
+     .select({
+       assignmentId: sql`${m.assignmentId}`.as('assignmentId'),

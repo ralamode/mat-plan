@@ -4,7 +4,7 @@ import { formatList, plural, quote } from '@/lib/i18n/plural';
 
 /** See `asTypedHint` below for why every word of it is load-bearing. */
 const asTypedHintText = (name: string) =>
-  `Adds ${quote(name)} to the list for everyone in your group. It can't be deleted, so check the spelling.`;
+  `Adds ${quote(name)} to the list for everyone in your group. Check the spelling. It can't be deleted, but you can rename it in Group settings.`;
 
 const statusNoMatches = 'No matches.';
 /**
@@ -63,7 +63,14 @@ export const MOVEMENT_PICKER_COPY = {
   title: 'Choose a movement',
   /** The search field's label. `sr-only` — the sheet's title already says what this is. */
   searchLabel: 'Search movements',
-  searchPlaceholder: 'Search or type a new movement',
+  /** The label where the box can also create ("Use as typed"): it holds the words shown in the box. */
+  searchOrAddLabel: 'Find or add a movement',
+  /**
+   * ⚠️ The words shown in the box stay short: at 320px with 200 % text it holds about 180px, and
+   * "Search movements" is cut there (`e2e/movement-picker.a11y.spec.ts` measures each).
+   */
+  searchPlaceholder: 'Search',
+  searchOrAddPlaceholder: 'Find or add',
   close: 'Close',
 
   // ── Section headings ────────────────────────────────────────────────────────────────────────────
@@ -267,9 +274,8 @@ export const MOVEMENT_PICKER_COPY = {
    * `V1-9b` makes hiding the last entry that references it the recovery. So the hint says what it
    * costs and asks for the one check that prevents it.
    *
-   * ⚠️ **No "you can rename it later" until `C4r`.** `MOV-1` is the PR that makes that true and the
-   * PR that edits this string; promising it now would be the app telling someone a recovery exists
-   * when it does not.
+   * It names where a rename is (`MOV-1`, `/settings/movements`) and never links there: the hint sits
+   * over unsaved work.
    */
   asTypedHint: asTypedHintText,
 
@@ -281,8 +287,6 @@ export const MOVEMENT_PICKER_COPY = {
   // ── The card, and the Save line (PR 4 renders these; the strings live here) ─────────────────────
   /** The Movement field's button when no movement is chosen yet. */
   cardEmpty: 'Choose a movement',
-  /** Survives on the card until Save, for a movement this session is about to create. */
-  cardCreatedHint: "New movement — saved for your group when you log. It can't be deleted.",
   /**
    * Joins the Save summary when any card carries a created movement (UX3 3). Named quantities and
    * the quoted names, because "1 new movement" without the name is not a spelling check.

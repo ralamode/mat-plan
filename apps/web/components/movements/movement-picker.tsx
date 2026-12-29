@@ -57,6 +57,7 @@ import { Button } from '@/components/ui/button';
 import {
   FilterPanelBody,
   FilterPanelFooter,
+  ignoreHeldEnter,
   type FilterChange,
 } from '@/components/movements/movement-filter-panel';
 import { SHEET_COPY, Sheet, sheetStatusId } from '@/components/ui/sheet';
@@ -871,15 +872,13 @@ export function MovementPicker({
             : ''
           : howMessage || multiple?.notice || keptNote || status
       }
-      onEscapeKeyDown={
-        panelOpen
-          ? (event) => {
-              // Escape closes the panel only, as a nested dialog's would (panel row 11).
-              event.preventDefault();
-              closePanel();
-            }
-          : undefined
-      }
+      onEscapeKeyDown={(event) => {
+        // A held Escape's repeats never reach here: the Sheet ignores them.
+        if (!panelOpen) return;
+        // Escape closes the panel only, as a nested dialog's would (panel row 11).
+        event.preventDefault();
+        closePanel();
+      }}
       headerExtra={
         multiple?.takeover ? undefined : (
           // Hidden, not unmounted, while the panel is open (panel row 11): the query and the button
@@ -887,7 +886,7 @@ export function MovementPicker({
           // Wraps at 200 % text, where the button beside the box would leave it a few letters wide.
           <div hidden={panelOpen} className="flex flex-wrap items-center gap-2">
             <label className="sr-only" htmlFor={SEARCH_ID}>
-              {multiple?.searchLabel ?? COPY.searchLabel}
+              {multiple?.searchLabel ?? (existingOnly ? COPY.searchLabel : COPY.searchOrAddLabel)}
             </label>
             <input
               ref={searchRef}
@@ -928,8 +927,8 @@ export function MovementPicker({
               // 🔴 **`words`, NOT `off`, and the reason is the CREATE half of this field.** Decision 8
               // chose `autocapitalize off` for a search box; this box also creates. With it off, a kid
               // typing `zercher squat` on a phone and tapping the footer puts **`zercher squat`** in
-              // the household's list, next to `Back Squat`, permanently — no rename until `MOV-1`, no
-              // delete until `V1-9b` — and the hint asks them to "check the spelling", which case is
+              // the household's list, next to `Back Squat`, until someone renames it in Group
+              // settings (`MOV-1`) — and the hint asks them to "check the spelling", which case is
               // not. Capitalising costs matching NOTHING: every comparison goes through `foldName`,
               // so `Rdl` still alias-hits `RDL` (probed). Found by the UX review of the built
               // component; neither earlier panel weighed the create side.
@@ -939,7 +938,7 @@ export function MovementPicker({
               // `existingOnly` offers no new movement, so its placeholder does not invite one (R2).
               placeholder={
                 multiple?.searchPlaceholder ??
-                (existingOnly ? COPY.searchLabel : COPY.searchPlaceholder)
+                (existingOnly ? COPY.searchPlaceholder : COPY.searchOrAddPlaceholder)
               }
               aria-describedby={sheetStatusId(SHEET_ID)}
               // The placeholder is the field's only visible label: muted text, not the 3.74:1 default.
@@ -956,6 +955,8 @@ export function MovementPicker({
                 size="lg"
                 aria-label={COPY.filtersName(filtersOn)}
                 onClick={openPanel}
+                // Back, Show and the list's Clear filters move focus here.
+                onKeyDown={ignoreHeldEnter}
                 className="shrink-0 text-base"
               >
                 {COPY.filters(filtersOn)}
@@ -1015,11 +1016,9 @@ export function MovementPicker({
                     onOpenChange(false);
                   }}
                   // `button.tsx` is `whitespace-nowrap`; a long typed name must wrap, not clip.
-                  // ⚠️ **`aria-disabled:` styles, because `Button` only styles `disabled:`.** Round 1
-                  // chose `aria-disabled` so a keyboard user could REACH the reason, not so a sighted
-                  // user would lose the inert cue — without these the button looks live, the tap does
-                  // nothing, and the only signal is a `text-xs` line underneath.
-                  className="h-auto min-h-11 w-full whitespace-normal wrap-anywhere text-base aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                  // `aria-disabled` so a keyboard user can REACH the reason; `Button` dims it, so a
+                  // sighted user keeps the inert cue.
+                  className="h-auto min-h-11 w-full whitespace-normal wrap-anywhere text-base aria-disabled:cursor-not-allowed"
                 >
                   {COPY.asTyped(deferredTrimmed)}
                 </Button>
@@ -1284,7 +1283,9 @@ function CreateTop({
           if (issue) return;
           multiple.onCreate(typed);
         }}
-        className="h-auto min-h-11 w-full justify-start whitespace-normal wrap-anywhere text-base aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+        // The caller's Cancel moves focus here.
+        onKeyDown={ignoreHeldEnter}
+        className="h-auto min-h-11 w-full justify-start whitespace-normal wrap-anywhere text-base aria-disabled:cursor-not-allowed"
       >
         {multiple.createLabel(typed)}
       </Button>
@@ -1437,6 +1438,7 @@ function OptionRow({
             aria-checked={checked}
             {...{ [OPTION_ID_ATTR]: option.publicId }}
             onClick={() => mode.onPick(option)}
+            onKeyDown={ignoreHeldEnter}
             className="focus-visible:ring-ring hover:border-border aria-checked:border-foreground grid min-h-12 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-left outline-none focus-visible:ring-3"
           >
             <span
@@ -1470,6 +1472,8 @@ function OptionRow({
             // Only while open: a reference to an element that is not there points at nothing.
             aria-controls={howState ? howId : undefined}
             onClick={() => mode.howTo?.toggle(rowKey, option)}
+            // Hide and Try again move focus here.
+            onKeyDown={ignoreHeldEnter}
             // Looks like its own button beside the pick target (the prototype's): underlined, medium,
             // and a divider at 3:1, so a thumb can tell where the row ends.
             className="focus-visible:ring-ring hover:bg-muted border-muted-foreground/60 min-h-11 w-17 shrink-0 rounded-lg border-l px-2 text-sm font-medium underline underline-offset-3 outline-none focus-visible:ring-3 @max-xs:self-start"
@@ -1668,6 +1672,7 @@ function Group({
           // Only while open: a reference to an element that is not there points at nothing.
           aria-controls={open ? bodyId : undefined}
           onClick={onToggle}
+          onKeyDown={ignoreHeldEnter}
           className={cn(
             'focus-visible:ring-ring hover:bg-muted flex min-h-11 w-full items-center gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-inset [--forced-focus-offset:-3px]',
             indent === 'kind' && 'pl-3',

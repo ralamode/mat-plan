@@ -14,7 +14,8 @@ import {
  *
  * Loaded by `instrumentation.ts`'s `register()`, i.e. server-side only, so importing `@/lib/env` is
  * safe here: the `server-only` guard trips in a CLIENT bundle, which this never enters. That keeps the
- * "only lib/env.ts reads process.env" rule intact (the one carve-out is `NEXT_RUNTIME` in register()).
+ * "app code reads process.env only in lib/env.ts" rule intact; `instrumentation.ts` names what is
+ * outside it.
  *
  * NO DSN => `Sentry.init` is a no-op and the app behaves exactly as before. That is the normal state
  * locally and in CI, by design.

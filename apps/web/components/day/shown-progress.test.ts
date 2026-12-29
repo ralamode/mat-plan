@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RowWriteKind } from './row-values';
 import { shownProgress } from './shown-progress';
-import { rowKeyOf, workoutKeyOf } from './use-row';
+import { cardKeyOf, rowKeyOf, workoutKeyOf } from './use-row';
 
 /** A workout of a fixture, its key as the screen makes it, and a way to name a row's report. */
 function at(plan: DayPlan, workoutName: string) {
@@ -16,7 +16,8 @@ function at(plan: DayPlan, workoutName: string) {
     if (!found) throw new Error(`no ${name} in ${workoutName}`);
     return found;
   };
-  const row = (name: string, set: number) => rowKeyOf(key, item(name), { set });
+  const row = (name: string, set: number) =>
+    rowKeyOf(cardKeyOf(key, item(name).prescriptionPublicId!), { set });
   const count = (reports: Array<[string, boolean]>, of: DayWorkout = workout) => {
     const { done, total } = shownProgress(of, key, new Map(reports));
     return { done, total };

@@ -366,7 +366,7 @@ describe('reportScopeMiss — the miss-path event', () => {
    * module graph per case, returning the capture and every statement the probe ran.
    */
   async function missOn(
-    kind: 'program' | 'workout' | 'prescription',
+    kind: 'program' | 'workout' | 'prescription' | 'movement',
     memberships: unknown[][],
     existsElsewhere: boolean,
   ) {
@@ -390,6 +390,10 @@ describe('reportScopeMiss — the miss-path event', () => {
         action: mod.SCOPE_MISS_ACTION.resolvePrescription,
         resource: { kind: mod.SCOPE_MISS_KIND.prescription, publicId: FOREIGN },
       },
+      movement: {
+        action: mod.SCOPE_MISS_ACTION.resolveMovement,
+        resource: { kind: mod.SCOPE_MISS_KIND.movement, publicId: FOREIGN },
+      },
     } as const;
     captureMessage.mockClear();
     await mod.reportScopeMiss(args[kind]);
@@ -406,6 +410,7 @@ describe('reportScopeMiss — the miss-path event', () => {
     ['program', 'resolve_program', 'program_blocks'],
     ['workout', 'resolve_workout', 'workouts'],
     ['prescription', 'resolve_prescription', 'prescriptions'],
+    ['movement', 'resolve_movement', 'movements'],
   ] as const;
 
   describe.each(NEW_KINDS)('a %s id (C11)', (kind, action, table) => {
@@ -460,7 +465,9 @@ describe('reportScopeMiss — the miss-path event', () => {
       expect(probe[0]).toMatch(new RegExp(`^select (?:"${table}"\\.)?"public_id" from "${table}"`));
       expect(probe[0]).toMatch(new RegExp(`"${table}"\\."public_id" = \\$\\d`));
       expect(probe[0]).toMatch(new RegExp(`"${table}"\\."deleted_at" is null`));
-      expect(probe[0]).toMatch(/not "program_blocks"\."household_id" = \$\d/);
+      // An item carries its own household; the other three belong to a program's.
+      const owner = kind === 'movement' ? 'movements' : 'program_blocks';
+      expect(probe[0]).toMatch(new RegExp(`not "${owner}"\\."household_id" = \\$\\d`));
       expect(probe[0]).toMatch(/limit \$\d/);
     });
 
@@ -616,6 +623,7 @@ describe('householdState — "does this request resolve a household", without ha
       state: HOUSEHOLD_STATE.resolved,
       canArchiveAthletes: true,
       canExportAthletes: true,
+      canRenameHousehold: true,
     });
   });
 
@@ -627,13 +635,15 @@ describe('householdState — "does this request resolve a household", without ha
    * behind it. Owner-true alone cannot distinguish "reads the role" from "returns true"; this is the
    * row that can.
    */
-  it('a MEMBER resolves a household but may NOT archive, and may NOT export', async () => {
+  it('a MEMBER resolves a household but may NOT archive, export or rename it', async () => {
     state.memberships = [[11, HOUSEHOLD_ROLE.member]];
     await expect(householdState()).resolves.toStrictEqual({
       state: HOUSEHOLD_STATE.resolved,
       canArchiveAthletes: false,
       // FAM-1 export follow-up (the maintainer's Q1, 2026-11-19): only the owner downloads an export.
       canExportAthletes: false,
+      // GROUP-1 (the maintainer, 2026-12-23): only the group's admin renames it.
+      canRenameHousehold: false,
     });
   });
 
@@ -642,6 +652,7 @@ describe('householdState — "does this request resolve a household", without ha
       state: HOUSEHOLD_STATE.none,
       canArchiveAthletes: false,
       canExportAthletes: false,
+      canRenameHousehold: false,
     });
   });
 
