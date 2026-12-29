@@ -209,15 +209,15 @@ Six lines. Each has its own folders and guide, made by P1. **They still meet in 
 
 **What a person reads when a write is refused.** Focus goes to the message, and the draft stays.
 
-| Write                                                                           | Answer                                | What the screen does                                                                                        |
-| ------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Save the order, or switch                                                       | `stale`, with the new preview         | Redraws the preview, says who changed ("Leo has started today's workout"), and Save works on the next press |
-| Save a week while workouts take turns, or the order after someone switched back | `stale`                               | "This program's workouts take turns now. Showing the latest.", or the reverse                               |
-| Any edit of an archived program                                                 | `archived`                            | Says it is archived and offers Restore                                                                      |
-| Make a program at the limit                                                     | `limit_reached`                       | Advises reusing or renaming an unused one                                                                   |
-| A ✓ on the version not picked                                                   | A word of its own, from D0            | "Sets are logged in Monday's version. A day has one.", and shows that version                               |
-| Put back                                                                        | `settled`; `started`; `not_scheduled` | The day is official; the original has sets now; the original isn't due that day any more                    |
-| `retry`                                                                         |                                       | Keeps its one meaning: send the same thing again                                                            |
+| Write                                                                           | Answer                                | What the screen does                                                                                           |
+| ------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Save the order, or switch                                                       | `stale`, with the new preview         | Redraws the preview, says who changed ("{name} has started today's workout"), and Save works on the next press |
+| Save a week while workouts take turns, or the order after someone switched back | `stale`                               | "This program's workouts take turns now. Showing the latest.", or the reverse                                  |
+| Any edit of an archived program                                                 | `archived`                            | Says it is archived and offers Restore                                                                         |
+| Make a program at the limit                                                     | `limit_reached`                       | Advises reusing or renaming an unused one                                                                      |
+| A ✓ on the version not picked                                                   | A word of its own, from D0            | "Sets are logged in Monday's version. A day has one.", and shows that version                                  |
+| Put back                                                                        | `settled`; `started`; `not_scheduled` | The day is official; the original has sets now; the original isn't due that day any more                       |
+| `retry`                                                                         |                                       | Keeps its one meaning: send the same thing again                                                               |
 
 ## Turns
 
