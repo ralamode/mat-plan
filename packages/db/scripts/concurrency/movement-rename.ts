@@ -45,9 +45,9 @@ import { inFlight, type RaceCase, type Session, waitUntilBlocked } from './harne
  * `FOR NO KEY UPDATE`, which a key share does not hold back.
  */
 
-type Write<T> = (exec: Executor, scope: HouseholdScope) => Promise<T>;
+export type Write<T> = (exec: Executor, scope: HouseholdScope) => Promise<T>;
 
-async function householdWith(on: Session, names: readonly string[]) {
+export async function householdWith(on: Session, names: readonly string[]) {
   const [row] = await on.db
     .insert(schema.households)
     .values({ publicId: newId(), name: 'The Rename Race' })
@@ -68,7 +68,7 @@ async function householdWith(on: Session, names: readonly string[]) {
   return { id: row!.id, scope, ids };
 }
 
-async function race<W, L>(
+export async function race<W, L>(
   ctx: Parameters<RaceCase['run']>[0],
   observer: Session,
   scope: HouseholdScope,
@@ -108,7 +108,7 @@ async function race<W, L>(
   return { won, lost: await losing.promise };
 }
 
-const renames =
+export const renames =
   (movementPublicId: string, seenName: string, name: string): Write<MovementRenameResult> =>
   (exec, scope) =>
     renameHouseholdMovement(exec, scope, { movementPublicId, name, seenName }, CATALOG_FIXTURE);
@@ -133,11 +133,11 @@ async function namesIn(on: Session, householdId: number): Promise<string[]> {
 }
 
 /** A Monday, the day {@link loggableItem}'s workout is on. */
-const DAY = '2026-11-16';
+export const DAY = '2026-11-16';
 const MONDAY = 1;
 
 /** A program with one workout holding `movementPublicId`, an athlete on it, and a ✓ on its set 1. */
-async function loggableItem(on: Session, householdId: number, movementPublicId: string) {
+export async function loggableItem(on: Session, householdId: number, movementPublicId: string) {
   const scope = householdScopeForScript(householdId);
   const blockClientId = newId();
   const athlete = newId();
@@ -214,7 +214,7 @@ async function loggableItem(on: Session, householdId: number, movementPublicId: 
         values: { quantities: [] },
       },
     });
-  return { ticks, profileId: profile!.id };
+  return { ticks, athlete, activityTypeId: activity!.id, profileId: profile!.id };
 }
 
 export const MOVEMENT_RENAME_RACE_CASES: readonly RaceCase[] = [

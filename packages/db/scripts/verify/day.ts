@@ -50,6 +50,7 @@ import { clearDay, hideEntries } from '../../src/writers/hide';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
 import { insertWorkoutOwnedBy } from '../../src/writers/ownership';
 import { verifyDayPlan } from './day-plan';
+import { verifyExtras } from './extras';
 import {
   asDb,
   asTx,
@@ -124,6 +125,10 @@ export async function verifyDay(_ctx: VerifyContext): Promise<void> {
   await verifyRowRace();
   // 12a-i's proofs run after 11b's, so an 11b patch still fails on its own assertion first.
   await verifyDayPlan();
+  // Beta 1 G1 2w8's extras, after the row writers and the read they share (`hide.ts`, `day-plan.ts`),
+  // and before the lock proof, which reads `extras.ts`' source: mutations 1071–1078 fail from
+  // here on. 1070, which lists program rows as extras, fails in `verifyDayPlan` on its first fixture.
+  await verifyExtras();
   // Last, so a patch to the steps it shares (`rowItem`) fails on its own proof first.
   await verifyLogLocksTheMovement();
   // Chunk 2w 2w4's, after every proof above, so a patch to the steps they share still fails on its
@@ -1065,8 +1070,18 @@ async function verifyLogLocksTheMovement(): Promise<void> {
     .sort();
   assert.deepEqual(
     namers,
-    ['day/log-row.ts'],
-    'rename-key-share: only logRow writes movement_name; a new writer of it locks the movement first and joins this proof',
+    ['day/extras.ts', 'day/log-row.ts'],
+    'rename-key-share: only logRow and addExtra write movement_name; a new writer of it locks the movement first and joins this proof',
+  );
+  // Beta 1 G1 2w8: `addExtra` reads the item, its name included, in the one statement that takes
+  // the movement's KEY SHARE lock, and takes no other lock (no entry lock to order against).
+  const extrasSrc = read('day/extras.ts');
+  assert.ok(
+    forList(extrasSrc).join() === ".for('key share')" &&
+      extrasSrc.split('schema.movements.name').length === 2 &&
+      extrasSrc.indexOf('schema.movements.name') < extrasSrc.indexOf(".for('key share')") &&
+      extrasSrc.indexOf(".for('key share')") < extrasSrc.indexOf('movementName: item.name'),
+    'rename-key-share: addExtra reads the item’s name once, in the statement that locks it FOR KEY SHARE, before it writes the name',
   );
   console.log(
     '✓ rename-key-share: only a ✓ reads its movement FOR KEY SHARE, before its entry lock',

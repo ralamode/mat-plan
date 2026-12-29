@@ -2,6 +2,11 @@
 
 import * as Sentry from '@sentry/nextjs';
 import {
+  addExtraSchema,
+  removeExtraSchema,
+  restoreExtraSchema,
+} from '@mat-plan/shared/program/writes';
+import {
   PROGRAM_REFUSAL,
   programOrderSchema,
   ROW_REFUSAL,
@@ -10,6 +15,7 @@ import {
   rowUntickSchema,
   rowWriteSchema,
   TRANSPORT_REFUSALS,
+  type ExtraResult,
   type ProgramResult,
   type RowResult,
 } from '@mat-plan/shared';
@@ -18,7 +24,15 @@ import type { z } from 'zod';
 
 import { enterMutation } from '@/app/p/mutation-entry';
 import { getActiveLocalDay } from '@/lib/active-timezone';
-import { amendDayRow, logDayRow, retickDayRow, untickDayRow } from '@/lib/dal/day/day';
+import {
+  addDayExtra,
+  amendDayRow,
+  logDayRow,
+  removeDayExtra,
+  restoreDayExtra,
+  retickDayRow,
+  untickDayRow,
+} from '@/lib/dal/day/day';
 import { refreshAssignment } from '@/lib/dal/program/revalidate';
 import { reorderHouseholdPrograms } from '@/lib/dal/program/writes';
 import { ROW_WRITE_RATE_LIMIT } from '@/lib/rate-limit';
@@ -27,6 +41,9 @@ import { ROW_WRITE_RATE_LIMIT } from '@/lib/rate-limit';
  * The day page's writes, `DayActions`' five members: four row writes, `logRow`, `untickRow` and
  * `retickRow` (FAM-1 step 12b) and `amendRow` (12d, Change), and the athlete's Program order,
  * `reorderPrograms` (15c; the day page passes it since 15c PR 3).
+ * And the three extras writes, `addExtra`, `removeExtra` and `restoreExtra` (Beta 1 G1 chunk 2w 2w8),
+ * which the day page does not pass yet: they take the four row writes' steps, answer in the same
+ * words, and speak `ExtraResult`.
  * Each action is a PUBLIC endpoint and re-checks the boundary itself (AGENTS.md → Server
  * conventions). The four row writes:
  *
@@ -126,6 +143,60 @@ export async function amendRowAction(input: unknown): Promise<RowResult> {
       const entry = await enterMutation(TRANSPORT_REFUSALS, ROW_WRITE_RATE_LIMIT);
       if (!entry.ok) return entry;
       return writeRow(rowAmendSchema, input, amendDayRow);
+    },
+  );
+}
+
+/** `writeRow`'s steps 3 to 6 for the three extras writes, answering `ExtraResult`. */
+async function writeExtra<T>(
+  schema: z.ZodType<T>,
+  input: unknown,
+  write: (data: T, today: string) => Promise<ExtraResult>,
+): Promise<ExtraResult> {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) return BAD_VALUE;
+  const result = await write(parsed.data, await getActiveLocalDay());
+  if (!result.ok) return { ok: false, reason: result.reason };
+  refresh();
+  return {
+    ok: true,
+    entryPublicId: result.entryPublicId,
+    sets: result.sets,
+    amount: result.amount,
+    unit: result.unit,
+    ...(result.hiddenAt === undefined ? {} : { hiddenAt: result.hiddenAt }),
+  };
+}
+
+export async function addExtraAction(input: unknown): Promise<ExtraResult> {
+  return await Sentry.withServerActionInstrumentation(
+    'addExtraAction',
+    async (): Promise<ExtraResult> => {
+      const entry = await enterMutation(TRANSPORT_REFUSALS, ROW_WRITE_RATE_LIMIT);
+      if (!entry.ok) return entry;
+      return writeExtra(addExtraSchema, input, addDayExtra);
+    },
+  );
+}
+
+export async function removeExtraAction(input: unknown): Promise<ExtraResult> {
+  return await Sentry.withServerActionInstrumentation(
+    'removeExtraAction',
+    async (): Promise<ExtraResult> => {
+      const entry = await enterMutation(TRANSPORT_REFUSALS, ROW_WRITE_RATE_LIMIT);
+      if (!entry.ok) return entry;
+      return writeExtra(removeExtraSchema, input, removeDayExtra);
+    },
+  );
+}
+
+export async function restoreExtraAction(input: unknown): Promise<ExtraResult> {
+  return await Sentry.withServerActionInstrumentation(
+    'restoreExtraAction',
+    async (): Promise<ExtraResult> => {
+      const entry = await enterMutation(TRANSPORT_REFUSALS, ROW_WRITE_RATE_LIMIT);
+      if (!entry.ok) return entry;
+      return writeExtra(restoreExtraSchema, input, restoreDayExtra);
     },
   );
 }

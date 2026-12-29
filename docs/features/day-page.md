@@ -129,16 +129,16 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
    waited for it), and records read for a day that moved are read again. `getDayPlan` reads the athlete list
    beside the resolver (an athlete the resolver does not find still answers `null`; the list was
    read for nothing). Inside the resolver, [day-writers.md](./day-writers.md) invariant 30. Every
-   statement is the one it was, plus chunk 2b's held slots and 2w5's schedule facts: 21 in 10 round trips instead of 19 in 18
+   statement is the one it was, plus chunk 2b's held slots, 2w5's schedule facts and 2w8's extras: 22 in 10 round trips instead of 19 in 18
    (`day-page.reads.test.ts`).
    **Pool ceiling:** `DB_POOL_MAX` in `packages/db/src/client.ts`, **10** connections per
-   instance (pinned there, no longer pg-pool's default). A render's peak is **4 statements in
-   flight**, in three round trips on a writable day (the resolver's athlete, the athlete list,
-   entries, clears; then the assignments, the logged rows, the held slots and the entries' sets;
-   then the week's slots, the schedule facts, and the values of the logged rows and of the entries);
-   every other round has 3 or fewer (before PR 4 the peak was 2). Each connection is held for one
+   instance (pinned there, no longer pg-pool's default). A render's peak is **5 statements in
+   flight**, on a writable day: the assignments, the logged rows, the held slots, the day's extras
+   and the entries' sets; and, when an extra is logged, the round after it (the week's slots, the
+   schedule facts, and the values of the logged rows, of the extras and of the entries). Every other
+   round has 4 or fewer (before PR 4 the peak was 2; 4 until chunk 2w 2w8 read the extras). Each connection is held for one
    statement, not for the render, so what counts is the statements in flight across the instance at
-   one moment, not renders × 4: renders overlapping on their widest round can reach 10 together,
+   one moment, not renders × 5: renders overlapping on their widest round can reach 10 together,
    and a statement past that waits in pg-pool's queue for a free connection (it fails only after
    `connectionTimeoutMillis`, 10 s). Neon's pooled endpoint is PgBouncer in transaction mode, so
    raising the ceiling (≈ 20) is safe if the re-measure shows queueing; `DB_POOL_MAX`'s docblock
@@ -563,7 +563,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
 
 30. 🔴 **Extras: each control waits on its member, and focus is handed, never pulled** (Beta 1 L11,
     K9; chunk 3a L1-4, [plan](../plans/beta1-g1-3a-day-page.md) § L1-4). `ExtrasSection` lists
-    `DayPlan.extras` as the read gives it (optional until 2w, so the live page lists none) and adds
+    `DayPlan.extras` as the read gives it (produced since chunk 2w 2w8's first PR; the three writes are
+    not in the page's `dayActions` yet, so a live day shows no extras control until its second) and adds
     nothing ahead of a read: each write's action re-reads the day, as the row writes do.
     - **"+ Add an extra"** shows only when `actions.addExtra` AND the `picker` prop are handed in,
       the day is today and writable, and `onProgram` is `yes` (K9's `not_scheduled`). Where both

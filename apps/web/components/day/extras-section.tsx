@@ -35,8 +35,8 @@ import { EXTRAS_UNDO_ATTR, UNDO_AT, useExtras } from './use-extras';
  * | Undo                 | `restoreExtra` is handed in, after a Remove, while the day is writable and the    |
  * |                      | Remove is still undoable; otherwise its "removed" line stays, with no button      |
  *
- * So the live page, which hands in none of the three and lists no `extras` until chunk 2w, renders
- * nothing here. Headings: the day's section is an `h2`, so Extras is an `h3`, as a workout is, and
+ * So the live page, which hands in none of the three until 2w8's second PR, renders nothing here
+ * for a day with no extras. Headings: the day's section is an `h2`, so Extras is an `h3`, as a workout is, and
  * each extra an `h4`, as an item is.
  *
  * **Yesterday's limit is said at each Remove** (Q8; panel U3-S1'): where `whyYesterday` is the line

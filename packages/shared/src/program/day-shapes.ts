@@ -4,11 +4,22 @@ import { supervisionSchema } from '../catalog/vocabulary';
 import { isoDaySchema } from '../date';
 import { keyBySelf } from '../enums';
 import { hiddenAtSchema } from '../hide';
-import { movementLabelSchema, trackingTypeSchema } from '../movements';
+import {
+  movementLabelSchema,
+  TRACKING_TYPE,
+  type TrackingType,
+  trackingTypeSchema,
+} from '../movements';
 import { MAX_HOUSEHOLD_ATHLETES } from '../profiles';
 import { SLOT_LABEL_MAX } from '../programming';
 import { MAX_SETS_PER_MOVEMENT } from '../strength-session';
-import { unitSchema } from '../units';
+import {
+  MAX_REPS_PER_SET,
+  QUANTITY_DECIMALS,
+  quantityCeiling,
+  type Unit,
+  unitSchema,
+} from '../units';
 import {
   athleteLabelSchema,
   lowerCaseUuidSchema,
@@ -169,7 +180,7 @@ const dayItemSchema = z.object({
  * | Type          | `amount`                                        | `unit`              |
  * | ------------- | ----------------------------------------------- | ------------------- |
  * | `check`       | none: a plain ✓                                 | `null`              |
- * | `reps`        | reps, a whole number                            | `null`              |
+ * | `reps`        | reps, a whole number to `MAX_REPS_PER_SET`      | `null`              |
  * | `weight_reps` | reps, a whole number; the load is never `amount` | `null`              |
  * | `time_sets`   | seconds                                         | `sec`               |
  * | `distance`    | a distance                                      | the item's distance unit |
@@ -201,6 +212,63 @@ export const SETS_WITH_AMOUNT = {
     (extra.sets == null) === (extra.amount == null),
   message: 'an extra has both sets and an amount, or neither',
 };
+
+/**
+ * **Whether an item of this type takes this many sets of this amount**: `dayExtraSchema`'s table as
+ * one function, so the writer, the day fake and "Add an extra" cannot answer differently. No amount
+ * on a `check`; whole reps, 1 to `MAX_REPS_PER_SET`; a whole count; one value (`sets: 1`) for a
+ * `duration` or a `count`; and a quantity within its unit's `quantityCeiling`, the bound a program
+ * row's has (`fillRowValues`), in at most the `QUANTITY_DECIMALS` places the column keeps (a smaller
+ * amount would be stored as 0). A unit with no ceiling, or an item with no unit, refuses. `false` is
+ * the writer's `bad_value`.
+ *
+ * For an extra with both numbers. One with neither is a plain ✓, which every type takes. `sets`
+ * within `MAX_SETS_PER_MOVEMENT` is `addExtraSchema`'s to check.
+ */
+export function extraAmountFits(item: ExtraItem, sets: number, amount: number): boolean {
+  if (!(amount > 0)) return false;
+  switch (item.trackingType) {
+    case TRACKING_TYPE.check:
+      return false;
+    case TRACKING_TYPE.reps:
+    case TRACKING_TYPE.weight_reps:
+      return Number.isInteger(amount) && amount <= MAX_REPS_PER_SET;
+    case TRACKING_TYPE.time_sets:
+    case TRACKING_TYPE.distance:
+      return quantityFits(extraUnit(item), amount);
+    case TRACKING_TYPE.duration:
+      return sets === 1 && quantityFits(extraUnit(item), amount);
+    case TRACKING_TYPE.count:
+      return sets === 1 && Number.isInteger(amount) && quantityFits(extraUnit(item), amount);
+  }
+}
+
+/** An item as its extra's amount is checked: its type, and the unit it logs in, if any. */
+type ExtraItem = { trackingType: TrackingType; unit: Unit | null };
+
+/** The unit an extra's amount is in (`dayExtraSchema`'s table), whatever unit the item logs in. */
+export function extraUnit(item: ExtraItem): Unit | null {
+  switch (item.trackingType) {
+    case TRACKING_TYPE.time_sets:
+    case TRACKING_TYPE.duration:
+      return 'sec';
+    case TRACKING_TYPE.distance:
+    case TRACKING_TYPE.count:
+      return item.unit;
+    default:
+      return null;
+  }
+}
+
+function quantityFits(unit: Unit | null, amount: number): boolean {
+  const ceiling = unit === null ? undefined : quantityCeiling(unit);
+  // ⚠️ `undefined` is "no ceiling known", which refuses.
+  return (
+    ceiling !== undefined &&
+    amount <= ceiling &&
+    Number(amount.toFixed(QUANTITY_DECIMALS)) === amount
+  );
+}
 
 export const dayExtraSchema = dayExtraFieldsSchema.refine(SETS_WITH_AMOUNT.check, {
   message: SETS_WITH_AMOUNT.message,
@@ -314,7 +382,7 @@ const dayWorkoutSchema = z.object({
    * brought it, whose `toDay` is this day. Absent on a workout that is here by the week. **When the
    * workout is due here by the week and a moved occurrence of it lands here too, the day lists it
    * once,** and that one entry is the moved occurrence, with `moved` set. Only a live workout of a
-   * live program carries it. **Optional until chunk 2w produces it** (chunk 0 plan P2).
+   * live program carries it. Produced since chunk 2w 2w5; still optional (chunk 0 plan P2).
    *
    * **An occurrence's `firstDueDay`** (K14, what `moveWorkoutSchema` names it by) is `moved.firstDueDay`
    * here, and **the day itself for a workout with no `moved`**: an unmoved workout is on its first due day.
@@ -399,9 +467,9 @@ export const dayPlanSchema = z.object({
   programs: z.array(programRefSchema.extend({ order: z.number().int().min(0).nullable() })),
   workouts: z.array(dayWorkoutSchema),
   /**
-   * The extras logged on this day (K9), in the order they were logged. **Optional until chunk 2w
-   * produces it** (chunk 0 plan P2): absent reads as none, so the resolver and the FAM-1 fixtures
-   * keep parsing. A removed extra is not listed.
+   * The extras logged on this day (K9), in the order they were logged. Produced since chunk 2w
+   * 2w8; still optional (chunk 0 plan P2): absent reads as none, so the FAM-1 fixtures keep
+   * parsing. A removed extra is not listed.
    */
   extras: z.array(dayExtraSchema).optional(),
   /**

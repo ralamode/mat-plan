@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/day/extras.ts b/packages/db/src/writers/day/extras.ts
+--- a/packages/db/src/writers/day/extras.ts
++++ b/packages/db/src/writers/day/extras.ts
+@@ -108,7 +108,7 @@
+   return extraTransaction(db, async (tx) => {
+     // 1 · 2
+     const profile = await openProfile(tx, { scope, profilePublicId: input.profilePublicId });
+-    if (profile.archivedAt !== null || input.day !== today) refuse(ROW_REFUSAL.closed_day);
++    if (profile.archivedAt !== null) refuse(ROW_REFUSAL.closed_day);
+ 
+     // 3 — a replay, pinned to an extra of this athlete on this day.
+     const replay = await heldBy(tx, profile.id, input);

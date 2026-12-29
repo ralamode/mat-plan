@@ -47,8 +47,8 @@ export function withVerifiedTls(connectionString: string): string {
 /**
  * **The most connections one pool (one server instance) holds at once.** Pinned here, not left to
  * pg-pool's `|| 10` default, because the day page's parallel reads are counted against it
- * ([day-page.md](../../../docs/features/day-page.md) invariant 8): one render has at most 4
- * statements in flight, in one round trip, and 3 or fewer in every other. A statement past the
+ * ([day-page.md](../../../docs/features/day-page.md) invariant 8): one render has at most 5
+ * statements in flight, in two round trips, and 4 or fewer in every other. A statement past the
  * ceiling waits in pg-pool's queue for a free connection; it fails only after
  * `connectionTimeoutMillis`.
  *

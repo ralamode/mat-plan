@@ -1,5 +1,6 @@
 import { addExtraSchema } from '@mat-plan/shared/program/writes';
 import {
+  MAX_REPS_PER_SET,
   MAX_SETS_PER_MOVEMENT,
   MAX_STORABLE_QUANTITY,
   TRACKING_TYPE,
@@ -67,6 +68,18 @@ describe('readExtra', () => {
     });
   });
 
+  it('refuses reps past the most one set may log, which the writer answers bad_value', () => {
+    for (const type of [TRACKING_TYPE.reps, TRACKING_TYPE.weight_reps]) {
+      expect(readExtra(type, null, text('3', String(MAX_REPS_PER_SET)))).toMatchObject({
+        ok: true,
+      });
+      expect(readExtra(type, null, text('3', String(MAX_REPS_PER_SET + 1)))).toEqual({
+        ok: false,
+        errors: { amount: EXTRA_COPY.err.reps },
+      });
+    }
+  });
+
   it('a duration or a count is one value, sent with one set', () => {
     expect(readExtra(TRACKING_TYPE.duration, 'sec', text('9', '45'))).toEqual({
       ok: true,
@@ -80,9 +93,17 @@ describe('readExtra', () => {
     });
   });
 
+  it('refuses a distance past its unit’s ceiling, or on an item with no unit, as the writer does', () => {
+    const error = { ok: false, errors: { amount: EXTRA_COPY.err.distance } };
+    expect(readExtra(TRACKING_TYPE.distance, 'mi', text('1', '100'))).toMatchObject({ ok: true });
+    expect(readExtra(TRACKING_TYPE.distance, 'mi', text('1', '101'))).toEqual(error);
+    expect(readExtra(TRACKING_TYPE.distance, null, text('1', '100'))).toEqual(error);
+  });
+
   it('whatever it accepts, `addExtra`’s own schema accepts too, for every type', () => {
     for (const type of TRACKING_TYPES) {
-      const unit = type === TRACKING_TYPE.distance ? 'm' : null;
+      const unit =
+        type === TRACKING_TYPE.distance ? 'm' : type === TRACKING_TYPE.count ? 'count' : null;
       const read = readExtra(type, unit, text('3', '12'));
       expect(read.ok, type).toBe(true);
       if (!read.ok) continue;

@@ -150,9 +150,7 @@ describe('The register’s concurrency and page halves: owed by 2w, the admit co
 // Chunk 0's own later PRs (the plan's PR numbers), deferred from PR 1's review.
 describe('The day shape and the tolerant read: owed by the contract owner', () => {
   it.todo('valueOriginsSchema refuses a slot repeated in `quantities`, as the writers refuse one');
-  it.todo(
-    'addExtra’s writer: dayExtraSchema’s table per type, `duration` and `count` as one value with sets 1 (sequencing thread, 2026-12-01; the fake’s is in `fakes.test.ts`)',
-  );
+  // addExtra's per-type table is proved: `packages/db/scripts/verify/extras.ts` (2w8) and `extras.test.ts`.
   it.todo(
     'tolerantDayPlanSchema answers a payload nested deeper than a DayPlan without a RangeError',
   );

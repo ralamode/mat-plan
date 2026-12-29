@@ -1,6 +1,7 @@
 import type { RaceCase } from './harness';
 import { harnessBlockerProof, harnessProof } from './harness-proof';
 import { ADMIT_RACE_CASES } from './admit';
+import { EXTRA_RACE_CASES } from './extras';
 import { HOUSEHOLD_RACE_CASES } from './household';
 import { MOVEMENT_RENAME_RACE_CASES } from './movement-rename';
 import { SETUP_RACE_CASES } from './setup';
@@ -20,6 +21,7 @@ export const RACE_CASES: readonly RaceCase[] = [
   ...SETUP_RACE_CASES,
   ...ADMIT_RACE_CASES,
   ...MOVEMENT_RENAME_RACE_CASES,
+  ...EXTRA_RACE_CASES,
   ...STARTER_RACE_CASES,
   ...HOUSEHOLD_RACE_CASES,
 ];
