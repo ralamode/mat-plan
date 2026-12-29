@@ -504,6 +504,8 @@ const STATES = {
   'put-on': null,
   // "Copy to…" while the copy is sent, its request held: every field locked (see INTERACTIONS).
   'copy-sending': null,
+  // The same, then Cancel: the page's bar says the copy might still show up (see INTERACTIONS).
+  'copy-cancelled': null,
   // Beta 1 P1 — the Put on dialog asking for days, on the preview route (its fake carries Change
   // days): one athlete ticked, Monday picked (see INTERACTIONS).
   'put-on-days': null,
@@ -553,9 +555,8 @@ const STATES = {
   'unhydrated-duplicate': null,
   'unhydrated-restored': seedArchivedAthlete,
   'unhydrated-restore-failed': seedArchivedAthlete,
-  // The add form's two in-flight states: a mistake corrected before its refusal arrived, and a Restore
-  // still being sent (see INTERACTIONS).
-  'add-corrected-in-flight': null,
+  // The add form's two in-flight states: an Add and a Restore still being sent (see INTERACTIONS).
+  'add-in-flight': null,
   'restore-in-flight': seedArchivedAthlete,
   // The setup screen after a save that failed: the message below Create (see INTERACTIONS).
   'setup-save-failed': null,
@@ -922,6 +923,12 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const ticked = await dialog.getByRole('checkbox', { checked: true }).count();
     if (ticked !== 1) throw new Error(`copy-sending: ${ticked} days ticked, expected the 1 sent`);
   },
+  /** `copy-sending`, then Cancel: the line in the page's bar. */
+  'copy-cancelled': async (page) => {
+    await INTERACTIONS['copy-sending']!(page);
+    await page.getByRole('dialog').getByRole('button', { name: BUILDER_COPY.cancel }).click();
+    await page.getByText(/so it might still show up/).waitFor();
+  },
   /** Beta 1 P1 — from `/design/program?screen=program&fixture=athlete-weekdays`: tick, pick Monday. */
   'put-on-days': async (page) => {
     await page.getByRole('button', { name: PUT_ON_COPY.open }).click();
@@ -1202,27 +1209,20 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       .click();
     await page.getByText(ATHLETE_FORM_COPY.restoreFailedBeforeLoad).waitFor();
   },
-  // Add with no kind chosen, its answer held until one is: every error is corrected by then.
-  'add-corrected-in-flight': async (page: Page) => {
-    let answer = () => {};
-    const corrected = new Promise<void>((resolve) => (answer = resolve));
+  // Never answered, so nobody is added: Kid chosen, and the fields locked while it is sent.
+  'add-in-flight': async (page: Page) => {
     await page.route(
       (url) => url.pathname === ADD_ATHLETE_PATH,
-      async (route) => {
-        if (route.request().method() === 'POST') await corrected;
-        await route.continue();
-      },
+      (route) => (route.request().method() === 'POST' ? undefined : route.continue()),
     );
     await page
       .getByRole('textbox', { name: ATHLETE_FORM_COPY.nameLabel, exact: true })
       .fill('New Athlete');
+    await page
+      .getByRole('radio', { name: new RegExp(`^${PROFILE_KIND_LABELS[PROFILE_KIND.kid]}`) })
+      .check();
     await page.getByRole('button', { name: ATHLETE_FORM_COPY.add, exact: true }).click();
     await page.getByRole('button', { name: ATHLETE_FORM_COPY.adding, exact: true }).waitFor();
-    await page
-      .getByRole('radio', { name: new RegExp(`^${PROFILE_KIND_LABELS[PROFILE_KIND.adult]}`) })
-      .check();
-    answer();
-    await page.getByText(ATHLETE_FORM_COPY.notAddedTapAgain).waitFor();
   },
   // Never answered, so nobody is restored and each width finds the athlete still archived.
   'restore-in-flight': async (page: Page) => {

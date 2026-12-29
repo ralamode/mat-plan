@@ -1,4 +1,4 @@
-import { SETTINGS_HEADING } from '@/lib/constants';
+import { CUSTOM_ITEMS_LINK, SETTINGS_HEADING } from '@/lib/constants';
 import { quote } from '@/lib/i18n/plural';
 
 /**
@@ -11,11 +11,11 @@ import { quote } from '@/lib/i18n/plural';
 export const RENAME_COPY = {
   // The way in, on Group settings.
   settingsHeading: 'Exercises',
-  settingsLink: 'Your custom items ›',
-  settingsLinkHint: 'Rename an exercise your group added',
+  settingsLink: `${CUSTOM_ITEMS_LINK.title} ›`,
+  settingsLinkHint: CUSTOM_ITEMS_LINK.hint,
 
   back: `← ${SETTINGS_HEADING}`,
-  heading: 'Your custom items',
+  heading: CUSTOM_ITEMS_LINK.title,
   /** Always on the page, outside any form, because it links away from it. */
   keptNameBefore:
     'Renaming changes the name the app shows. Anything already logged still has the old name in our records. If that name was private, a group admin can ',

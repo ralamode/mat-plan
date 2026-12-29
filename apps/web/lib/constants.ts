@@ -1425,7 +1425,8 @@ export const ATHLETE_FORM_COPY = {
    */
   notSavedCheckMessage: 'Not saved. Check the message on this form.',
   /**
-   * Everything wrong was corrected while the answer was on its way, so no error shows. Without a line
+   * Everything wrong was corrected while the answer was on its way, so no error shows (the fields are
+   * locked by then: only a keyboard's late composition can still do that). Without a line
    * the button only goes back to its label (`useNothingShown`). Not "yet": straight after "Adding…"
    * that reads as "still working".
    */
@@ -1447,6 +1448,16 @@ export const ATHLETE_FORM_COPY = {
   renameLink: (name: string) => `→ Rename ${name}`,
   /** The rename screen's way back to the athlete. */
   backTo: (name: string) => `← ${name}`,
+} as const;
+
+/**
+ * The way to the screen where a group renames an exercise it added (`SETTINGS_MOVEMENTS_PATH`): its
+ * name and the line under it. Here because Group settings and Programs both link there, and neither
+ * lane may import the other's file (`test/lane-imports.test.ts`).
+ */
+export const CUSTOM_ITEMS_LINK = {
+  title: 'Your custom items',
+  hint: 'Rename an exercise your group added',
 } as const;
 
 /**
