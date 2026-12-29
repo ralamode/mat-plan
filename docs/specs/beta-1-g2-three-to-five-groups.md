@@ -448,8 +448,8 @@ kept beside the thing it saved), **state** (already so, answered with the same r
 | `setHideCounters`                                                   | any   | —                          | state            | —                                                           |
 | `addForgottenSets`                                                  | any   | —                          | row              | `closed_day` from day 8, `not_started`                      |
 | `startUnplanned`, `logActivity`                                     | any   | —                          | row              | `closed_day`, a late "completed" tick included              |
-| `replaceWorkout` (a workout or a practice)                          | any   | —                          | row; state       | `started`, `closed_day`, `already_on_day`, `check_weights`  |
-| `cancelReplacement`, `putBackReplacement` (Delta 2, item 5)         | any   | —                          | row; state       | `settled`; `started` and `not_scheduled` (to put back only) |
+| `replaceWorkout` (a workout or a practice)                          | any   | —                          | row              | `started`, `closed_day`, `already_on_day`, `check_weights`  |
+| `cancelReplacement`, `putBackReplacement` (Delta 2, item 5)         | any   | —                          | state; row       | `settled`; `started` and `not_scheduled` (to put back only) |
 | Amend, un-tick, delete, restore: today's actions, with no day limit | any   | —                          | as today         | `slot_taken`, `changed`, `expired`                          |
 | `setItemNote`, `removeItemNote`                                     | any   | —                          | last; state      | `not_started` (set only), `stale`                           |
 | `saveWorkout`, `saveRotation`                                       | any   | —                          | last             | `stale`; asks before emptying a replacement (Delta 2)       |
