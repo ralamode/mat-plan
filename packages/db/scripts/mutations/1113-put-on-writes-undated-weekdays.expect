@@ -1,1 +1,1 @@
-FAM-1 6c-i: the first seed run succeeds (Error: Failed query: insert into "program_assignment_weekdays"
+FAM-1 6c-i: the first seed run succeeds (23514 on program_assignment_weekdays_effective_from_not_null:

@@ -657,8 +657,9 @@ END $$;
   failure, so the behavioural proof has to be the one that goes red.
 - **Opens only on a positive cutover, not on the absence of a NULL.** M4 records each of these:
   - **The insert paths.** `git grep -n "insert(schema.programAssignmentWeekdays)"` lists only the
-    dated writers. Today the one app path is `putOn` (`writers/program/assign.ts:242`); the rest are
-    `db:verify` and mutation patches.
+    dated writers. Today the one app path is `putOn` (`writers/program/assign.ts`); the rest are
+    `db:verify`, the race cases' fixture and mutation patches. The grep misses an alias and raw SQL, so
+    (f)'s PR also classifies every mention of the table in the app.
   - **The deployment.** Production's current deployment is a build that contains the dated `putOn`.
   - **No NULL since then.** No row with `effective_from IS NULL` was created after that deploy.
   - **No NULL-start row that closes before its assignment starts:** `effective_from IS NULL AND

@@ -4346,8 +4346,8 @@ async function verifyChunk1f({ A_SCOPE }: VerifyContext): Promise<void> {
   // The closing assertion: silent while every row has a first day, P0004 while one does not.
   assert.match(
     closing,
-    /^DO \$\$ BEGIN\s+IF EXISTS \(SELECT 1 FROM program_assignment_weekdays WHERE effective_from IS NULL\) THEN/,
-    `${label}: the migration ends with its closing assertion`,
+    /^DO \$\$ BEGIN\s+IF EXISTS \(SELECT 1 FROM program_assignment_weekdays WHERE effective_from IS NULL\) THEN\s+RAISE EXCEPTION '[^']+' USING ERRCODE = 'assert_failure';\s+END IF;\s+END \$\$;$/,
+    `${label}: the migration ends with its closing assertion, and nothing after it`,
   );
   await rolledBack(async (tx) => {
     assert.equal(

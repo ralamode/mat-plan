@@ -23,8 +23,8 @@
 --
 -- LOCKS: ACCESS EXCLUSIVE on program_assignment_weekdays from the LOCK until commit, through the CHECK,
 -- the guard, the UPDATE and the assertion. The UPDATE reads program_assignments under ACCESS SHARE. The
--- dated due read and the day page's tick read this table, and Put on and Change days write it: each
--- waits for the commit. 63 weekday rows on 2026-12-01 (M3; the PR restates the pre-merge count and M8's
+-- dated due read and the day page's tick read this table, and Put on writes it (Change days, once it is
+-- built, will too): each waits for the commit. 63 weekday rows on 2026-12-01 (M3; the PR restates the pre-merge count and M8's
 -- timing). lock_timeout 2s bounds the wait to acquire the lock; statement_timeout 60s each statement;
 -- the guard (1000 NULL rows) bounds the work. Merge outside logging hours.
 --
