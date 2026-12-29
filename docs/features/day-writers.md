@@ -10,6 +10,8 @@ owns:
   - packages/db/scripts/concurrency/extras.ts
   # Beta 1 G1 chunk 2w 2w5: a world's moves and weekday periods as rows, for both pages' proofs.
   - packages/db/scripts/verify/move-facts.ts
+  # 2w7: a ✓ retried while its set is being changed, on two connections.
+  - packages/db/scripts/concurrency/amended-replay.ts
   # Beta 1 chunk 0 PR 11: the day's DAL, its row actions and the reads test, from day-page.md (F16).
   # Chunk 2w's writers change them, and those are the contract owner's PRs, not lane L's.
   - apps/web/lib/dal/day/
@@ -353,13 +355,17 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     `movement.name` (`rowItem`'s overloads).
     - **The order:** movement, then the revive's entry lock, the rename's order. `amendRow` locks its
       entry at step 2, before `rowItem`, so it must never pass the option: against a rename it would
-      deadlock. It never writes the name.
+      deadlock. It never writes the name. **A replay's `FOR SHARE` (invariant 35) is an entry lock too,
+      at step 3 before any movement lock: safe only because every `answerHolder` call is returned at
+      once, so nothing is locked after it.** Never carry on past it.
     - **The waits it adds:** an entry insert's foreign-key check already took this lock, later; the
       revive (an `UPDATE` that keeps `movement_id`) took none. Held from step 6, a ✓ on a
       household-owned item now holds the movement before it needs the profile, the reverse of the
       household erasure's `LOCK_ORDER`: one more route to the `40P01` that erasure already accepts
-      (one side aborts; an aborted erasure re-runs from its dry run). The row writers set no
-      `lock_timeout`, so a ✓ waits as long as the rename holds the row.
+      (one side aborts; an aborted erasure re-runs from its dry run). The row writers
+      wait at most `LOCK_TIMEOUT` (5 s, invariant 38), so a ✓ behind a rename that holds the row
+      longer throws 55P03. A replay waits the same way behind whatever holds its entry: a Change, an
+      un-tick or re-tick, a new ✓, a Clear day or its Restore, a rename, an erasure.
     - **`addExtra`** reads the item, its name included, in the one statement that takes the lock, and
       takes no entry lock (mutation 1076). **A new writer of `movement_name`** takes the same lock
       before its entry lock, and joins the proof: `verifyLogLocksTheMovement` fails when any file
@@ -393,8 +399,18 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       only, **never a load**. It takes no lock: two phones at once may read the earlier set as it was just before the other's write, so at worst the ✓ stores its old reps, or a farther earlier set's (`copied` from it), or the prescription's as `prescribed`, or answers `bad_value` where the prescription gives none. A
       replay answers at step 3, so nothing is refilled (RG20). The live page passes `copiesReps`, so
       the field shows what the ✓ will store (day-page.md invariant 32): change the two together.
-    - **Not yet:** `entries.amended` with the `applied: false` replay (2w, owed line P79). The day's
-      read of origins is invariant 36.
+    - 🔴 **A set changed since its ✓ says so, and the ✓'s replay is honest** (2w7, P79, RG37). Change
+      sets `entries.amended` TRUE, one to the same numbers included; while it is TRUE a replay of the
+      ✓ answers the row as stored with `applied: false`. A new ✓ on the un-ticked set clears it with
+      NULL **in the revive's own `.set`, never in `UNHIDE`**: a re-tick uses `UNHIDE` too and must
+      keep it. The replay takes the entry `FOR SHARE` before it reads the mark and the numbers
+      (`answerHolder`), so a Change being saved cannot land between the two reads, and reads the
+      `client_id` again under that lock: a new ✓ may have taken the entry over, and then the retry is
+      `slot_taken`. `writeRow`
+      (`row-actions.ts`) copies its answer key by key, so a new key of the result is added there too.
+      The proof: `verifyAmendedReplay` (mutations 1130 to 1133) and the race
+      `scripts/concurrency/amended-replay.ts` (1134, 1135).
+    - The day's read of origins is invariant 36.
     - **The proof:** `verifyStoredOrigins`, twenty vectors read from the columns. Mutations 714 (the
       ✓ ignores the copy), 719 (a revive forgets it), 705 (the insert drops the origins), 706 (every number `typed`), 707 (Change keeps every stored origin)
       708 (a cleared row counts as held) and 709 (Change drops a quantity's origin).
@@ -480,8 +496,7 @@ same way, except:
   live prescription (a removed one takes the unit its entry was stored in), so a row's placeholder
   and its ✓ agree.
 - ⚠️ **Four rules the fake had before the writer** (chunk 0 PR 13, P78–P80; the chunk 2 thin slice
-  brought the first three to the live app, and 2w's writer takes the last, which
-  `packages/shared/src/program/owed.test.ts` names):
+  brought the first three to the live app, and 2w's 2w7 the last):
   - **Value origins** come from one rule, `rowOrigins` / `fillRowWithOrigins`
     (`packages/shared/src/program/value-origins.ts`): a number the client sent is `typed`, one
     filled from the prescription `prescribed`, except that over an un-ticked set a number sent
@@ -497,10 +512,8 @@ same way, except:
     removed-prescription set, and the item with its last row; a re-tick puts the item back at its
     place in the workout's item order as the fake was made.
   - **A ✓ replay after an amend** answers `{ ok: true, applied: false }` with the current values in
-    the fake, which keeps a per-entry "amended" flag set by its amend and cleared by a revive. The
-    writer today answers `ok` with the values as stored now and no `applied`; from 2w it answers `applied: false` while
-    `entries.amended` (a chunk 1 flag, TRUE or NULL) is TRUE: the amend sets it, the revive clears it in
-    its own `.set`, never in the shared `UNHIDE` a re-tick also uses. A replay while the entry is hidden answers `own_hidden` first in both.
+    both (since chunk 2w's 2w7, invariant 35), so this is no longer a difference. The fake keeps its
+    own per-entry flag. A replay while the entry is hidden answers `own_hidden` first in both.
 - **A replay is matched by `clientId` alone in the fake.** The writer first checks that the held
   entry is on the write's own workout, prescription and set, and answers `not_found` when it is not
   (`classifyRowHolder`'s pin); the fake answers the held entry's result whatever the coordinates.

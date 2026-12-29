@@ -100,15 +100,14 @@ async function openRowDay(
 
 /** Who holds a write's `client_id`, and whether it is THIS write. */
 export type RowHolder =
-  | { held: false }
-  | { held: true; pinned: boolean; live: boolean; entryId: number; entryPublicId: string };
+  { held: false } | { held: true; pinned: boolean; entryId: number; entryPublicId: string };
 
 /**
  * **Is this `client_id` already held, and is the holder this write?** Step 3, and again after an
  * entry insert that did not insert.
  *
  * 🔴 **Unguarded on purpose** (the classifier pattern of `writers/checkin.ts`): a HIDDEN holder is
- * exactly the answer it exists to report (D18, `own_hidden`), so it must not filter tombstones.
+ * a holder (D18: `answerHolder` answers it `own_hidden`), so it must not filter tombstones.
  *
  * 🔴 **Pinned**: the holder is this write only if it is a program row of this profile on this day
  * (`programRowOf`), for this set, against this prescription, in a session of this workout. A
@@ -126,7 +125,6 @@ export async function classifyRowHolder(
     .select({
       id: schema.entries.id,
       publicId: schema.entries.publicId,
-      deletedAt: schema.entries.deletedAt,
       pinned: sql<boolean>`coalesce(${and(
         programRowOf(profileId, write.day),
         eq(schema.entries.prescriptionSet, write.set),
@@ -144,7 +142,6 @@ export async function classifyRowHolder(
   return {
     held: true,
     pinned: holder.pinned === true,
-    live: holder.deletedAt === null,
     entryId: holder.id,
     entryPublicId: holder.publicId,
   };
@@ -153,6 +150,16 @@ export async function classifyRowHolder(
 /**
  * A held `client_id`'s answer: `ok` with what it stores, `own_hidden` (D18), or `not_found`.
  *
+ * **A row amended since its ✓ answers `applied: false`** (Beta 1 G1 2w7, P79; spec § Delta 7): the
+ * numbers are the row's as stored now, not this ✓'s. Any other live replay is the identical first
+ * answer, with no `applied`.
+ *
+ * 🔴 **The entry is locked `FOR SHARE` before it is read.** Its hidden state, its flag and its numbers
+ * are separate statements, and Change and un-tick both take the row `FOR UPDATE`. Without the lock a
+ * Change committed between two of them would answer its new numbers as this ✓'s own
+ * (`scripts/concurrency/amended-replay.ts`). Its `client_id` is read again there too: a new ✓ that
+ * revived the entry since the classifier's read put its own on it, so this one is `slot_taken`.
+ *
  * ⚠️ **The pin decides before liveness**: a HIDDEN row of another household holding the id answers
  * `not_found`, never `own_hidden`, which would say "your deleted row" about someone else's
  * (`verify/day.ts` 3i).
@@ -160,13 +167,26 @@ export async function classifyRowHolder(
 async function answerHolder(
   exec: Executor,
   holder: Extract<RowHolder, { held: true }>,
+  write: RowWrite,
 ): Promise<RowResult> {
   if (!holder.pinned) refuse(ROW_REFUSAL.not_found);
-  if (!holder.live) refuse(ROW_REFUSAL.own_hidden);
+  const [row] = await exec
+    .select({
+      clientId: schema.entries.clientId,
+      deletedAt: schema.entries.deletedAt,
+      amended: schema.entries.amended,
+    })
+    .from(schema.entries)
+    .where(eq(schema.entries.id, holder.entryId))
+    .for('share');
+  if (!row) refuse(ROW_REFUSAL.not_found);
+  if (row.deletedAt !== null) refuse(ROW_REFUSAL.own_hidden);
+  if (row.clientId !== write.clientId) refuse(ROW_REFUSAL.slot_taken);
   return {
     ok: true,
     entryPublicId: holder.entryPublicId,
     values: await storedValues(exec, holder.entryId),
+    ...(row.amended ? { applied: false } : {}),
   };
 }
 
@@ -308,7 +328,7 @@ export async function logRow(
     // 3 — a replay, pinned. Before the program checks, so a replay answers as the first call did
     //     after the program changed.
     const earlier = await classifyRowHolder(tx, profileId, write);
-    if (earlier.held) return answerHolder(tx, earlier);
+    if (earlier.held) return answerHolder(tx, earlier, write);
 
     // 4 — the workout.
     const workout = await rowWorkout(tx, profileId, scope, { publicId: write.workoutPublicId });
@@ -480,7 +500,9 @@ export async function logRow(
      *   and fall to `id DESC`; unreachable in practice, since a ✓ must come between two un-ticks.
      * - **R4, in a savepoint:** `UNHIDE` (which clears `hide_reason` in the same UPDATE, so a revive
      *   after Clear day passes `entries_hide_reason_hidden_check`), this ✓'s `clientId`, the columns
-     *   frozen again, `updated_at`. The UPDATE repeats the profile conjunct (defence in depth; R2's is
+     *   frozen again, `updated_at`. `amended` is cleared HERE, never in `UNHIDE`, which a re-tick also
+     *   uses: this ✓ is the entry's new one, so no Change is "since" it (spec § Delta 7), while a
+     *   re-tick brings the amended row back as it was. The UPDATE repeats the profile conjunct (defence in depth; R2's is
      *   the one mutation 342 proves). Its 0-row arm (someone restored it first, so insert) is
      *   unreachable while R2's lock is held: defence that matters only if the lock is removed. A `23505` on
      *   `uq_entries_client_id`: this `clientId` landed elsewhere meanwhile, so the classifier answers.
@@ -521,7 +543,13 @@ export async function logRow(
         const revived = await tx.transaction(async (sp) => {
           const [row] = await sp
             .update(schema.entries)
-            .set({ ...UNHIDE, clientId: write.clientId, ...frozen, updatedAt: sql`now()` })
+            .set({
+              ...UNHIDE,
+              clientId: write.clientId,
+              amended: null,
+              ...frozen,
+              updatedAt: sql`now()`,
+            })
             .where(
               and(
                 eq(schema.entries.id, pick.id),
@@ -541,7 +569,7 @@ export async function logRow(
       } catch (error) {
         if (isUniqueViolationOn(error, [ENTRY_CLIENT_ID_UNIQUE_INDEX])) {
           const holder = await classifyRowHolder(tx, profileId, write);
-          if (holder.held) return { answer: await answerHolder(tx, holder) };
+          if (holder.held) return { answer: await answerHolder(tx, holder, write) };
           throw error;
         }
         if (isUniqueViolationOn(error, [ENTRY_PRESCRIPTION_SET_UNIQUE_INDEX])) return null;
@@ -569,7 +597,7 @@ export async function logRow(
     // after each miss, so a refusal is always answered, never thrown.
     const explainMiss = async (): Promise<RowResult | null> => {
       const holder = await classifyRowHolder(tx, profileId, write);
-      if (holder.held) return answerHolder(tx, holder);
+      if (holder.held) return answerHolder(tx, holder, write);
       const [taken] = await tx
         .select({ id: schema.entries.id })
         .from(schema.entries)

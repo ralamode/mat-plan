@@ -100,6 +100,8 @@ async function writeRow<T>(
     entryPublicId: result.entryPublicId,
     values: result.values,
     ...(result.hiddenAt === undefined ? {} : { hiddenAt: result.hiddenAt }),
+    // A retried ✓ whose row was changed since (2w7): the numbers are the row's, not this ✓'s.
+    ...(result.applied === undefined ? {} : { applied: result.applied }),
   };
 }
 

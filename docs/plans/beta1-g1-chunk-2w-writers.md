@@ -547,6 +547,14 @@ slot check. Screenshots of the three sheets live.
 RG37. Inventory: the first writer of `entries.amended` (`data-inventory.md:626-628`). Mutations:
 `amended` not set; the replay answers `applied: true`.
 
+_Built 2026-12-27, with three additions to the paragraph above._ (1) `row-actions.ts` passes `applied`
+on: its answer is built field by field, so the writer's `applied: false` never reached the app.
+(2) A replay takes its entry `FOR SHARE` before reading the flag and the numbers, which are separate
+statements: a Change committed between them would have answered its numbers with no `applied`. It
+reads the `client_id` again under the lock, since a new ✓ may have taken the entry over. Two race
+cases and mutations 1134 and 1135 prove both. (3) Mutations 1132 (a new ✓ keeps the flag) and 1133 (a re-tick
+clears it). This PR's patches are 1130 to 1135, from the block 1130–1139, not 930–999.
+
 ### 2w8 · Extras are saved (L11)
 
 `packages/db/src/writers/day/extras.ts` (new): add (one entry for today, `workout_id` NULL, values

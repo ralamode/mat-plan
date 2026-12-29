@@ -436,6 +436,14 @@ describe('the row actions (FAM-1 12b)', () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
+  it('a replay of a ✓ whose row was amended since keeps its `applied: false` (P79)', async () => {
+    const replayed = { ...LOGGED_AGAIN, applied: false as const };
+    vi.mocked(logDayRow).mockResolvedValueOnce(replayed);
+    expect(await logRowAction(writeInput())).toStrictEqual(replayed);
+    // Control: the first answer carries no `applied` key at all.
+    expect(await logRowAction(writeInput())).not.toHaveProperty('applied');
+  });
+
   it.each([
     ROW_REFUSAL.closed_day,
     ROW_REFUSAL.not_found,

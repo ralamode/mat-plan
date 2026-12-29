@@ -96,9 +96,8 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
 describe('The pending fixtures and the named results: owed by the contract owner, 2w and each Gate B', () => {
   // The contract owner's line (the day fake answers `ROW_RESULTS.replayed`) is a test since chunk 0
   // PR 13 (P81): `apps/web/app/design/program/fakes.test.ts`, "P81 `ROW_RESULTS.replayed`".
-  it.todo(
-    '2w: the day writer answers a replay of a ✓ as the fake does (PR 13, P79): `own_hidden` while the entry is hidden, `{ applied: false }` with the stored values while `entries.amended` is TRUE, else the identical first answer; the amend sets `amended` TRUE, the revive clears it to NULL in its own `.set` in `log-row.ts`, never in the shared `UNHIDE` (`hide.ts`) a re-tick also uses, so ✓ → amend → un-tick → re-tick → replay still answers `applied: false` (board#21); every accepted amend sets it, an unchanged value included; RG37’s `requires` names it as `amended-replay` in `register.ts` (chunk 2a), which this PR flips (spec § Delta 7, decision 1)',
-  );
+  // P79, a replay of a ✓ whose row was amended since: a proof since chunk 2w's 2w7, `db:verify`'s
+  // `verifyAmendedReplay` (`scripts/verify/day.ts`), its race in `scripts/concurrency/`, and RG37.
   // P80, the one origin and copy rule, is a proof since chunk 2c: `db:verify`'s
   // `verifyStoredOrigins` (vectors 11–20), RG07 and RG20; the shared half is
   // `value-origins.test.ts`, "rowCopy and the copied fill".

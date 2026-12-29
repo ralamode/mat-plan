@@ -198,23 +198,34 @@ export async function loggableItem(on: Session, householdId: number, movementPub
     .select({ id: schema.activityTypes.id })
     .from(schema.activityTypes)
     .where(eq(schema.activityTypes.key, ACTIVITY_TYPE_KEYS.workout_item));
-  const ticks: Write<Awaited<ReturnType<typeof logRow>>> = (exec, inScope) =>
+  /** A ✓ under its own `clientId`: a second call of one ✓ is a retry of it. */
+  const newTick = (): Write<Awaited<ReturnType<typeof logRow>>> => {
+    const clientId = newId();
     // The writer opens its own transaction; inside the race's it is a savepoint.
-    logRow(exec as Session['db'], {
-      scope: inScope,
-      today: DAY,
-      activityTypeId: activity!.id,
-      write: {
-        clientId: newId(),
-        profilePublicId: athlete,
-        day: DAY,
-        workoutPublicId: workout.publicId,
-        prescriptionPublicId,
-        set: 1,
-        values: { quantities: [] },
-      },
-    });
-  return { ticks, athlete, activityTypeId: activity!.id, profileId: profile!.id };
+    return (exec, inScope) =>
+      logRow(exec as Session['db'], {
+        scope: inScope,
+        today: DAY,
+        activityTypeId: activity!.id,
+        write: {
+          clientId,
+          profilePublicId: athlete,
+          day: DAY,
+          workoutPublicId: workout.publicId,
+          prescriptionPublicId,
+          set: 1,
+          values: { quantities: [] },
+        },
+      });
+  };
+  return {
+    newTick,
+    athlete,
+    profilePublicId: athlete,
+    day: DAY,
+    activityTypeId: activity!.id,
+    profileId: profile!.id,
+  };
 }
 
 export const MOVEMENT_RENAME_RACE_CASES: readonly RaceCase[] = [
@@ -292,12 +303,12 @@ export const MOVEMENT_RENAME_RACE_CASES: readonly RaceCase[] = [
     async run(ctx) {
       const setup = await ctx.open('the setup');
       const { id, scope, ids } = await householdWith(setup, ['Yard One']);
-      const { ticks, profileId } = await loggableItem(setup, id, ids[0]!);
+      const { newTick, profileId } = await loggableItem(setup, id, ids[0]!);
       const { won, lost } = await race(
         ctx,
         setup,
         scope,
-        ticks,
+        newTick(),
         renames(ids[0]!, 'Yard One', 'Porch Jump'),
         'MOV-1 race: the rename waits for the set being logged',
       );
