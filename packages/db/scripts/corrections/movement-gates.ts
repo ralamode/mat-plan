@@ -99,8 +99,9 @@ const NO_ACTION_OR_RESTRICT = ['a', 'r'];
  * The one key into `movements` that clears its rows instead of aborting (`SET NULL`), by name: a kept
  * copy of a day (Beta 1 gate 2, S1 A4) outlives the item it names. Clearing one here would take an
  * athlete's kept row off its item with no word said, so it is accepted for one reason only: its rows
- * are counted like every other key's, under the same lock, and **any row refuses the delete**. Its
- * name, table and rule must all match; every other non-aborting key still refuses unread.
+ * are counted like every other key's, under the same lock, and **any row refuses the delete**. A key
+ * nobody counted refuses too. Its name, table and rule must all match; every other non-aborting key
+ * still refuses unread.
  */
 export const KEPT_DAY_KEY = {
   name: 'captured_rows_movement_id_movements_id_fk',
@@ -109,12 +110,16 @@ export const KEPT_DAY_KEY = {
   deleteRule: 'n',
 } as const;
 
-const abortsOrIsCounted = (fk: MovementForeignKey): boolean =>
+const abortsOrIsCounted = (
+  fk: MovementForeignKey,
+  references: readonly MovementReferenceCount[],
+): boolean =>
   NO_ACTION_OR_RESTRICT.includes(fk.deleteRule) ||
   (fk.name === KEPT_DAY_KEY.name &&
     fk.schemaName === KEPT_DAY_KEY.schemaName &&
     fk.table === KEPT_DAY_KEY.table &&
-    fk.deleteRule === KEPT_DAY_KEY.deleteRule);
+    fk.deleteRule === KEPT_DAY_KEY.deleteRule &&
+    references.some((r) => r.table === movementFkTable(fk) && r.column === fk.columns[0]));
 
 /**
  * Why step 5 must not delete what it found, or `null` when it may. The caller has already returned
@@ -124,7 +129,7 @@ const abortsOrIsCounted = (fk: MovementForeignKey): boolean =>
  *   A key that is not one column onto `movements.id` refuses, never a skip: its references cannot be
  *   counted. A key whose delete rule is not NO ACTION or RESTRICT refuses: a `SET NULL` or `CASCADE`
  *   edge would let the delete change rows silently (the household graph's `NON_ABORTING_EDGES`). The
- *   one exception is `KEPT_DAY_KEY`, whose rows `references` counts.
+ *   one exception is `KEPT_DAY_KEY`, and only while `references` has its count.
  * - `references`: each countable key's rows on a found movement, hidden rows included. Any refuses.
  * - `expected` and `found`: under `--apply`, each count must be given, a whole number, and equal.
  *
@@ -148,7 +153,7 @@ export function legacyMovementDeletionIssue({
       'one column onto movements.id, so its references cannot be counted; nothing deleted'
     );
   }
-  const nonAborting = foreignKeys.filter((fk) => !abortsOrIsCounted(fk));
+  const nonAborting = foreignKeys.filter((fk) => !abortsOrIsCounted(fk, references));
   if (nonAborting.length > 0) {
     return (
       `the foreign key from ${nonAborting.map(movementFkTable).join(', ')} into movements does not ` +

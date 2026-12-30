@@ -80,16 +80,36 @@ describe('step 5 deletes legacy movements only while nothing references them (CA
 
   describe('the key from a kept copy of a day, which clears its rows', () => {
     const kept = fk(KEPT_DAY_KEY.table, { ...KEPT_DAY_KEY });
+    const counted = (rows: number) => [
+      ...UNREFERENCED,
+      { table: kept.table, column: 'movement_id', rows },
+    ];
+
+    // The literals on purpose: the key the migration makes has this name, and nothing else ties them.
+    it('is this one key', () => {
+      expect(KEPT_DAY_KEY).toEqual({
+        name: 'captured_rows_movement_id_movements_id_fk',
+        schemaName: 'public',
+        table: 'captured_rows',
+        deleteRule: 'n',
+      });
+    });
 
     it('is accepted while no kept row names a found movement', () => {
-      expect(issue({ foreignKeys: [...TODAY, kept] })).toBeNull();
+      expect(issue({ foreignKeys: [...TODAY, kept], references: counted(0) })).toBeNull();
+    });
+
+    it('is refused when nobody counted its rows', () => {
+      expect(issue({ foreignKeys: [...TODAY, kept] })).toMatch(
+        /from captured_rows into movements does not abort a delete/,
+      );
     });
 
     it('refuses once a kept row does, as any reference', () => {
       expect(
         issue({
           foreignKeys: [...TODAY, kept],
-          references: [...UNREFERENCED, { table: kept.table, column: 'movement_id', rows: 1 }],
+          references: counted(1),
         }),
       ).toMatch(/captured_rows\.movement_id: 1 row\(s\) still reference/);
     });
@@ -101,9 +121,9 @@ describe('step 5 deletes legacy movements only while nothing references them (CA
       ['a cascade', { deleteRule: 'c' }],
       ['a set default', { deleteRule: 'd' }],
     ])('is accepted for that one key only, not with %s', (_what, over) => {
-      expect(issue({ foreignKeys: [...TODAY, { ...kept, ...over }] })).toMatch(
-        /does not abort a delete/,
-      );
+      expect(
+        issue({ foreignKeys: [...TODAY, { ...kept, ...over }], references: counted(0) }),
+      ).toMatch(/does not abort a delete/);
     });
 
     it('is refused when it is not one column onto movements.id', () => {
