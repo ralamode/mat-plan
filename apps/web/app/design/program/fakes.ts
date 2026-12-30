@@ -9,6 +9,7 @@ import {
   foldName,
   hasStarted,
   householdItemsFull,
+  MAX_DAY_EXTRAS,
   MAX_DAY_SLOTS,
   MAX_PROGRAM_WORKOUTS,
   MONDAY_FIRST,
@@ -696,6 +697,9 @@ export function createFakeDayActions(
           return refuseExtra(ROW_REFUSAL.bad_value);
         }
         if (plan.onProgram !== ON_PROGRAM.yes) return refuseExtra(ROW_REFUSAL.not_scheduled);
+        if ((plan.extras?.length ?? 0) >= MAX_DAY_EXTRAS) {
+          return refuseExtra(ROW_REFUSAL.limit_reached);
+        }
 
         const { unit, ...display } = item;
         const extra: DayExtra = {
@@ -744,6 +748,9 @@ export function createFakeDayActions(
         if (live) return extraDone(live);
         const gone = hiddenExtras.get(entryPublicId);
         if (!gone) return refuseExtra(ROW_REFUSAL.not_found);
+        if ((plan.extras?.length ?? 0) >= MAX_DAY_EXTRAS) {
+          return refuseExtra(ROW_REFUSAL.limit_reached);
+        }
 
         hiddenExtras.delete(entryPublicId);
         plan.extras = [...(plan.extras ?? []), gone.extra].sort(byLogged);

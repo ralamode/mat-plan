@@ -19,6 +19,7 @@ import {
   type RoutineConfig,
   uuidSchema,
 } from '@mat-plan/shared';
+import { NOT_OWNER } from '@mat-plan/shared/caller-words';
 
 import { cache } from 'react';
 
@@ -351,7 +352,7 @@ export type AthleteWriteResult =
    * and does not come back. One envelope for every athlete write keeps the actions' mapping in one
    * shape.
    */
-  | { ok: false; reason: 'not_found' | 'not_owner' | 'no_scope' | 'refused' | 'full' };
+  | { ok: false; reason: 'not_found' | typeof NOT_OWNER | 'no_scope' | 'refused' | 'full' };
 
 /**
  * Archive one athlete. **Owner only** — and the ORDER is the point.
@@ -383,7 +384,7 @@ export async function archiveAthlete(publicId: string): Promise<AthleteWriteResu
   const owner = ownerScope(scope);
   if (!owner) {
     await reportAuthorityRefusal(AUTHORITY_ACTION.archiveProfile);
-    return { ok: false, reason: 'not_owner' };
+    return { ok: false, reason: NOT_OWNER };
   }
 
   const row = await quietDbErrors('archiveAthlete', () => archiveProfile(db, owner, publicId));

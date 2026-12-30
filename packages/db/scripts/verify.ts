@@ -187,6 +187,7 @@ import { migratePglite } from './verify/pglite';
 import { verifyExtrasOnAClearedDay } from './verify/extras';
 import { verifyHouseholdRename } from './verify/household';
 import { verifyMovementRename } from './verify/movement-rename';
+import { verifyMoveWorkout } from './verify/move-workout';
 import { verifyStarter } from './verify/starter';
 import { verifyProgram } from './verify/program';
 import { verifySchema } from './verify/schema';
@@ -276,12 +277,17 @@ await verifySeedOnAFreshDatabase();
 // "AUTH-1 1c-4: the seed refuses a household it does not own".
 
 // Seed twice → must be idempotent. The second run is asserted, so a seed that cannot run twice fails
-// on a named line (FAM-1 6c-i: the fixture programs are written once, then left alone).
+// on a named line (FAM-1 6c-i: the fixture programs are written once, then left alone). A refusal by a
+// constraint is named first, so mutation 1113 is red for its own CHECK and no other refused insert.
+const seedFailure = (e: unknown): string => {
+  const cause = (e as { cause?: { code?: string; constraint?: string } } | undefined)?.cause;
+  return cause?.constraint ? `${cause.code} on ${cause.constraint}: ${String(e)}` : String(e);
+};
 await seed(asPg, { fixtures: true }).catch((e: unknown) =>
-  assert.fail(`FAM-1 6c-i: the first seed run succeeds (${String(e)})`),
+  assert.fail(`FAM-1 6c-i: the first seed run succeeds (${seedFailure(e)})`),
 );
 await seed(asPg, { fixtures: true }).catch((e: unknown) =>
-  assert.fail(`FAM-1 6c-i: a second seed run succeeds (${String(e)})`),
+  assert.fail(`FAM-1 6c-i: a second seed run succeeds (${seedFailure(e)})`),
 );
 
 // 🔴 CAT-3 A2-ii, E4 (A2): a fixtures seed writes the test library (and, since F1-i, no legacy row),
@@ -9276,6 +9282,8 @@ await verifyAdmissionPurge(verifyContext);
 await verifyAdmitCorrection(verifyContext);
 // Beta 1 G1b chunk 8 (8.5, MOV-1): renaming an item a group made. LAST.
 await verifyMovementRename();
+// Beta 1 G1 chunk 2w (2w6): moving a workout, the ✓ that follows it, the 48-hour purge.
+await verifyMoveWorkout();
 // Beta 1 G1 chunk 2w (2w10, K11): copying the starter.
 await verifyStarter();
 

@@ -1,11 +1,11 @@
 diff --git a/packages/db/src/writers/day/extras.ts b/packages/db/src/writers/day/extras.ts
 --- a/packages/db/src/writers/day/extras.ts
 +++ b/packages/db/src/writers/day/extras.ts
-@@ -285,7 +285,6 @@ export async function restoreExtra(
+@@ -298,7 +298,6 @@
    return extraTransaction(db, async (tx) => {
-     const extra = await openExtra(tx, args);
+     const { profileId, extra } = await openExtra(tx, openProfileExclusive, args);
      if (extra.hiddenAt === null) return answer(extra);
 -    if (extra.clearedWithDay) refuse(ROW_REFUSAL.not_found);
+     if ((await roomForExtras(tx, profileId, input.day)) === 0) refuse(ROW_REFUSAL.limit_reached);
      const [restored] = await restoreHidden(tx, {
        profilePublicId: input.profilePublicId,
-       scope,

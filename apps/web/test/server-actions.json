@@ -97,6 +97,7 @@
           "copyHouseholdStarter",
           "copyHouseholdWorkout",
           "createHouseholdProgram",
+          "moveHouseholdWorkout",
           "newHouseholdItem",
           "putOnHouseholdProgram",
           "renameHouseholdProgram",

@@ -2257,7 +2257,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " puts it back only until you add or remove another\nextra, or leave or reload the page. After that the app does not offer to put it back, and one from\nyesterday cannot be added again. It stays hidden in the database, is "
+        "text": " puts it back only until you add or remove another\nextra, or leave or reload the page. After that the app does not offer to put it back, and one from\nyesterday cannot be added again. "
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "Undo"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " also can't put one back while the day already has 70 extras,\nthe most a day can hold. It stays hidden in the database, is "
       },
       {
         "k": "strong",
@@ -2395,7 +2408,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ", when something has since been logged in its\nplace; the app says so rather than failing quietly. And ticking a cleared workout row again writes\nthe new numbers over the cleared ones."
+              "text": ", when something has since been logged in its\nplace, or, for an extra, when it would put the day over 70 extras; the app says so rather than\nfailing quietly. And ticking a cleared workout row again writes\nthe new numbers over the cleared ones."
             }
           ]
         }
@@ -4126,6 +4139,52 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": "You can remove an extra, today or the day after. Removing hides it; it is deleted only when the\nathlete or the group is."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "A day holds at most 70 extras for each athlete."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " While it is full, "
+            },
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Undo"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " and "
+            },
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Restore all"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": "\ncannot put another one back; it stays hidden. A removed one does not count."
             }
           ]
         }

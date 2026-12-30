@@ -1,0 +1,16 @@
+diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
+--- a/packages/db/src/writers/hide.ts
++++ b/packages/db/src/writers/hide.ts
+@@ -687,7 +687,11 @@
+   args: { profilePublicId: string; scope: HouseholdScope; day: string; hiddenAt: string },
+ ): Promise<RestoreClearResult> {
+   return exec.transaction(async (tx) => {
+-    const athlete = await lockProfileExclusive(tx, args);
++    const [athlete] = await tx
++      .select({ id: schema.profiles.id })
++      .from(schema.profiles)
++      .where(isLiveProfile(args.profilePublicId, args.scope))
++      .for('share');
+     if (!athlete) return { notFound: true };
+ 
+     const cleared = await tx

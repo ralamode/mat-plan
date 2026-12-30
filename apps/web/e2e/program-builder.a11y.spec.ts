@@ -344,8 +344,7 @@ test('the Put-on dialog asking for days meets the a11y bar at 360px (Beta 1 spec
 test('Move a day meets the a11y bar at 360px: its rows and its sheet (Beta 1 spec P2)', async ({
   page,
 }) => {
-  // The preview route: its fake carries moveWorkout, so "Move a day" shows there and not yet on a
-  // real page. An open sheet is a state no fixture loads, so the preview walk does not see it.
+  // The preview route: a fixture's days are fixed, a real page's are not. An open sheet is a state no fixture loads, so the preview walk does not see it.
   const fixture = 'occurrences-two-programs';
   const view = PREVIEW_PROGRAM_VIEWS[fixture];
   const [athlete] = view.athletes;

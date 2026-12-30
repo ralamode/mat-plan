@@ -1,6 +1,12 @@
 'use client';
 
-import { ON_PROGRAM, SUPERVISION_LABELS, type DayExtra, type DayPlan } from '@mat-plan/shared';
+import {
+  MAX_DAY_EXTRAS,
+  ON_PROGRAM,
+  SUPERVISION_LABELS,
+  type DayExtra,
+  type DayPlan,
+} from '@mat-plan/shared';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import type { MovementPickerProps } from '@/components/movements/movement-picker';
@@ -8,7 +14,6 @@ import { Button } from '@/components/ui/button';
 import { PENDING_CLASS } from '@/components/ui/pending-class';
 import { useAttempt } from '@/components/ui/use-attempt';
 import { UndoLine } from '@/components/undo-line';
-import { isNowhere } from '@/lib/a11y/focus-handoff';
 import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
 import type { MovementPickerData } from '@/lib/movements/movement-option';
 import { cn } from '@/lib/utils';
@@ -17,6 +22,7 @@ import type { AddNext, AddStep, Added } from './add-extra-sheet';
 import { athleteNameOf, DAY_COPY, EXTRA_COPY, type RefusalCopy } from './day-copy';
 import { useDay } from './day-context';
 import { extraText } from './extra-values';
+import { SHEET_WAIT_MS, watchForMoveOn } from './load-on-demand';
 import { CARD_CLASS, LOGGED_CARD_CLASS } from './row-parts';
 import { EXTRAS_UNDO_ATTR, UNDO_AT, useExtras } from './use-extras';
 
@@ -59,13 +65,12 @@ export function ExtrasSection({
   const { actions, readOnly } = useDay();
   const base = useId();
   const section = useRef<HTMLElement>(null);
-  const extras = useExtras(section);
-
   const listed = plan.extras ?? [];
   const isToday = plan.day === plan.today;
   const addWired = Boolean(actions.addExtra && loadItems);
-  const canAdd =
-    addWired && !readOnly && isToday && plan.onProgram === ON_PROGRAM.yes && !extras.late;
+  const takesAdd = addWired && !readOnly && isToday && plan.onProgram === ON_PROGRAM.yes;
+  const extras = useExtras(section, takesAdd);
+  const canAdd = takesAdd && !extras.late;
   const name = athleteNameOf(plan);
   const why =
     !addWired || canAdd ? null : (!readOnly && extras.late) || whyLine(plan, readOnly, name);
@@ -145,6 +150,7 @@ export function ExtrasSection({
         <AddExtra
           athlete={name}
           today={plan.today}
+          full={listed.length >= MAX_DAY_EXTRAS}
           loadItems={loadItems}
           howTo={howTo}
           onAdded={({ name: item, result, trackingType, away }) =>
@@ -170,7 +176,7 @@ export type LoadItems = (signal: AbortSignal) => Promise<MovementPickerData | nu
 const loadSheets = () => import('./add-extra-sheet');
 
 /** How long a tap on Add waits for the items and the sheets before it says they did not load. */
-export const ITEMS_WAIT_MS = 10_000;
+export const ITEMS_WAIT_MS = SHEET_WAIT_MS;
 
 /** What the sheets need: their code, and the items to pick from. */
 type Ready = {
@@ -198,27 +204,6 @@ async function loadAdd(loadItems: LoadItems): Promise<Ready | null> {
 }
 
 /**
- * Watches for the person moving on from `opener`: a tap anywhere else, or focus going anywhere
- * else. Both, because iOS Safari does not focus a tapped button. Returns the answer, and stops.
- */
-function watchForMoveOn(opener: HTMLElement | null): () => boolean {
-  let moved = false;
-  const onTap = (event: Event) => {
-    if (!(event.target instanceof Node && opener?.contains(event.target))) moved = true;
-  };
-  const onFocus = (event: Event) => {
-    if (!isNowhere(event.target instanceof Element ? event.target : null, opener)) moved = true;
-  };
-  document.addEventListener('pointerdown', onTap, true);
-  document.addEventListener('focusin', onFocus, true);
-  return () => {
-    document.removeEventListener('pointerdown', onTap, true);
-    document.removeEventListener('focusin', onFocus, true);
-    return moved;
-  };
-}
-
-/**
  * **"Add an extra"'s opener**, rendered with the page, and its two sheets (`AddExtraSheets`).
  *
  * - **The first tap loads the items** (`loadItems`) with the sheets' code, whose own fetch starts
@@ -229,12 +214,16 @@ function watchForMoveOn(opener: HTMLElement | null): () => boolean {
  *   Add was refused for an item that is gone.
  * - **The tap checks midnight first**, and again once the items load, before anyone picks and types
  *   for a day that has ended.
+ * - **On a full day (`MAX_DAY_EXTRAS` listed) the button stays**, with the line that says so under it:
+ *   hiding it would close an open sheet when another phone adds the last one. A tap says the line and
+ *   reads the day again, so a page another phone has made stale corrects itself.
  * - **An Add still sending when its sheet is closed** is answered here: the button names the item
  *   until the answer, and a failure shows under it.
  */
 function AddExtra({
   athlete,
   today,
+  full,
   loadItems,
   howTo,
   onAdded,
@@ -242,6 +231,8 @@ function AddExtra({
 }: {
   athlete: string;
   today: string;
+  /** The day lists `MAX_DAY_EXTRAS`. */
+  full: boolean;
   loadItems: LoadItems;
   howTo?: MovementPickerProps['howTo'];
   onAdded: (added: Added) => void;
@@ -250,6 +241,7 @@ function AddExtra({
 }) {
   const { announce, pinDay, reload } = useDay();
   const problemId = useId();
+  const fullId = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const [step, setStep] = useState<AddStep>('closed');
   const next = useRef<AddNext>(null);
@@ -266,10 +258,21 @@ function AddExtra({
   }, []);
 
   const inert = loading || sending !== null;
+  // Read when the items land, not when the tap was made: another phone may have added since.
+  const fullNow = useRef(full);
+  useEffect(() => {
+    fullNow.current = full;
+  }, [full]);
 
   function show() {
     next.current = null;
     setStep('picking');
+  }
+
+  /** The day is full: the line under the button is said, and the day is read again. */
+  function sayFull() {
+    announce(EXTRA_COPY.full);
+    reload();
   }
 
   function fail(copy: RefusalCopy) {
@@ -281,6 +284,7 @@ function AddExtra({
     if (inert) return;
     if (pinDay()) return onClosedDay(null);
     setProblem(null);
+    if (full) return sayFull();
     if (ready && !stale.current) return show();
     const n = begin();
     const movedOn = watchForMoveOn(opener.current);
@@ -299,6 +303,7 @@ function AddExtra({
     if (loaded === null) return fail({ message: EXTRA_COPY.loadGone, reload: true });
     stale.current = false;
     setReady(loaded);
+    if (fullNow.current) return sayFull();
     if (moved) announce(EXTRA_COPY.ready);
     else show();
   }
@@ -316,7 +321,10 @@ function AddExtra({
           PENDING_CLASS,
         )}
         aria-haspopup="dialog"
-        aria-describedby={problem ? problemId : undefined}
+        aria-describedby={
+          [full ? fullId : undefined, problem ? problemId : undefined].filter(Boolean).join(' ') ||
+          undefined
+        }
         // `aria-disabled`, never `disabled`: focus stays on it while it waits.
         aria-disabled={inert || undefined}
         onClick={() => void open()}
@@ -327,6 +335,11 @@ function AddExtra({
             ? EXTRA_COPY.sendingItem(sending)
             : EXTRA_COPY.add}
       </Button>
+      {full ? (
+        <p id={fullId} className="text-muted-foreground text-sm">
+          {EXTRA_COPY.full}
+        </p>
+      ) : null}
       <FailureLine copy={problem} id={problemId} onReload={reload} />
       {ready ? (
         <ready.Sheets

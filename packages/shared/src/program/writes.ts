@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { isoDaySchema } from '../date';
-import { hiddenAtSchema } from '../hide';
+import { DAY_FINAL, hiddenAtSchema } from '../hide';
 import { AUDIENCE_STATEMENT_VERSIONS } from '../audience-statement';
 import {
   MOVEMENT_RENAME_CONFLICTS,
@@ -107,13 +107,13 @@ export type RestoreExtra = z.infer<typeof restoreExtraSchema>;
 /**
  * **What all three extra writes answer.** Its own schema, because an extra has no `RowValues`: a
  * row's result cannot stand in for it (it lacks `sets`, `amount` and `unit`). `hiddenAt` is set by
- * a Remove. Refusals are row words; `ROW_REFUSALS` gains none.
+ * a Remove. Refusals are row words, `limit_reached` (`MAX_DAY_EXTRAS`) among them.
  */
 export const extraResultSchema = z.discriminatedUnion('ok', [
   z
     .object(dayExtraSchema.shape)
     .pick({ entryPublicId: true, sets: true, amount: true, unit: true })
-    .extend({ ok: z.literal(true), hiddenAt: hiddenAtSchema.optional() })
+    .extend({ ok: z.literal(true), hiddenAt: hiddenAtSchema.optional(), ...DAY_FINAL })
     .refine(SETS_WITH_AMOUNT.check, { message: SETS_WITH_AMOUNT.message }),
   z.object({ ok: z.literal(false), reason: rowRefusalSchema }),
 ]);

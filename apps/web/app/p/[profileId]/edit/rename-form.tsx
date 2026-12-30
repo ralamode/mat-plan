@@ -146,6 +146,11 @@ export function RenameForm({
    * while it shows. Read off `state` alone it would unmount on, say, a blank-name field error, bring
    * the plain Save back with `seenName` already advanced, and let that Save overwrite without the
    * deliberate tap (the PR's correctness lens).
+   *
+   * ⚠️ **Only once the page has loaded.** Before that each answer mounts this form afresh, so the next
+   * refusal drops this one and brings the plain Save back. After a field error that Save carries the
+   * `seenName` last submitted: `''` after Enter, which can never overwrite, or the stored name after
+   * Save anyway, the deliberate tap. After a page-level refusal the field starts from the stored name too.
    */
   const [stale, setStale] = useState<{ current: string } | null>(() => state.stale ?? null);
   const [answered, setAnswered] = useState(state);
@@ -221,6 +226,15 @@ export function RenameForm({
       .join(' ') || undefined;
   // Derived, never a transition — see the docblock. True on a no-JS re-render too.
   const saved = state.ok;
+  /**
+   * The name is locked from the tap on Save until the answer, and after a save until the page changes:
+   * the page moves on with what was SENT, so a change typed then would be dropped without a word.
+   * Save is disabled for as long, because Enter in a `readOnly` field still submits. Not on a save
+   * the page ARRIVED with: the server cannot tell whether scripts will load, and without them nothing
+   * navigates, so a locked form would be stuck. The gap that leaves: if they do load, the effect
+   * below opens the next page, and a change typed by then is still lost.
+   */
+  const locked = pending || (saved && state !== firstAnswer);
 
   useEffect(() => {
     if (!saved) return;
@@ -345,6 +359,7 @@ export function RenameForm({
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
+          readOnly={locked}
           maxLength={PROFILE_NAME_MAX}
           autoCapitalize="words"
           autoComplete="off"
@@ -454,7 +469,7 @@ export function RenameForm({
           <Button
             type="submit"
             size="lg"
-            disabled={pending}
+            disabled={locked}
             aria-describedby={STATUS_ID}
             className="w-fit text-base"
           >

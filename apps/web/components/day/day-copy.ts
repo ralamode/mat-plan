@@ -1,6 +1,7 @@
 import {
   addDays,
   localWeekday,
+  MAX_DAY_EXTRAS,
   ROW_REFUSAL,
   type DayPlan,
   type RowRefusal,
@@ -90,6 +91,19 @@ export const DAY_COPY = {
   lastTime: 'Last time',
   logged: 'Logged',
   reload: 'Reload',
+  /** Beside a button whose sheet's code did not load. */
+  openFailed: 'Couldn’t open. Try again.',
+  /** The card's Move day button, and what it says while the sheet's code is still on its way. */
+  moveDay: {
+    open: 'Move day',
+    openLabel: (workout: string) => `Move day: ${workout}`,
+    opening: 'Opening…',
+    openingLabel: (workout: string) => `Opening… Move day: ${workout}`,
+    /** Said where the person has moved on, so the sheet does not open over them. */
+    ready: 'Move day is ready. Tap Move day.',
+    /** Said there too, when it could not load: the line beside the button is not shown. */
+    failedAway: 'Move day couldn’t open. Tap Move day to try again.',
+  },
   /** The set table (13b): its column headers, and what an empty Previous says to a screen reader. */
   set: 'Set',
   previous: 'Previous',
@@ -343,7 +357,7 @@ export const PROGRAM_COPY = {
    * code could not be loaded (a dropped connection on the gym floor): the button stays, and a tap
    * tries again. No existing line fits: `orderFailed` says a save failed, and nothing was saved.
    */
-  orderOpenFailed: 'Couldn’t open. Try again.',
+  orderOpenFailed: DAY_COPY.openFailed,
   done: DAY_COPY.done,
   switcher: ATHLETE_SWITCHER_LABEL,
   /**
@@ -365,9 +379,12 @@ export const PROGRAM_COPY = {
   /**
    * A future day (look-ahead), placed by the page in place of the read-only notice: v12's words
    * (`index.html:2605`; maintainer, 2026-11-17). A day that has not happened is not a missed one.
+   * `changed`: a workout was moved onto or off this day, so it is not what every such weekday has.
    */
-  comingUp: (athlete: string, day: string) =>
-    `Coming up. This is what ${athlete} has on ${weekdayName(localWeekday(day))}s. You can log it on the day.`,
+  comingUp: (athlete: string, day: string, changed = false) =>
+    changed
+      ? 'Coming up. You can log it on the day.'
+      : `Coming up. This is what ${athlete} has on ${weekdayName(localWeekday(day))}s. You can log it on the day.`,
   /** Every program the athlete is on rests this day. */
   restAll: (day: string) => `Rest day. Nothing is scheduled on ${weekdayName(localWeekday(day))}s.`,
   /** Some programs rest, on a day with two or more. */
@@ -435,6 +452,8 @@ export function refusalCopy(reason: RowRefusal, write: RowWriteKind): RefusalCop
       return { message: NOT_FOUND_COPY, reload: true };
     case ROW_REFUSAL.program_changed:
     case ROW_REFUSAL.slot_taken:
+    // An extra's word, worded by `extraRefusalCopy` and `extraNotDone`; no row write answers it.
+    case ROW_REFUSAL.limit_reached:
       return { message: STALE, reload: true };
   }
 }
@@ -461,6 +480,10 @@ export const EXTRA_COPY = {
   /** A plain ✓ extra, in place of "3 × 15". */
   plain: 'Done',
   add: DAY_COPY.addExtra,
+  /** The day has `MAX_DAY_EXTRAS`: under "+ Add an extra", and what a tap on it says. */
+  full: `No room for another extra: a day holds at most ${MAX_DAY_EXTRAS}. Remove one first.`,
+  /** `limit_reached` in the open sheet, whose page listed fewer. */
+  fullInSheet: `Not added: a day holds at most ${MAX_DAY_EXTRAS} extras. Close this and remove one first.`,
   title: 'Add an extra',
   sub: (name: string, date: string) => `${name} · today, ${date}`,
   changeItem: 'Change item',
@@ -518,6 +541,15 @@ export const EXTRA_COPY = {
     remove: (item: string) => `${item} wasn’t removed.`,
     restore: (item: string) => `${item} isn’t back yet.`,
   },
+  /** `limit_reached`, said on the page. An Undo names the way back only where Add is offered. */
+  notDoneFull: {
+    add: (item: string) =>
+      `${item} wasn’t added: a day holds at most ${MAX_DAY_EXTRAS} extras. Remove one, then add it again.`,
+    restore: (item: string, canAdd: boolean) =>
+      `${item} isn’t back: a day holds at most ${MAX_DAY_EXTRAS} extras.${
+        canAdd ? ' To have it back, remove another, then add it again.' : ''
+      }`,
+  },
   tryAgain: {
     connection: 'Check your connection and try again.',
     wait: 'Wait a moment and try again.',
@@ -534,6 +566,9 @@ export function extraRefusalCopy(reason: RowRefusal, athlete: string): RefusalCo
   if (reason === ROW_REFUSAL.not_scheduled) {
     return { message: EXTRA_COPY.notOnProgram(athlete), reload: true };
   }
+  if (reason === ROW_REFUSAL.limit_reached) {
+    return { message: EXTRA_COPY.fullInSheet, reload: false };
+  }
   return refusalCopy(reason, 'tick');
 }
 
@@ -548,7 +583,12 @@ export function extraNotDone(
   write: ExtraWrite,
   item: string,
   why: { reason: RowRefusal; dropped: boolean },
+  canAdd = true,
 ): RefusalCopy {
+  if (why.reason === ROW_REFUSAL.limit_reached && write !== 'remove') {
+    // No Reload: the refused write has already read the day again.
+    return { message: EXTRA_COPY.notDoneFull[write](item, canAdd), reload: false };
+  }
   const again = why.reason === ROW_REFUSAL.retry || why.reason === ROW_REFUSAL.own_hidden;
   const next = why.dropped ? 'connection' : again ? 'wait' : 'reload';
   return {

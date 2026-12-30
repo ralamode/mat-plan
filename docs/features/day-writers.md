@@ -8,6 +8,7 @@ owns:
   # Beta 1 G1 chunk 2w 2w8: the extras' writes and read.
   - packages/db/scripts/verify/extras.ts
   - packages/db/scripts/concurrency/extras.ts
+  - packages/db/scripts/fill-extras.ts
   # Beta 1 G1 chunk 2w 2w5: a world's moves and weekday periods as rows, for both pages' proofs.
   - packages/db/scripts/verify/move-facts.ts
   # 2w7: a ✓ retried while its set is being changed, on two connections.
@@ -76,7 +77,7 @@ writer's sequence diagram is [architecture.md §2i](../architecture.md), the day
 | `packages/db/src/queries/day/index.ts`                      | The directory's exports. **The package index re-exports only `prescriptionLiveIn` (a public-id read), and `resolveDayPlan` and `ResolvedDayPlan`, by name (E7)**, never `export *`: the other functions take internal ids the caller must already have proved owned.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `packages/db/scripts/verify/day.ts`                         | The lane's `db:verify` proofs: 11b's, then 11c-i's (`verifyAmend`), then Beta 1 G1 chunk 2a's (`verifyStoredOrigins`, invariant 35), then 14a's (`verifyExport`), then `verifyDayPlan`. Its header lists what each step owes. The end-of-proof sweep reads lane A's (f), (g), mismatched-pair, session-type and day-role detectors, and runbook pre-flight (i) (`entriesInAnotherProfilesSession`, shared with `./day-plan.ts`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `packages/db/scripts/verify/day-plan.ts`                    | 12a's proofs (12a-i's fixtures and rules; 12a-ii's replays, `verifyReplays`, and the rules only a replay reaches, `verifyReplayRules`: R2's two halves, the closed-day heading, R4's own-item, key and lowest-set text, one movement twice; mutations 255–259 and 340), and 12b's `prescriptionLiveIn` proof (the end of `verifyRules`): the fixture seeder (direct inserts in reverse order, entries through `logRow` in descending `n`, rising hand-written `created_at`), the exact-id comparison and round trip, and the rules no fixture reaches (ownership (f)/(g)/(h), E2, PREVIOUS, hidden rows, E6, R7, look-ahead, E4).                                                                                                                                                                                                                                                                                                                       |
-| `packages/db/scripts/verify/move-facts.ts`                  | `seedWeekdays`, `seedMoves`: a G1 fixture world's weekday periods and moves by direct insert (no writer makes either yet), for this lane's proofs and `verify/program.ts`'s (invariant 37).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `packages/db/scripts/verify/move-facts.ts`                  | `seedWeekdays`, `seedMoves`: a G1 fixture world's weekday periods and moves by direct insert (chosen states no single write makes), for this lane's proofs and `verify/program.ts`'s (invariant 37).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `packages/db/scripts/verify/fixture-groups.ts`              | The fixture lists the proofs share: `FIXED_WORLD_FIXTURES`, `ARCHIVE_ONLY_FIXTURES` and 12a-ii's `REPLAY_FIXTURES`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `apps/web/lib/dal/day/day.ts`                               | `getDayPlan` (lane E's resolver, handed `CATALOG_LIBRARY` (the library in effect) for the coach label (C32), plus `athletes`, the household's live athletes) and the four row writes, each through `rowScope`'s one scope resolve with `today` as an argument, inside the shared `quietDbErrors`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `apps/web/lib/dal/day/row-scope.ts`                         | `rowScope` (PERF-3 2a): a row write's one household resolve and the athlete it names in it (`isLiveProfile`), else `null` and one `resolve_profile` report; `row-scope.test.ts` over the recording pool.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -436,15 +437,12 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     anchor reads the athlete's schedule facts (`scheduleFacts`, `queries/program/schedule-facts.ts`,
     [program-writers.md](./program-writers.md) invariant 28) beside the week's slots, and the
     contract's `scheduleKeys` answers `moved`, `movedAway`, `canMoveBack` and `occurrences` from them.
-    - **The week's slots stay the list of what is due at home**, because the ✓ still checks them
-      (`isScheduledOn`): the page never lists by one rule what the writer takes by another. A
-      workout moved away is taken off that list; a moved-in one follows its program's slots, in
+    - **The week's slots stay the list of what is due at home**, and the page and the ✓ judge a move
+      by one rule over one read (`workoutDueOn`, `scheduleFacts`; invariant 40). A workout moved away is taken off that list; a moved-in one follows its program's slots, in
       `occurrencesOn`'s order, under its own slot's label on that weekday or none.
     - `movedAway` is on every day (`[]` for none); `occurrences` only from yesterday to the end of
       the look-ahead, where a card can open Move day.
     - `canMoveBack` and `occurrences` are judged against **today**, never the open day.
-    - ⚠️ **The ✓ does not know of moves yet**: `workout_moves` has no writer, and 2w6 brings the
-      writer and the move-aware ✓ together. Until then a planted move is listed and its ✓ refused.
     - `db:verify`: `verifyMoves` (every pending day fixture, less extras) and `verifyMoveRules`.
       Mutations 966 to 976 and 978 to 982.
 
@@ -460,12 +458,14 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       for an athlete not on the program at all (K12: one predicate, one code). Un-tick and Change
       still check the week slot only (`isScheduledOn`); until Change days (2w9) every row is all
       seven, so no day can tell them apart.
-    - **The lock domain:** `openProfile`, step 1 of the ✓, un-tick, re-tick, Change and the three extras writes (invariant 39), sets
+    - **The lock domain:** `openProfile`, step 1 of the ✓, un-tick, re-tick, Change and an extra's Remove (invariant 39), sets
       `lock_timeout` and takes the profile row `FOR SHARE`, before any entry lock (profile before
       entries, `clearDay`'s and the erasure's order). A schedule write (`lockAthletes`, `FOR NO KEY
 UPDATE`) and a row write for one athlete never interleave; two row writes don't wait on each
       other's profile lock (on the same entry they still can). ⚠️ The bound covers every later wait in the transaction: a ✓ behind another phone's
       un-tick of the same row now throws 55P03 past `LOCK_TIMEOUT` (5 s) instead of waiting.
+      **Add an extra and its Undo take it `FOR NO KEY UPDATE`** (`openProfileExclusive`, over `lockProfileExclusive`, which Restore all takes too): they count
+      the day's extras before they write, so they wait on every other row write for the athlete, and it on them.
     - `db:verify` proves the read, the ✓'s refusal, Put on's dates and the lock (mode, order and
       timeout, from source). Mutations 1110 to 1118.
 
@@ -485,7 +485,7 @@ same way, except:
   so 40.12345 answers 40.123, where the fake answers what was typed.
 - The writer's "on the program that day" check (step 8) reads `program_assignments` through
   `onProgramOn` (`assignmentOnDay`); the fake reads it from the fixture. The resolver's `onProgram`
-  reads the same conjunct. Step 8b (a weekday in effect, invariant 38) reads the dated weekday rows.
+  reads the same conjunct. Step 8b (due that day, invariants 38 and 40) reads the dated weekday rows and the moves.
   ⚠️ The fake answers a ✓ on a workout its day does not list `program_changed`, the writer answers a
   weekday not in effect `not_scheduled`. No case reaches that day until Change days (2w9) writes fewer
   than seven rows, so the parity is owed there, with the `dated-weekdays` capability (plan D5).
@@ -524,20 +524,48 @@ same way, except:
     on this day with no session, no prescription and no `kind`. The day's read, the replay, Remove
     and Undo all go through it, so none can reach a program row or a sibling's entry.
     - **The refusal order is the fake's:** athlete, day (today only for Add; today or yesterday for
-      Remove and Undo), replay, item, amount, on a program that day.
+      Remove and Undo), replay, item, amount, on a program that day, room for one more.
+    - 🔴 **An athlete has at most `MAX_DAY_EXTRAS` (70) live extras in a day**, refused as
+      `limit_reached`. Three writes can add one, and each counts with `roomForExtras` under the
+      athlete's exclusive lock: Add, Undo, and Restore all (`restoreClear`, which brings back what fits:
+      [delete-and-restore.md](./delete-and-restore.md)). A new write that puts an extra on a day does
+      the same, or two phones pass the limit together. A replay is answered before the count, so a retry
+      of the 70th is never refused. All three lock through `lockProfileExclusive` (`ownership.ts`), which
+      bounds the wait (mutation 1129). Mutations 1122 to 1125; the locks are pinned from source, and raced
+      on two connections (1126 to 1128), each write against its own kind: against an Add, whose lock is
+      exclusive, a write that had lost its own would still wait.
     - **What a type takes is `extraAmountFits`** (`packages/shared`), which holds a quantity to its
       unit's ceiling as a ✓ is. A distance or a count is in the item's own unit;
       a count whose item has none is in `count`, and **a distance whose item has none takes a plain ✓
       only**. No library item measured by distance has a unit today, so the sheet shows no distance
       field until the maintainer says where the unit comes from (board `feat-extras-1`).
-    - **Two sends of one `clientId` at once** store one extra and both answer it: proved on two
-      connections in `scripts/concurrency/extras.ts` (mutation 1079). The rest is in
+    - **Two sends of one `clientId` at once** store one extra and both answer it: the second waits on
+      the athlete, then is a replay. Sent for two athletes, they meet on the id itself, and the second
+      is `not_found` (mutation 1079). Both are proved on two connections in `scripts/concurrency/extras.ts`. The rest is in
       `verify/extras.ts` (mutations 1071–1075, 1077 and 1078; 1070 fails
       first in `verify/day-plan.ts`, 1076 in `verify/day.ts`'s lock proof).
     - **A removed extra stays hidden** and is not reused by a later Add.
     - **An extra cleared with its day is not Undo's to restore** (`not_found`, to a Remove too): only
       that clear's own Restore all brings it back, so an old Undo on another phone cannot undo part
       of a clear. Proved in `verifyExtrasOnAClearedDay` (mutations 1120 and 1121).
+
+40. 🔴 **A set is logged where its workout is due, moves included** (Beta 1 G1 chunk 2w 2w6; spec P2,
+    K12). The writer of moves is lane P's `moveWorkout`
+    ([program-writers.md](./program-writers.md) invariant 30).
+    - **The ✓ asks one question**, `isDueThatDay`: `workoutDueOn` over the athlete's `scheduleFacts`,
+      read under the profile lock. The day a workout was moved to is due; the day it left is not.
+      This replaces steps 7, 8 and 8b as the test; on a no they still pick the word, in their
+      old order (`not_scheduled`, `program_changed`, `not_scheduled`).
+    - **Un-tick and Change ask a wider one**, `isScheduledOn`: the workout's week has it on that
+      weekday, **or** this athlete's active move lands it there. It reads neither the assignment nor
+      their weekdays, so a set already logged stays correctable after Take off or a week edit.
+    - A re-tick checks no schedule. An un-ticked set counts as started, so its workout cannot be moved
+      away under it; Change days (2w9) owes the check.
+    - ⚠️ **An accepted limit:** Restore all asks no schedule either. Clear a day, move its workout away, then
+      Restore all: the sets are back on a day the workout has left, and it is due again on its new day.
+      If that day held it only by a move since undone, those sets can be cleared again but not corrected.
+    - `db:verify`: `scripts/verify/move-workout.ts`. Two connections:
+      `scripts/concurrency/moves.ts`, a ✓ and a move home in both orders. Mutations 1162 and 1163.
 
 ## Changing it
 

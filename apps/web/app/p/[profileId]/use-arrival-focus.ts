@@ -6,7 +6,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from '
 import { INITIAL_ACTION_STATE, type ActionState } from './action-state';
 
 /** Nothing on the page has focus: a pending submit was disabled, or a tap focused nothing (iOS). */
-export function focusIsLost(): boolean {
+function focusIsLost(): boolean {
   const active = document.activeElement;
   return !active || active === document.body;
 }
@@ -131,6 +131,7 @@ export function useArrivalFocus(
 /**
  * A refusal that arrived with nothing left to show: the parent corrected every field it names (or
  * edited the name past the duplicate) while it was on its way. The caller then says it was not saved.
+ * The forms lock their fields while it is, so only a keyboard's late composition can still do that.
  *
  * Decided once per answer, during render, so the line lands in the same commit as the answer. Never
  * for the answer the page arrived with, which was on screen before it loaded. An error the parent

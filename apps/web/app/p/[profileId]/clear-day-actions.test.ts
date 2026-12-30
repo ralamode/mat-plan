@@ -221,6 +221,7 @@ describe('restoreClearAction (V1-9b B1-2)', () => {
   it.each([
     ['a partial restore', { restored: 1, keptHidden: 1 }],
     ['none came back: every place was retaken', { restored: 0, keptHidden: 2 }],
+    ['extras the day had no room for', { restored: 3, keptHidden: 0, pastLimit: 2 }],
     [
       'nothing left to restore (a replay, or another phone got there first)',
       { restored: 0, keptHidden: 0 },

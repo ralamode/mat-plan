@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { supervisionSchema } from '../catalog/vocabulary';
 import { isoDaySchema } from '../date';
 import { keyBySelf } from '../enums';
-import { hiddenAtSchema } from '../hide';
+import { DAY_FINAL, hiddenAtSchema } from '../hide';
 import {
   movementLabelSchema,
   TRACKING_TYPE,
@@ -654,7 +654,10 @@ export const rowAmendSchema = z.object({
 });
 export type RowAmend = z.infer<typeof rowAmendSchema>;
 
-/** Why a row write did not happen. Typed, never thrown. */
+/**
+ * Why a row write did not happen. Typed, never thrown. `limit_reached` is `addExtra`'s and
+ * `restoreExtra`'s alone: the day already has `MAX_DAY_EXTRAS`.
+ */
 export const ROW_REFUSALS = [
   'program_changed',
   'not_scheduled',
@@ -662,6 +665,7 @@ export const ROW_REFUSALS = [
   'bad_value',
   'slot_taken',
   'own_hidden',
+  'limit_reached',
   'not_found',
   'retry',
 ] as const;
@@ -687,6 +691,7 @@ export const rowResultSchema = z.discriminatedUnion('ok', [
     values: rowValuesSchema,
     hiddenAt: hiddenAtSchema.optional(),
     applied: z.literal(false).optional(),
+    ...DAY_FINAL,
   }),
   z.object({ ok: z.literal(false), reason: rowRefusalSchema }),
 ]);

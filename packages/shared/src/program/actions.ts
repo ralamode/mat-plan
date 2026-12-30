@@ -193,7 +193,8 @@ export type ProgramResult<T extends object = object> =
  * - **No session answers `not_found`**, the same answer as an id from another household and an id
  *   that does not exist. A caller must not be able to tell the three apart (ADR 0006: 404, never
  *   403), so there is no "signed out" or "forbidden" member in any refusal list, and none may be
- *   added for this.
+ *   added for this. A caller who IS in the group and may not make the write is another case: the
+ *   action's own result answers `not_owner` (`../caller-words`), never the transport.
  * - **Over the rate limit answers `retry`.** The limit is checked before the input is parsed and
  *   before anything is read or written, so nothing happened and the same `clientId` may be sent
  *   again.

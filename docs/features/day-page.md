@@ -4,6 +4,10 @@ owns:
   - apps/web/components/day/
   - apps/web/app/p/[profileId]/live-day-screen.tsx
   - apps/web/e2e/day-page.spec.ts
+  # Beta 1 G1 chunk 2w 2w6: the one file that joins the day screen to the builder's Move day sheet.
+  - apps/web/app/p/[profileId]/move-day-control.tsx
+  - apps/web/app/p/[profileId]/move-day-control.test.tsx
+  - apps/web/app/p/[profileId]/move-day-loading.test.tsx
   - apps/web/e2e/extras.spec.ts
 ---
 
@@ -67,6 +71,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
 | `apps/web/components/day/athlete-switcher.tsx`     | The household's athletes as first-name pills under the `<h1>`; a switch opens that athlete's today; hidden only when no one else is listed. Server-safe (no state), imports nothing heavy (the label is `ATHLETE_SWITCHER_LABEL`, not `PROGRAM_COPY`). `AthleteSwitcherLinks` is the row; `AthleteSwitcher` (a `DayPlan`) and `RememberedSwitcher` (the rail's memory) are its adapters, so the skeleton and the page cannot draw different rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `apps/web/components/layout/nav-rail-memory.tsx`   | Client. The switcher row in `[profileId]/loading.tsx` below `lg`, drawn from the nav rail's tab memory through its one trust rule (`useRememberedAthletes()`), so a switch does not move the day nav at 390px. Only when the pathname is the athlete's day page (the fallback also serves `/edit` and `/routine`); otherwise, and on a server render, the 44px placeholder bar. Also `DayNavTodayRowSkeleton`: the Today row's bar on a URL with one `d` (invariant 28); here, not a sibling file, for the bundle reason in its header. Also `FrameForRoute`: `app/p/loading.tsx` renders `[profileId]/loading.tsx` on any path under `/p` but `/p` itself, because Next streams that outer file on some navigations into an athlete (at `lg`, Settings → Rename, in most runs; at 820px now and then).                                                                                                                                                                                                                                                                                          |
 | `apps/web/components/day/program-line.tsx`         | Renders on the server. With `programHrefFor` (15c, D49): a muted "Programs:" label, then an unlabelled `ul` of links, each "Name ›" with the "›" hidden, no commas, in one wrapping row with the label so a wrapped name comes back under it (`PROGRAM_NAME_LINK_CLASS` in `lib/constants.ts`: no underline until hover because the "›" marks the link; `min-h-11`/`min-w-11` load-bearing). Without it, the sentence "Programs: A, B". Program order's button half is mounted whenever `reorderPrograms` is supplied; its button shows only when the day has two programs, is writable, and two or more programs **stay** past today (`programsByStay`, D47).                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `apps/web/components/day/load-on-demand.ts`        | Code the day page fetches only once it can be used: `loadOnce` (one load per document, a failure retried), `whenIdle`, `within` (`SHEET_WAIT_MS`), and `watchForMoveOn`. Program order, Add an extra and Move day use it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `apps/web/components/day/program-order-button.tsx` | `ProgramOrderButton` (client): loads the dialog with its own `import()` (15c follow-up), prefetched on idle while `canOrder` and on the button's pointerdown/focus, and **latched**: once opened it stays mounted whatever `canOrder` does, so an open dialog is never unmounted by a re-read. A failed chunk load is caught (never `error.tsx`): the button stays, with `orderOpenFailed` under it. `aria-busy` while a tap waits for the chunk, and a tap whose chunk lands after a re-read hid the button does not open. The dialog's own history entry is read once, on mount: mounting onto it while usable loads the dialog at once, so the sheet's cross-route restore still runs (a failed load there is silent); a later `canOrder` flip never reopens it. `program-order-id.ts` holds the sheet id, so nothing imports the dialog eagerly.                                                                                                                                                                                                                                             |
 | `apps/web/components/day/program-order-dialog.tsx` | The dialog (client code, loaded on demand): ↑ ↓ per program that stays; a program ending today is listed below them under a note, with no number and no arrows, and is not counted in "N of M" (D47); each tap saves the whole order, the ending ones last; taps during a save are sent together, and the page's older order cannot undo them; a failure restores the last saved order; focus stays on the arrow tapped, or goes to Done when that arrow is gone; each announcement is a new node (`Sheet`'s `statusKey`). When nothing stays (off every program, or all ending today) one sentence, `orderEmpty` or `orderAllEnding`, replaces the explainer and both lists, describes Done, wins over the error line, and is announced when it changes while open, even if this change moved the focus to Done (which it describes). A save that settles keeps only programs the page still has, so a re-read that emptied the list shows the sentence. It passes `reopenFromHistory={canOrder}`, so Forward never reopens it once its button is hidden (the sheet bounces the entry instead). |
 | `apps/web/components/day/not-on-a-program.tsx`     | "Not on a program." / "on this day" / "Starts on a program tomorrow." (today only, `startsTomorrow`; D46). The Programs link for a live athlete, on any day (`programsHref`, step 15; maintainer, 2026-11-19).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -527,12 +532,25 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     (invariant 31).
 
 29. 🔴 **A moved workout says where it went, and Move day keeps its place** (Beta 1 P4, crossing 1;
-    chunk 3a L1-3, [plan](../plans/beta1-g1-3a-day-page.md)). Each piece shows only when its read
-    key or slot is there, so today's live page is unchanged until `moveWorkout`'s integration PR:
+    chunk 3a L1-3, [plan](../plans/beta1-g1-3a-day-page.md)). Live since chunk 2w
+    2w6. Each piece shows only when its read key or slot is there:
+    - **`DayWithMoves`** (`app/p/[profileId]/move-day-control.tsx`) wraps `LiveDayScreen` with one Move day
+      sheet for the day, so a card that leaves with the re-read takes neither the sheet nor its focus
+      with it. The control shows for an athlete who is not archived, on a day whose read lists
+      `occurrences`, and only for a workout some day in reach does not already have, on a program that does
+      not end today (`offersMove`): the write refuses a day past the program's last one.
+    - **The sheet's code never loads with the page** (`moveDaySheet`; PERF-1): on idle once
+      a card offers Move day, or at the tap. ⚠️ Import `MoveDaySheet` there by type or `import()` only.
+      A tap before it lands says "Opening…" and keeps focus; a tap or focus elsewhere ends the wait (a
+      scroll does not), and only the latest tap opens or speaks. A failure, or `SHEET_WAIT_MS`, is a line
+      BESIDE the button, inside the card's 44px line, so no row moves under a thumb (at 200% text on a
+      360px phone it wraps, and they do).
+      ⚠️ A day before yesterday shows no card for a workout nobody started, so a workout missed two
+      to seven days ago cannot be moved from any screen yet (P3's missed-workout sheet owes it).
     - **The old day** lists `DayPlan.movedAway` above the rest line and the cards, in ONE notice box
       (`MovedAwayNotice`), and a program with a move away is not resting: no "Rest day", "No
-      workouts logged" or "Coming up" beside it (`day-notices.ts`). The reason waits for the
-      shared reason labels (`owed.test.ts`); who moved it is never shown.
+      workouts logged" or "Coming up" beside it (`day-notices.ts`). The line ends with the
+      reason when there is one (`MOVE_REASON_LABELS`), as the new day's does; who moved it is never shown.
     - **The new day:** "Moved here from …" names the workout's own day (`firstDueDay`), never a
       chained move's middle day (`fromDay`), whose page lists nothing about it. The page says it
       (`movedHere`), and the old day's "moved to" line and its Go to link, with `dayOnPage`
@@ -554,7 +572,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       refresh; a plain one never to a past day, past the horizon, or outside the missed-move window.
       A Move back keeps one `clientId` across a dropped attempt, whose sentence is announced with
       focus left on the button; every other answer takes the button away and focuses the line.
-      No timer; it goes when the day changes or the next move replaces it; no button on a read-only day.
+      No timer; it goes when the day changes or the next move replaces it; a day ahead takes no ✓ and still offers it.
       `DAY_COPY.moveLine` takes ISO days and `today` and says them itself, as the program page's
       lines do: "on" before a date only ("is back today"), "set for" a day a workout keeps. A day
       before today has its own words ("was moved back to yesterday", "stays on yesterday"): a missed
@@ -621,6 +639,11 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       `setTimeout(0)` after the close: for that tick the new extra is listed beside the old Undo,
       under the closing sheet. A test waits for focus on the new card, never for the list
       ([lessons](../lessons.md) → Vitest / RTL).
+    - **On a full day (`MAX_DAY_EXTRAS` listed) Add stays**, described by the line under it that says so:
+      hiding it would close an open sheet when another phone adds the last one. A tap says the line and
+      reads the day again. Refused in the sheet or on an Undo (`limit_reached`), the words come with no
+      Reload, because the action has already re-read the day, and the Undo keeps its button: there may be room
+      later. An Undo's words name adding it again only where Add is offered.
     - **Yesterday's limit is said at the button:** where `whyYesterday` shows, each Remove is
       described by it (Q8; panel U3-S1').
 
@@ -736,6 +759,37 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       `row-values.test.ts` "the copy from the set before"; on the live page, with the writer's copy
       and a reload, `e2e/day-page.spec.ts` "Copied reps and held numbers on real data" (chunk 3a
       L1-e, slice 1), which also walks L5's held number across a reload.
+
+33. 🔴 **What a person does before the page's scripts arrive is kept** (`lib/early-tap.ts`,
+    `use-early-input.ts`). The served page shows every ✓ and field before React can answer them:
+    about 1.7 s on a slow network with the scripts not cached, as after a release.
+    - **A ✓:** an inline script in the root layout (nonced; it runs before any chunk) marks an
+      un-ticked ✓ with `data-early-tap`, which draws a pending ✓'s dashes, **never the `done`
+      fill**. The row takes the mark over in its first layout effect and sends an ordinary
+      `pressEarly`, so refusals are the usual ones. More early taps on that ✓ change nothing, and a
+      logged row's ✓ is never marked: an early tap cannot un-tick.
+    - 🔴 **A tap made before the row took over, but delivered after, is ignored by its stamp**
+      (`holdEarly`): hydration can hold the browser up for a second, and a repeat tap would un-tick
+      the set just logged. The tap that itself made React hydrate the row is one of these, so it is
+      sent in page order with the rest.
+    - 🔴 **Typing in the row after its early ✓ calls the ✓ off**, since hydration can land after the
+      "3" of "35". The number stays, and the person taps ✓ again.
+    - 🔴 **A number:** React leaves typed text in the field when it hydrates, but the row's state
+      starts from its defaults, so the next render would wipe it and the next ✓ log the
+      prescription's load. Each row copies its fields in at mount, tapped or not, **before** any
+      kept ✓ is sent.
+    - **Sent one row at a time, each from a new task**, after the row before has rendered: an empty
+      reps field copies that row (invariant 32). Not a microtask, which could run between React's two
+      click listeners for the tap that hydrated the row; `holdEarly` guards that case too.
+    - **Known limit:** a tap on another set made while the page is starting, and delivered before the
+      kept ✓s are sent, goes before them, so an empty reps field may take the prescription's reps,
+      not an earlier kept set's. Never a load.
+    - **After ten seconds with no scripts the mark goes**, so a page that never finishes loading
+      does not look as if it is sending. That tap is not sent later.
+    - A kept ✓ never moves focus, and a refused number takes it only from the page or its own row.
+    - Tests: `early-tap.test.tsx` (the server's HTML, the real script, then `hydrateRoot`); the real
+      nonce, chunks held back, and a reload: `e2e/day-page.spec.ts` "a ✓ tapped before the page’s
+      scripts arrive waits, then saves".
 
 ## Recorded differences from the prototype (v12)
 

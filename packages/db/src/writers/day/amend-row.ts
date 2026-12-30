@@ -75,11 +75,12 @@ export async function amendRow(
     // 3 — the window, from the entry's own day; an archived athlete's day is read-only.
     if (!rowDayOpen(entry.day, args.today, profile.archivedAt)) refuse(ROW_REFUSAL.closed_day);
 
-    // 4 — the workout. A purged one (`ON DELETE SET NULL`) is off the week, as `untickRow` has it.
+    // 4 — the workout, on its week that day or moved there (`isScheduledOn`). A purged one
+    //     (`ON DELETE SET NULL`) is off the week, as `untickRow` has it.
     if (entry.workoutId === null) refuse(ROW_REFUSAL.not_scheduled);
     const workout = await rowWorkout(tx, profile.id, scope, { id: entry.workoutId });
     if (!workout) refuse(ROW_REFUSAL.not_found);
-    if (!(await isScheduledOn(tx, workout.blockId, workout.id, entry.day))) {
+    if (!(await isScheduledOn(tx, profile.id, workout.blockId, workout.id, entry.day))) {
       refuse(ROW_REFUSAL.not_scheduled);
     }
     if (!workout.live) refuse(ROW_REFUSAL.program_changed);

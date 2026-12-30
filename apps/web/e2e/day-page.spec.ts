@@ -30,6 +30,7 @@ import {
   ROUTINE_COPY,
   SAVE_FAILED,
 } from '../lib/constants';
+import { EARLY_TAP_ATTRIBUTE } from '../lib/early-tap';
 import { LIFE_ACTIVITIES } from '../lib/life/life-activities';
 
 import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
@@ -171,6 +172,43 @@ test.describe('Morning habits rows', () => {
         'true',
       );
     }
+  });
+
+  /**
+   * Day-page.md invariant 33. The chunks are held, not aborted: the page is on screen with React
+   * absent, as on a slow network after a release, and then it arrives. Only here does the inline
+   * script run under the real CSP and nonce.
+   */
+  test('a ✓ tapped before the page’s scripts arrive waits, then saves', async ({ page }) => {
+    test.setTimeout(60_000);
+    const box = tick(page, ROWS.check);
+    await page.goto(routeFor(logDay()));
+    await expectHydrated(page);
+    if ((await box.getAttribute('aria-pressed')) === 'true') {
+      await box.click();
+      await settled(box, false);
+    }
+
+    let release = () => {};
+    const released = new Promise<void>((done) => (release = done));
+    await page.route('**/_next/static/chunks/**/*.js', async (route) => {
+      await released;
+      await route.continue();
+    });
+    await page.goto(routeFor(logDay()), { waitUntil: 'commit' });
+    await box.click();
+    await expect(box, 'the tap shows at once').toHaveAttribute(EARLY_TAP_ATTRIBUTE, '');
+    await expect(box, 'never as logged: nothing is sent yet').toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    release();
+    await settled(box, true);
+    await expect(box).not.toHaveAttribute(EARLY_TAP_ATTRIBUTE, '');
+
+    await page.unrouteAll({ behavior: 'wait' });
+    await page.reload();
+    await expect(box, 'the early ✓ was stored').toHaveAttribute('aria-pressed', 'true');
   });
 
   test('a ✓ in flight when the parent switches athlete is logged when they come back', async ({
@@ -419,6 +457,38 @@ test('tomorrow is look-ahead: Coming up, no ✓, no Bodyweight', async ({ page }
   await expect(page.getByText(CLOSED_DAY_NOTICE)).toHaveCount(0);
   await expect(ticks(page)).toHaveCount(0);
   await expect(bodyweightSection(page)).toHaveCount(0);
+});
+
+// The two round trips of a move, on a real page: the card leaves with the re-read, focus lands on the
+// line that says so, and Move back brings the card home, so the day is left as it was. Which day it can
+// go to and what each answer says are proven lower (`move-day-model.test.ts`, the case table).
+test('a workout moves to another day from its card, and Move back brings it home', async ({
+  page,
+}) => {
+  // The seeded week has nothing on a Sunday; a workout ahead is never started, so it can move.
+  const tomorrow = addDays(today(), 1);
+  const day = localWeekday(tomorrow) === 0 ? addDays(tomorrow, 1) : tomorrow;
+  await page.goto(`${SEED_PROFILE_ROUTE}?d=${day}`);
+  await expectHydrated(page);
+  const open = page.getByRole('button', { name: /^Move day: / }).first();
+  const label = (await open.getAttribute('aria-label'))!;
+  const card = page.getByRole('button', { name: label, exact: true });
+  await expect(card).toHaveCount(1);
+  await card.click();
+  const sheet = page.getByRole('dialog');
+  // The days come first in the sheet, the reasons after.
+  await sheet.getByRole('radio').first().check();
+  await sheet.getByRole('button', { name: /^Move to / }).click();
+
+  await expect(sheet).toHaveCount(0);
+  const back = page.getByRole('button', { name: /^Move back to / });
+  await expect(back).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('group').filter({ has: back })).toBeFocused();
+
+  await back.click();
+  await expect(card).toBeVisible();
+  await expect(back).toHaveCount(0);
 });
 
 test('more than the look-ahead ahead renders today', async ({ page }) => {

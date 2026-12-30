@@ -26,13 +26,13 @@ import { cn } from '@/lib/utils';
  * on that screen. The drift PRIV-2 feared is guarded instead by `e2e/a11y.spec.ts`, which asserts
  * the `contentinfo` count per route.
  *
- * Two items, because `/privacy` is the SECOND room a stranger can walk into: someone arriving from a
- * consent screen with no idea what this app is needs a way to the landing. ⚠️ The precedent cited
+ * Two items (one on household setup, below), because `/privacy` is the SECOND room a stranger can
+ * walk into: someone arriving from a consent screen with no idea what this app is needs a way to the landing. ⚠️ The precedent cited
  * here was the gate page's own way-back link (`GATE_COPY.back` — "the one room a stranger can walk
  * into needs an exit"), which `1d` deletes; the rule outlives it, and the sign-in screen now applies
  * it directly by carrying its own mark and privacy link while this footer hides itself there.
  *
- * A `<ul>` of two `<li>`s and **no `<nav>`**: one `contentinfo` landmark is enough, and a second
+ * A `<ul>` and **no `<nav>`**: one `contentinfo` landmark is enough, and a second
  * unlabeled landmark is what axe's `landmark-unique` complains about. Preflight's `list-style: none`
  * is CORRECT here — this is a chrome link row, not prose. (That it must be undone for the notice's
  * lists and kept for this one is why `notice-article.tsx` sets classes per block.)
@@ -58,14 +58,17 @@ import { cn } from '@/lib/utils';
  * instead of overflowing. `min-h-11` on each link is the gate's pattern, and the footer sits OUTSIDE
  * `<main>`, so the a11y spec's `expectLinkTapTargets` counts are untouched.
  *
- * `privacyInNewTab`: the notice opens in a new tab and says so, for a page where leaving loses what
- * was typed (household setup). By the same arithmetic the longer label is ~233px, so the row is ~311px
- * of the 328: still one line at 360px, and `flex-wrap` stacks it where it doesn't fit.
+ * `leavingLosesTyping`: for a page where leaving loses what was typed (household setup), nothing
+ * here leaves the page. The home link is dropped _(maintainer, 2026-12-29)_: `/` is the public
+ * landing for every caller, signed in or not, and coming back to setup showed the default group
+ * name and an unticked 13+ box. The notice opens in a new tab and says so; at ~233px it fits one
+ * line at 360px. The footer stays for that one link, though setup's own text links the notice too,
+ * so every app screen keeps its `contentinfo`.
  */
 export function SiteFooter({
   inShell = false,
-  privacyInNewTab = false,
-}: { inShell?: boolean; privacyInNewTab?: boolean } = {}) {
+  leavingLosesTyping = false,
+}: { inShell?: boolean; leavingLosesTyping?: boolean } = {}) {
   const pathname = usePathname();
   // ✅ **The `/sign-in` suppression is GONE at `UI-5`, and `usePathname()` is still here.** The
   // suppression existed because the ROOT LAYOUT rendered this footer on every route, including the
@@ -79,17 +82,19 @@ export function SiteFooter({
   // reason this is a client component: a server-rendered pathname is stale after a soft nav, which
   // is the bug `1d` found here.
 
-  const items = [
-    { href: '/', label: FOOTER_COPY.home },
-    privacyInNewTab
-      ? {
+  const items = leavingLosesTyping
+    ? [
+        {
           href: PRIVACY_PATH,
           label: opensInNewTab(FOOTER_COPY.privacy),
           target: '_blank',
           rel: 'noopener',
-        }
-      : { href: PRIVACY_PATH, label: FOOTER_COPY.privacy },
-  ];
+        },
+      ]
+    : [
+        { href: '/', label: FOOTER_COPY.home },
+        { href: PRIVACY_PATH, label: FOOTER_COPY.privacy },
+      ];
 
   return (
     <footer
