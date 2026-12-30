@@ -102,8 +102,8 @@ function reportClerkUnavailable(): void {
 
 /**
  * How long setup waits for Clerk. Clerk's SDK sets no limit and takes no abort signal, so a stalled
- * read lasts until Node's own `fetch` gives up, in minutes, and `/p` stays on its loading state,
- * Sign out included, until then.
+ * read lasts until Node's own `fetch` gives up, in minutes. Without this limit `/p` would stay on its
+ * loading state, Sign out included, until then.
  */
 const CLERK_READ_LIMIT_MS = 5_000;
 
@@ -113,6 +113,7 @@ const CLERK_READ_LIMIT_MS = 5_000;
  */
 async function withinClerkLimit<T>(read: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const deadline = new AbortController();
+  const answer = read(deadline.signal);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
@@ -121,7 +122,7 @@ async function withinClerkLimit<T>(read: (signal: AbortSignal) => Promise<T>): P
     }, CLERK_READ_LIMIT_MS);
   });
   try {
-    return await Promise.race([read(deadline.signal), limit]);
+    return await Promise.race([answer, limit]);
   } finally {
     clearTimeout(timer);
   }
