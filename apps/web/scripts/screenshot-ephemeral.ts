@@ -442,6 +442,9 @@ const STATES = {
   // `sheet-` state, so a viewport shot); and the first extra removed, Undo as the list's last item.
   // Interaction-only: both exist only after taps on the preview's in-memory fake.
   'sheet-add-extra': null,
+  // The same sheet for an item measured by distance: a number and its unit, and the number alone, refused.
+  'sheet-add-distance': null,
+  'sheet-add-distance-no-unit': null,
   'day-extra-undo': null,
   // The limit of 70 extras a day, on the seeded athlete's Today: a full day (the line under "+ Add an
   // extra"); an Undo refused for want of room (seeded three past the limit, so the one each width removes
@@ -818,6 +821,19 @@ async function holdLastSetTick(page: Page, state = 'day-set-saving') {
   // its count (PERF-3 1b) is in the shot with the card, which sits a screen below it at most.
   await card.evaluate((el) => el.closest('section')?.scrollIntoView({ block: 'start' }));
   return last;
+}
+
+/** "Add an extra", its details open on an item measured by distance, 2.5 typed and no unit picked. */
+async function openDistanceExtra(page: Page) {
+  await page.getByRole('button', { name: EXTRA_COPY.add, exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: EXTRA_COPY.title });
+  await dialog.getByRole('searchbox').fill('Sprints');
+  await dialog
+    .getByRole('button', { name: /^Sprints\b/ })
+    .first()
+    .click();
+  await dialog.getByLabel(EXTRA_COPY.distance).fill('2.5');
+  return dialog;
 }
 
 const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = {
@@ -1349,6 +1365,15 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await dialog.getByRole('searchbox').fill(item);
     await dialog.getByRole('button', { name: item }).first().click();
     await dialog.getByRole('heading', { level: 3, name: item }).waitFor();
+  },
+  'sheet-add-distance': async (page) => {
+    const dialog = await openDistanceExtra(page);
+    await dialog.getByLabel(EXTRA_COPY.unit, { exact: true }).selectOption('mi');
+  },
+  'sheet-add-distance-no-unit': async (page) => {
+    const dialog = await openDistanceExtra(page);
+    await dialog.getByRole('button', { name: EXTRA_COPY.submit, exact: true }).click();
+    await dialog.getByText(EXTRA_COPY.err.unit, { exact: true }).first().waitFor();
   },
   'day-extra-undo': async (page) => {
     const extras = page.getByRole('region', { name: EXTRA_COPY.heading });

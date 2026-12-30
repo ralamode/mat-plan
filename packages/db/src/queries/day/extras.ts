@@ -1,4 +1,5 @@
 import {
+  type AddExtra,
   extraAmountFits,
   extraUnit,
   HIDE_REASON,
@@ -139,8 +140,8 @@ export async function roomForExtras(
 
 // ── The write rule ───────────────────────────────────────────────────────────────────────────────
 
-/** Both of an extra's numbers, as `addExtra` sends them (`SETS_WITH_AMOUNT`: both or neither). */
-export type SentExtra = { sets?: number; amount?: number };
+/** An extra's numbers as `addExtra` sends them: both or neither (`SETS_WITH_AMOUNT`), and a distance's unit. */
+export type SentExtra = Pick<AddExtra, 'sets' | 'amount' | 'unit'>;
 
 /** A set row as the extra writer stores it: reps, or one quantity in its type's slot. */
 export type ExtraSetRow = {
@@ -158,31 +159,28 @@ export type ExtraSetRow = {
  * | `reps`        | whole reps, 1–`MAX_REPS_PER_SET`        | `reps` on each set                |
  * | `weight_reps` | the same (never a load)                 | `reps` on each set                |
  * | `time_sets`   | seconds                                 | a `sec` quantity on each set      |
- * | `distance`    | a distance in the item's own unit       | that quantity on each set         |
+ * | `distance`    | a distance and its unit                 | that quantity on each set         |
  * | `duration`    | seconds, `sets: 1`                      | one `sec` quantity                |
- * | `count`       | a whole count, `sets: 1`                | one quantity, in the item's unit or `count` |
+ * | `count`       | a whole count, `sets: 1`                | one `count` quantity              |
  *
  * A quantity is in its type's slot (`TRACKING_TYPE_FIELDS`), so the export and every set reader
  * find it where a ✓ puts it. A `duration` extra is in `sec`, not the `min` a program row logs in
- * (`dayExtraSchema`'s table): the quantity carries its unit, so nothing reads one as the other. A
- * count whose item has no unit is stored in `count`; a distance with none takes no number.
+ * (`dayExtraSchema`'s table): the quantity carries its unit, so nothing reads one as the other.
+ * ⚠️ The item's own unit (`movements.unit_default`) is never read: a distance is stored in the unit
+ * the person picked, and a count as a count.
  *
  * Which numbers a type takes is `extraAmountFits` (`packages/shared`), the rule the day fake and the
- * form read too. Nothing sent is a plain ✓ on any type: one set with no number. A distance needs its item to
- * have a unit (`movements.unit_default`), or there is none to store it in.
+ * form read too. Nothing sent is a plain ✓ on any type: one set with no number.
  */
-export function extraSetRows(
-  item: { trackingType: TrackingType; unit: Unit | null },
-  sent: SentExtra,
-): ExtraSetRow[] | null {
+export function extraSetRows(type: TrackingType, sent: SentExtra): ExtraSetRow[] | null {
   if (sent.sets === undefined || sent.amount === undefined) return [{ quantities: [] }];
   const { sets, amount } = sent;
-  if (!extraAmountFits(item, sets, amount)) return null;
+  if (!extraAmountFits(type, { sets, amount, unit: sent.unit })) return null;
   const each = (row: ExtraSetRow) => Array.from({ length: sets }, () => row);
   // In the type's own slot (`TRACKING_TYPE_FIELDS`: a distance's is `distance`), as a ✓ stores it.
-  const slot = TRACKING_TYPE_FIELDS[item.trackingType].slot;
-  const unit = extraUnit(item);
-  switch (item.trackingType) {
+  const slot = TRACKING_TYPE_FIELDS[type].slot;
+  const unit = extraUnit(type, sent.unit);
+  switch (type) {
     case TRACKING_TYPE.check:
       return null;
     case TRACKING_TYPE.reps:

@@ -252,12 +252,12 @@ another slot, or a second one in the same slot, is the writer's to refuse.
   last, `started` first.
 - **An extra's `amount` is one number per set, and its `unit` is the amount's own**, never the
   item's log unit. Per type: no amount for `check`; whole reps for `reps` and `weight_reps` (the
-  load is G1b's `weight`, never `amount`); seconds for `time_sets`; a distance for `distance`; and
-  one value with `sets: 1` for `duration` (seconds) and `count` (a whole count). The table is
+  load is G1b's `weight`, never `amount`); seconds for `time_sets`; a distance and its `unit`
+  (`LENGTH_UNITS`) for `distance`, the one type that sends one; and one value with `sets: 1` for `duration` (seconds) and `count` (a whole count). The table is
   `dayExtraSchema`'s docblock (`day-shapes.ts`); "Add an extra" asks for what it says.
-  **`extraAmountFits(item, sets, amount)`, beside it, is the table as code** (chunk 2w 2w8): the
+  **`extraAmountFits(type, { sets, amount, unit })`, beside it, is the table as code** (chunk 2w 2w8): the
   writer, the details sheet's `readExtra` and the fake all call it, so none can take a value another
-  refuses. It also holds the bounds the schema cannot (at most `MAX_REPS_PER_SET` reps in a set,
+  refuses, and `extraUnit` names the unit each stores. It also holds the bounds the schema cannot (at most `MAX_REPS_PER_SET` reps in a set,
   the unit's own ceiling, three decimals).
 - **`limit_reached` is an extra's word:** the day already has `MAX_DAY_EXTRAS` (70). Add and Undo answer it, no
   row write does, and Remove never needs to. The fake counts as the writer does.

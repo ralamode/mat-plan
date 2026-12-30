@@ -2,6 +2,7 @@ import {
   addDays,
   localWeekday,
   MAX_DAY_EXTRAS,
+  QUANTITY_DECIMALS,
   ROW_REFUSAL,
   type DayPlan,
   type RowRefusal,
@@ -488,8 +489,6 @@ export const EXTRA_COPY = {
   sub: (name: string, date: string) => `${name} · today, ${date}`,
   changeItem: 'Change item',
   checkOnly: 'Checked off in one tap: there is nothing to type.',
-  /** In place of the fields, for a distance whose item has no unit. */
-  distanceLater: 'This logs a plain ✓. A distance can’t be typed here yet.',
   /** After the hint, for a lift: the sheet has no weight field. */
   weightLater: 'Weight can’t be typed here yet. This logs sets and reps only.',
   /** On the opener and said, while the items load. */
@@ -506,13 +505,17 @@ export const EXTRA_COPY = {
   doneHint: 'Fill in both, or leave both empty to log a plain ✓.',
   /** A duration's or a count's one field: no sets, so nothing to pair it with. */
   oneHint: 'Leave it empty to log a plain ✓.',
+  /** A distance: one run needs no Sets, so an empty Sets is one set. */
+  distanceHint: 'Leave Distance empty to log a plain ✓. Leave Sets empty for one set.',
   lead: (name: string) => `Logged to today for ${name}. It changes no program.`,
   submit: 'Add to today',
   sets: 'Sets',
   reps: 'Reps',
   seconds: 'Seconds',
   minutes: 'Minutes',
-  distanceIn: (unit: string) => `Distance (${unit})`,
+  distance: 'Distance',
+  unit: 'Unit',
+  chooseUnit: 'Choose…',
   howMany: 'How many',
   added: (item: string, what: string) => `${item} added to today as an extra: ${what}.`,
   remove: 'Remove',
@@ -528,6 +531,10 @@ export const EXTRA_COPY = {
     seconds: 'Seconds: a number like 22.5.',
     minutes: 'Minutes: a number like 22.5.',
     distance: 'Distance: a number like 22.5.',
+    distanceEmpty: 'Distance: type a number, or clear Sets for a plain ✓.',
+    distanceDecimals: `Distance: at most ${QUANTITY_DECIMALS} decimal places, like 3.107.`,
+    distanceMost: (most: string) => `Distance: at most ${most}. Check the number and the unit.`,
+    unit: 'Unit: choose one, like Miles or Metres.',
     howMany: (max: number) => `How many: a whole number from 1 to ${max}.`,
   },
   /** `not_scheduled` on an extra: the athlete is no longer on a program today (K9). */
