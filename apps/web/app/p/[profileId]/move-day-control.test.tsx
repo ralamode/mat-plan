@@ -16,6 +16,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import { createFakeDayActions } from '@/app/design/program/fakes';
 import { DAY_COPY } from '@/components/day/day-copy';
+import { SHEET_COPY } from '@/components/ui/sheet';
 import {
   dueAgainText,
   missedSheetTitle,
@@ -349,7 +350,7 @@ describe('today’s "Move a missed workout…"', () => {
     );
     expect(within(sheet()).getByText(noMissedLeftText(NAME))).toBeTruthy();
     expect(sheet().querySelector('[aria-invalid]')).toBeNull();
-    fireEvent.click(within(sheet()).getAllByRole('button').at(-1)!);
+    fireEvent.click(within(sheet()).getByRole('button', { name: SHEET_COPY.close }));
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('heading', { name: DAY_COPY.heading })),
     );

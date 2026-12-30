@@ -16,6 +16,7 @@ import {
 
 import { PREVIEW_DAY_PLANS, previewHref } from '../app/design/program/preview-registry';
 import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
+import { MOVE_SHEET_COPY } from '../components/program-builder/move-copy';
 import { unitSuffix } from '../components/day/row-values';
 import { WEIGH_IN_COPY } from '../components/day/weigh-in-copy';
 import {
@@ -504,10 +505,10 @@ test('🔴 a missed workout can be picked from today at every phone width and at
     await expectTapTargets(page, `today, ${at}`);
     await button.click();
     // Its two questions in order: which workout, then which day.
-    const which = sheet.getByRole('group').first();
+    const which = sheet.getByRole('group', { name: MOVE_SHEET_COPY.missedWhich });
     await expect(which.getByRole('radio', { checked: true })).toHaveCount(0);
     await which.getByRole('radio').first().check();
-    await sheet.getByRole('group').nth(1).getByRole('radio').first().check();
+    await sheet.getByRole('group', { name: MOVE_SHEET_COPY.to }).getByRole('radio').first().check();
     await settleAnimations(page);
     await expectNoHorizontalOverflow(page, `missed workout, ${at}`);
     await expectNoOverflowWithin(sheet, `missed sheet, ${at}`);

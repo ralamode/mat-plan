@@ -104,7 +104,7 @@ export function DayWithMoves({
     ),
     [show, countTap, isLatestTap],
   );
-  // One element, as `control` is: a re-read re-renders it, never remounts it mid-wait.
+  // One element, as `control` is: a re-read does not re-render it; its fixed slot keeps it mounted.
   const missedControl = useMemo(
     () => (
       <MissedControl
@@ -168,7 +168,7 @@ export function DayWithMoves({
             // The first sheet's close can finish after the next one opened: wait for that one.
             if (isOpen.current) return;
             // The control left with a re-read (its last workout was logged elsewhere): the section.
-            if (!tapped.current?.isConnected) heading.current?.focus();
+            if (moving.card === null && !tapped.current?.isConnected) heading.current?.focus();
             late.current?.();
             late.current = null;
           }}

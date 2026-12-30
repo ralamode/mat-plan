@@ -2,6 +2,7 @@ import {
   addDays,
   localWeekday,
   MAX_MOVED_ONTO_DAY,
+  MISSED_MOVE_WINDOW_DAYS,
   MOVE_REASON_LABELS,
   type MoveReason,
   type MoveWorkoutRefusal,
@@ -111,7 +112,7 @@ export const MOVE_SHEET_COPY = {
   move: 'Move',
   moving: 'Moving…',
   needWhich: 'Pick which day to move.',
-  missedIntro: 'A workout from the last 7 days that wasn’t logged can move to today or later.',
+  missedIntro: `A workout from the last ${MISSED_MOVE_WINDOW_DAYS} days that wasn’t logged can move to today or later.`,
   missedWhich: 'Which workout',
   missedNeedWhich: 'Pick which workout to move.',
   dueAgain: 'due again today',
@@ -137,7 +138,7 @@ export const moveSheetTitle = (from: { name: string } | { workout: string }) =>
 export const missedSheetTitle = (name: string) => `Move one of ${name}’s missed workouts`;
 /** The missed list emptied while the sheet was open. */
 export const noMissedLeftText = (name: string) =>
-  `${name} has nothing left to move from the last 7 days.`;
+  `${name} has nothing left to move from the last ${MISSED_MOVE_WINDOW_DAYS} days.`;
 /** A picked one that today has too: moving it is allowed, and seldom what is wanted. */
 export const dueAgainText = (workout: string) =>
   `${workout} is due again today. Usually you leave this one unlogged and do today’s.`;
