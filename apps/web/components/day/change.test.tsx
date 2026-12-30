@@ -1655,6 +1655,32 @@ describe('a Change or Undo from an out-of-date screen is not saved', () => {
     expect(undoButton()).toBeNull();
   });
 
+  it('typing the stored number back does not bring the line back', async () => {
+    const { store } = serve();
+    store.values = at(35);
+    type(load(), '30');
+    await leave(load());
+    type(load(), '32');
+    type(load(), '35');
+    expect(line(STALE_35)).toBeNull();
+  });
+
+  it('the next Change starts from the newer number, not from before this visit’s first', async () => {
+    const { store } = serve();
+    type(load(), '30');
+    await leave(load());
+    // A blank keeps 30 and says so, which leaves the first Change's starting number behind.
+    type(load(), '');
+    await leave(load());
+    store.values = at(35);
+    type(load(), '32');
+    await leave(load());
+    expect(line(STALE_35)).toBeTruthy();
+    type(load(), '33');
+    await leave(load());
+    expect(line(DAY_COPY.change.changed('35 lb', '33 lb'))).toBeTruthy();
+  });
+
   it('the line goes when the stored number changes again', async () => {
     const { store, control } = serve();
     store.values = at(35);
