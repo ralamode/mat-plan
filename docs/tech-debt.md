@@ -84,6 +84,16 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   test per schema built on it.
 - **Severity:** low.
 
+### A late repeat of an excusal change cannot have its audit row (added 2026-12-30, the group shapes' review)
+
+- **What & why it's debt:** `streak/shapes.ts` says an older repeat of `changeExcusal` is a new change, so the last to
+  arrive wins. The audit's key is the write's `clientId` with the phase, and that id already has its row, so the second
+  row is refused and, by GR6, so is the change.
+- **Impact:** none yet. Neither the write nor the audit is built.
+- **Proposed fix:** know an older repeat by its audit row while that is kept: write nothing, and answer what is stored now
+  with `applied: false`. That also stops an old answer replacing a newer one.
+- **Severity:** medium, before the slice that audits excusals.
+
 ### No sample data shows an extra with a distance unit (added 2026-12-30, the History shapes' review)
 
 - **What & why it's debt:** every extra in `packages/shared/src/history/fixtures.ts` and `progress/fixtures.ts` has
