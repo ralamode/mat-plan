@@ -13,7 +13,8 @@ const IDLE_FALLBACK_MS = 1000;
 
 /**
  * One load per document, shared by the prefetch and every tap. A failure clears it, so the next call
- * loads again.
+ * loads again. A load that only stalls is kept, and the next call waits on it: clearing it would not
+ * help, because the bundler's runtime shares one request per file.
  */
 export function loadOnce<T>(load: () => Promise<T>) {
   let loading: Promise<T> | null = null;

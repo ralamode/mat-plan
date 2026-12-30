@@ -543,7 +543,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       a card offers Move day, or at the tap. ⚠️ Import `MoveDaySheet` there by type or `import()` only.
       A tap before it lands says "Opening…" and keeps focus; a tap or focus elsewhere ends the wait (a
       scroll does not), and only the latest tap opens or speaks. A failure, or `SHEET_WAIT_MS`, is a line
-      BESIDE the button, inside the card's 44px line, so no row moves under a thumb.
+      BESIDE the button, inside the card's 44px line, so no row moves under a thumb (at 200% text on a
+      360px phone it wraps, and they do).
       ⚠️ A day before yesterday shows no card for a workout nobody started, so a workout missed two
       to seven days ago cannot be moved from any screen yet (P3's missed-workout sheet owes it).
     - **The old day** lists `DayPlan.movedAway` above the rest line and the cards, in ONE notice box

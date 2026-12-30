@@ -101,6 +101,8 @@ export const DAY_COPY = {
     openingLabel: (workout: string) => `Opening… Move day: ${workout}`,
     /** Said where the person has moved on, so the sheet does not open over them. */
     ready: 'Move day is ready. Tap Move day.',
+    /** Said there too, when it could not load: the line beside the button is not shown. */
+    failedAway: 'Move day couldn’t open. Tap Move day to try again.',
   },
   /** The set table (13b): its column headers, and what an empty Previous says to a screen reader. */
   set: 'Set',

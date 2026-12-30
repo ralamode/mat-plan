@@ -154,10 +154,12 @@ export function DayWithMoves({
  *   has landed, a tap opens in the same frame.
  * - **A tap before that** makes the button say "Opening…" and keep focus. The sheet opens when the
  *   code lands, unless the person has moved on (a tap or focus elsewhere; a scroll is not one): the
- *   button is itself again at once, and they are told when it is ready. Only the latest tap on any
+ *   button is itself again at once, and they are told when it is ready or has failed. Only the latest tap on any
  *   card opens or speaks (`isLatestTap`).
  * - **A load that fails or takes `SHEET_WAIT_MS`** is a line beside the button, in the card's 44px
- *   line so no row moves, never the page's error screen. The next tap clears it and tries again.
+ *   line (which grows only at about 200% text on a narrow phone), never the page's error screen. The
+ *   next tap clears it. It loads again after a failure; a load that only stalled is waited on again,
+ *   because the browser shares one request per file.
  */
 function MoveDayControl({
   countTap,
@@ -201,7 +203,7 @@ function MoveDayControl({
     const movedOn = stopWatching();
     if (!isCurrent(n)) return;
     if (movedOn) {
-      if (Sheet && isLatestTap(tap)) announce(DAY_COPY.moveDay.ready);
+      if (isLatestTap(tap)) announce(Sheet ? DAY_COPY.moveDay.ready : DAY_COPY.moveDay.failedAway);
       return;
     }
     setWaiting(false);

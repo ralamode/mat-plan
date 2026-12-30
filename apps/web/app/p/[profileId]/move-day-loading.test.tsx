@@ -49,27 +49,35 @@ const settled = () =>
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
+/** The code has landed in the page's own loader, and React has caught up. */
+async function landed() {
+  const { moveDaySheet } = await import('./move-day-control');
+  await vi.waitFor(() => expect(moveDaySheet.now()).toBeTruthy());
+  await settled();
+}
+
 async function show() {
   vi.resetModules();
   const { DayWithMoves } = await import('./move-day-control');
   const plan = structuredClone(PENDING_DAY_PLAN_FIXTURES['move-destination']) as DayPlan;
   const fake = createFakeDayActions(plan, undefined, pendingDaySeed('move-destination'));
-  const view = render(
+  const page = (p: DayPlan) => (
     <>
       <DayWithMoves
         shown
-        plan={plan}
+        plan={p}
         actions={{ ...fake.actions, moveWorkout: vi.fn() }}
         athleteName="Athlete One"
         archived={false}
       />
       <button type="button">Elsewhere</button>
-    </>,
+    </>
   );
+  const view = render(page(plan));
   const names = screen
     .getAllByRole('button', { name: /^Move day: / })
     .map((b) => b.getAttribute('aria-label')!.replace('Move day: ', ''));
-  return { ...view, names };
+  return { plan, names, reread: (p: DayPlan) => view.rerender(page(p)) };
 }
 
 const button = (name: string) =>
@@ -107,11 +115,7 @@ describe('Move day loads its sheet on demand', () => {
     expect(imports).toBe(0);
     act(() => idle.forEach((run) => run()));
     await waitFor(() => expect(imports).toBe(1));
-    await settled();
-    await vi.waitFor(async () => {
-      const { moveDaySheet } = await import('./move-day-control');
-      expect(moveDaySheet.now()).toBeTruthy();
-    });
+    await landed();
     tap(button(names[0]!));
     expect(dialog()).toBeTruthy();
     expect(imports).toBe(1);
@@ -210,13 +214,82 @@ describe('Move day loads its sheet on demand', () => {
     expect(a.getAttribute('aria-describedby')).toBeNull();
   });
 
-  it('a card that has gone when it lands opens nothing', async () => {
+  it('🔴 a card whose workout starts while it waits opens nothing and says nothing', async () => {
     const sheet = holdSheet();
-    const { names, unmount } = await show();
+    const { plan, names, reread } = await show();
     tap(button(names[0]!));
-    unmount();
+    const started = structuredClone(plan);
+    const card = started.workouts.find((w) => w.name === names[0])!;
+    card.items[0]!.rows[0]!.unticked = { values: { quantities: [] } };
+    reread(started);
+    expect(button(names[0]!)).toBeNull();
     sheet.land();
-    await settled();
+    await landed();
     expect(dialog()).toBeNull();
+    expect(screen.queryByText(COPY.ready)).toBeNull();
+  });
+
+  it.each([
+    ['a tap that moves no focus (iOS)', (el: HTMLElement) => fireEvent.click(el)],
+    ['focus alone (a keyboard, a screen reader)', (el: HTMLElement) => el.focus()],
+  ])('moving on is either one: %s', async (_, moveOn) => {
+    const sheet = holdSheet();
+    const { names } = await show();
+    tap(button(names[0]!));
+    act(() => moveOn(screen.getByRole('button', { name: 'Elsewhere' })));
+    expect(button(names[0]!).textContent).toBe(COPY.open);
+    sheet.land();
+    await landed();
+    expect(dialog()).toBeNull();
+  });
+
+  it('a person who has moved on is told when it could not load', async () => {
+    const sheet = holdSheet();
+    const { names } = await show();
+    tap(button(names[0]!));
+    act(() => tap(screen.getByRole('button', { name: 'Elsewhere' })));
+    sheet.fail();
+    expect(await screen.findByText(COPY.failedAway)).toBeTruthy();
+    expect(screen.queryByText(DAY_COPY.openFailed)).toBeNull();
+  });
+
+  it('after a stall, a tap waits on the same load and opens when it lands', async () => {
+    const sheet = holdSheet();
+    const { names } = await show();
+    const card = button(names[0]!);
+    vi.useFakeTimers();
+    tap(card);
+    await act(() => vi.advanceTimersByTimeAsync(SHEET_WAIT_MS));
+    expect(screen.getByText(DAY_COPY.openFailed)).toBeTruthy();
+    vi.useRealTimers();
+    tap(card);
+    expect(card.textContent).toBe(COPY.opening);
+    sheet.land();
+    await waitFor(() => expect(dialog()).toBeTruthy());
+    expect(imports).toBe(1);
+  });
+
+  it.each([
+    ['pointerdown', (el: HTMLElement) => fireEvent.pointerDown(el)],
+    ['focus', (el: HTMLElement) => el.focus()],
+  ])('the button fetches it on %s, before the tap', async (_, touch) => {
+    holdSheet().land();
+    const { names } = await show();
+    act(() => touch(button(names[0]!)));
+    await landed();
+    expect(imports).toBe(1);
+    expect(dialog()).toBeNull();
+  });
+
+  it('a second tap while it waits says nothing again', async () => {
+    holdSheet();
+    const { names } = await show();
+    const card = button(names[0]!);
+    tap(card);
+    const said = () =>
+      screen.getAllByText(COPY.opening).find((el) => el.closest('[role="status"]'))!;
+    const first = said();
+    tap(card);
+    expect(said()).toBe(first);
   });
 });
