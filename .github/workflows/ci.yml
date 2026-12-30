@@ -898,6 +898,12 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/upgrade-selftest.sh "$RUNNER_TEMP/base"
 
+      # CD5 (docs/plans/beta1-g2-cd5-last-deploy-run.md): the base's code meets the PR's migrations in
+      # production before the PR's own does. After the self-test above, which needs the base unswapped.
+      - name: The code in production, on the new migrations
+        if: steps.guard.outputs.skip != 'true'
+        run: bash .github/scripts/last-deploy-run.sh ci "$RUNNER_TEMP/base"
+
   # ── The mutation proof, sharded (DX-18 D6) ────────────────────────────────────────────────────
   # Each patch in packages/db/scripts/mutations/ is applied in turn and its gate (db:verify; the race ones, db:concurrency in `e2e`) must go RED on its
   # named assertion (mutations.mjs). Its own jobs, not steps in `quality`: a matrix needs a job, and

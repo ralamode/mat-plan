@@ -407,7 +407,7 @@ movement picker.
   so the `review-pr` shipit bar, "CI green", holds the line for them. A required check must pass on
   the PR's latest commit, so merging `main` into a branch means a fresh `quality` run before merge): typecheck · lint · `prettier --check` · tests ·
   `next build` · bundle size (CI-only; the guard's header) · gitleaks (on `main`, its own per-commit workflow) · (DB) `snapshots:check` (every event) + `db:check` + drift check + `db:verify` · `audit:check` · `skills:check` ·
-  `guards:test` · `status:check` · **hold-the-bar** (an unexplained suppression, `.only`, unexplained skip or empty `catch` fails; a deleted test or bar edit warns; [plan](./docs/plans/dx-hold-the-bar-script.md)) · **mutation proof** (`mutations`, sharded; the race patches run in `e2e`, below) · **race cases** (`db:concurrency`, two connections on `e2e`'s Postgres service, outside its skip; not required; locally `pnpm --filter web db:concurrency:local`) · **upgrade apply** (`migrate-upgrade`: the base's migrations and fixture seed, then the PR's migrations and production's seed on top; skipped unless a migration, the seed or their install can change; not required) · **forward-only** + **Squawk** on new migrations · **action pins** · `server-actions:check` · `gates:check`
+  `guards:test` · `status:check` · **hold-the-bar** (an unexplained suppression, `.only`, unexplained skip or empty `catch` fails; a deleted test or bar edit warns; [plan](./docs/plans/dx-hold-the-bar-script.md)) · **mutation proof** (`mutations`, sharded; the race patches run in `e2e`, below) · **race cases** (`db:concurrency`, two connections on `e2e`'s Postgres service, outside its skip; not required; locally `pnpm --filter web db:concurrency:local`) · **upgrade apply** (`migrate-upgrade`: the base's migrations and fixture seed, then the PR's migrations and production's seed on top; skipped unless a migration, the seed or their install can change; not required; **on a PR that adds a migration it also runs the base's own `db:verify`, race cases and PGlite tests on the new schema**, CD5: [README](./packages/db/scripts/last-deploy/README.md)) · **forward-only** + **Squawk** on new migrations · **action pins** · `server-actions:check` · `gates:check`
   ([SECURITY.md](./.github/SECURITY.md) → Supply chain). CI re-runs everything regardless of hooks.
   **Skip labels are read from the PR event: after adding one, PUSH (an empty commit is fine) — a re-run
   replays the old event** ([lessons](./docs/lessons.md) → GitHub / PRs). The labels: `ci-skip-e2e`,
@@ -621,6 +621,7 @@ Workflow: edit schema → drizzle-kit generate → COMMIT the generated .sql (th
 Queue: ONE unapplied migration on main at a time. Merge the next only after migrate.yml has applied
   the last (its run's SHA contains the migration's commit). migrate.yml's concurrency group keeps one
   PENDING run and drops older pending ones, so two quick merges apply together, in one transaction.
+  Merge one only when production serves the base its last CI run tested (runbooks.md → "Before a migration merges").
 Where it runs: GitHub Actions is the SINGLE migrator, on merge to main, against the DIRECT/unpooled
   Neon string. NEVER in the Vercel build (concurrent preview builds would race / DDL the wrong DB).
 CI gates: `snapshots:check` (the snapshot chain, every event) + `drizzle-kit check` (snapshot parent
