@@ -123,9 +123,9 @@ red at the default threshold.
 - **Missing, pending, cancelled or skipped, or the base had no analysis:** unknown, not green. A
   Dependabot PR is skipped by design and scanned on `main` after its merge; say so, not "a gap".
 - **Green** means no new default-suite alert over the repository's threshold **on a line the PR
-  changed**; a new alert whose sink is on an unchanged line (a loosened guard upstream) is not covered,
-  so the diff is still read for it. On a PR that edits any CodeQL workflow, config or pack file it
-  means nothing (the PR controls its own scan).
+  changed**, outside `docs/prototypes/**`, which is not scanned; a new alert whose sink is on an
+  unchanged line (a loosened guard upstream) is not covered, so the diff is still read for it. On a PR that
+  edits any CodeQL workflow, config or pack file it means nothing (the PR controls its own scan).
 
 ## 3. The rubric
 

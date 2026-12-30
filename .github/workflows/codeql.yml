@@ -13,10 +13,11 @@ name: CodeQL
 # WHAT A GREEN PR RESULT PROVES: no NEW alert of the default suite, at or above the
 # repository's failure threshold (a setting, not this file), LOCATED ON A LINE THE
 # PR CHANGED ("No new alerts in code changed by this pull request"), with dataflow
-# inside one package only (no install, below). A new alert whose sink sits on an
-# unchanged line (a loosened guard upstream of an old sink) is not covered. A PR
-# that edits this file, or any CodeQL config or pack, controls its own scan, so its
-# green proves nothing.
+# inside one package only (no install, below). Nothing under docs/prototypes/ is
+# scanned (`config:` below), so green says nothing about a change there. A new alert
+# whose sink sits on an unchanged line (a loosened guard upstream of an old sink) is
+# not covered. A PR that edits this file, or any CodeQL config or pack, controls its
+# own scan, so its green proves nothing.
 #
 # Triggers:
 #   pull_request into main — so a finding shows on the PR while it is cheap to fix.

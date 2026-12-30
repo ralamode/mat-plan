@@ -1860,16 +1860,15 @@ success.` Harmless there — nothing referenced the files yet.
   | **Neon-branch apply** on PRs                                    | ✅ **shape half wired** — `ci.yml` `migrate-upgrade` (plan PR 1): the base's migrations and fixture seed, then the PR's migrations and production's seed on top, on CI's own Postgres; advisory. ❌ **timed half still absent**: nothing applies a migration to production's real rows before `migrate.yml` does (plan PR 2)                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 - **What CodeQL being "wired" does and does not mean.** `codeql.yml` runs `javascript-typescript` over the
-  whole workspace on **every pull request into `main`** (Dependabot's skipped), **push to `main`, weekly
-  (Mon 06:17 UTC), and `workflow_dispatch`** ([plan](./plans/td-codeql-on-pull-requests.md)). On a PR it is
-  **advisory**: not a required check, and not a safety gate. A red result is graded by what it reports
+  whole repository except `docs/prototypes/**` (design mock-ups, neither built nor served) on **every pull
+  request into `main`** (Dependabot's skipped), **push to `main`, weekly (Mon 06:17 UTC), and
+  `workflow_dispatch`** ([plan](./plans/td-codeql-on-pull-requests.md)). On a PR it is **advisory**: not a required check, and not a safety gate. A red result is graded by what it reports
   ([review-pr](../.claude/skills/review-pr/SKILL.md)), and a green one means only that no new default-suite
   alert over the repository's threshold sits on a line the PR changed. It is part (a) of the Beta 1
   tech-debt item "CodeQL never runs on a pull request, e2e and the mutation proof are not required
   checks…"; part (b), `e2e` and `mutations-total` as required checks, is the maintainer's ruleset change,
   and part (c), an e2e set for two devices, forced colours and 200% text, waits for the day page's Beta 1
-  screens. The repo is public, so code scanning needs no licence. It skips `docs/prototypes/**`, the
-  design mock-ups, which the app neither builds nor serves. One live caveat:
+  screens. The repo is public, so code scanning needs no licence. One live caveat:
   - **No `pnpm install` before extraction**, so cross-package `@mat-plan/*` imports are not resolved and
     dataflow does not reach across workspace boundaries. Deliberate: it keeps a minute and a lockfile-drift
     failure mode out of a weekly job, for reach a 3-user app does not need. Revisit if a finding is ever
