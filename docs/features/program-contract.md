@@ -125,6 +125,7 @@ flowchart LR
 | `packages/shared/src/streak/words.ts`                  | The streak's words, zod-free (its own subpath): outcomes, finality, the ten `because` words with the outcome each gives, the two policies, the states of a number, the excusal's two limits, the refusals                                                                                                                                                                                                                                                                                                                                                           |
 | `packages/shared/src/streak/facts.ts`                  | `DayFacts`: what one day is judged on. Facts only. The rule that judges them is S1's                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `packages/shared/src/streak/shapes.ts`                 | The four streak reads and six writes with their results, and what a late repeat of each answers (invariants 47, 48). `streak/fixtures.ts` holds one named value of each, an owner's and a member's where they differ                                                                                                                                                                                                                                                                                                                                                |
+| `packages/shared/src/streak/vectors.json`              | The 43 expected streak results, from the spec's § Vectors: the facts of a day, and its outcome and reason under each policy. `vectors.test.ts` holds their form only. **A row changes only after the spec does,** and never to suit the rule                                                                                                                                                                                                                                                                                                                        |
 | `packages/shared/src/result-of.ts`                     | `resultOf`: a write's result from its success, its refusal words and what each word carries. `carriedKeys` names what must reach no log                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `packages/shared/src/caller-words.ts`                  | `not_owner` and `confirm_again`, and which gate 2 writes answer them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `packages/shared/src/program/prescribed-text.ts`       | One renderer of a prescription as text, for all seven types. Its own subpath, not the root barrel.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -251,12 +252,12 @@ another slot, or a second one in the same slot, is the writer's to refuse.
   last, `started` first.
 - **An extra's `amount` is one number per set, and its `unit` is the amount's own**, never the
   item's log unit. Per type: no amount for `check`; whole reps for `reps` and `weight_reps` (the
-  load is G1b's `weight`, never `amount`); seconds for `time_sets`; a distance for `distance`; and
-  one value with `sets: 1` for `duration` (seconds) and `count` (a whole count). The table is
+  load is G1b's `weight`, never `amount`); seconds for `time_sets`; a distance and its `unit`
+  (`LENGTH_UNITS`) for `distance`, the one type that sends one; and one value with `sets: 1` for `duration` (seconds) and `count` (a whole count). The table is
   `dayExtraSchema`'s docblock (`day-shapes.ts`); "Add an extra" asks for what it says.
-  **`extraAmountFits(item, sets, amount)`, beside it, is the table as code** (chunk 2w 2w8): the
+  **`extraAmountFits(type, { sets, amount, unit })`, beside it, is the table as code** (chunk 2w 2w8): the
   writer, the details sheet's `readExtra` and the fake all call it, so none can take a value another
-  refuses. It also holds the bounds the schema cannot (at most `MAX_REPS_PER_SET` reps in a set,
+  refuses, and `extraUnit` names the unit each stores. It also holds the bounds the schema cannot (at most `MAX_REPS_PER_SET` reps in a set,
   the unit's own ceiling, three decimals).
 - **`limit_reached` is an extra's word:** the day already has `MAX_DAY_EXTRAS` (70). Add and Undo answer it, no
   row write does, and Remove never needs to. The fake counts as the writer does.
@@ -1150,6 +1151,11 @@ under its own CAT-3 heading).
   stored name, and the signed-in login's admission as stored), `session` and `withNoDatabase` (a refusal
   run with the database cut away). A case may only start on the seeded world (`SEEDED_SOURCE`);
   any other `from` fails by name.
+- **The move cases (chunk 2w 2w6)** set `ownAthlete`: the real runner gives each a new athlete on the
+  source athlete's program, with nothing logged, so what it moves is no other case's. `readDay` takes
+  another day and `workoutNamed` finds a workout by name; `setToday`, `takeOffWeek` (the week is put back
+  when the case ends) and `stored.moves` are real only. The fake holds one day and decides from a pending
+  fixture's schedule facts (`FACTS_OF`).
 - **The fake runner** (`fake-runner.test.ts`) builds it from the preview route's day fake over the
   case's fixture, and `setup` from the setup fake seeded with the login's state (`SETUP_CALLER`), so
   a setup case may run there signed in as a login with no household; no other such case may. Only a

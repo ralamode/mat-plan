@@ -5,7 +5,7 @@ import { ROW_REFUSAL, type RowValues } from '@mat-plan/shared';
 import { amendRow, untickRow } from '../../src/writers/day';
 
 import type { RaceCase, Session } from './harness';
-import { householdWith, loggableItem, race } from './movement-rename';
+import { householdWith, loggableItem, race, RACE_DAY } from './fixture';
 
 /**
  * **A ✓ retried while a Change of its row is being saved** (Beta 1 G1 chunk 2w, 2w7; P79). The replay
@@ -28,7 +28,7 @@ export const AMENDED_REPLAY_RACE_CASES: readonly RaceCase[] = [
     async run(ctx) {
       const setup = await ctx.open('the setup');
       const { id, scope, ids } = await householdWith(setup, ['Yard One']);
-      const { newTick, profilePublicId, day } = await loggableItem(setup, id, ids[0]!);
+      const { newTick, profilePublicId } = await loggableItem(setup, id, ids[0]!);
       const tick = newTick();
       const first = await tick(setup.db, scope);
       assert.ok(first.ok, '2w7 race: the set is logged');
@@ -41,7 +41,7 @@ export const AMENDED_REPLAY_RACE_CASES: readonly RaceCase[] = [
           // The writer opens its own transaction; inside the race's it is a savepoint.
           amendRow(exec as Session['db'], {
             scope: inScope,
-            today: day,
+            today: RACE_DAY,
             input: { profilePublicId, entryPublicId, values: CHANGED },
           }),
         tick,
@@ -64,15 +64,15 @@ export const AMENDED_REPLAY_RACE_CASES: readonly RaceCase[] = [
     async run(ctx) {
       const setup = await ctx.open('the setup');
       const { id, scope, ids } = await householdWith(setup, ['Yard One']);
-      const { newTick, profilePublicId, day } = await loggableItem(setup, id, ids[0]!);
+      const { newTick, profilePublicId } = await loggableItem(setup, id, ids[0]!);
       const tick = newTick();
       const first = await tick(setup.db, scope);
       assert.ok(first.ok, '2w7 race: the set is logged');
       const { entryPublicId } = first;
       const gone = await untickRow(setup.db, {
         scope,
-        today: day,
-        input: { profilePublicId, day, entryPublicId },
+        today: RACE_DAY,
+        input: { profilePublicId, day: RACE_DAY, entryPublicId },
       });
       assert.ok(gone.ok, '2w7 race: the set is un-ticked');
       const { won, lost } = await race(
@@ -99,7 +99,7 @@ export const AMENDED_REPLAY_RACE_CASES: readonly RaceCase[] = [
     async run(ctx) {
       const setup = await ctx.open('the setup');
       const { id, scope, ids } = await householdWith(setup, ['Yard One']);
-      const { newTick, profilePublicId, day } = await loggableItem(setup, id, ids[0]!);
+      const { newTick, profilePublicId } = await loggableItem(setup, id, ids[0]!);
       const first = await newTick()(setup.db, scope);
       assert.ok(first.ok, 'stale Change race: the set is logged');
       const { entryPublicId, values: seenValues } = first;
@@ -108,7 +108,7 @@ export const AMENDED_REPLAY_RACE_CASES: readonly RaceCase[] = [
         (exec: unknown, inScope: typeof scope): ReturnType<typeof amendRow> =>
           amendRow(exec as Session['db'], {
             scope: inScope,
-            today: day,
+            today: RACE_DAY,
             input: { profilePublicId, entryPublicId, values, seenValues },
           });
       const { won, lost } = await race(

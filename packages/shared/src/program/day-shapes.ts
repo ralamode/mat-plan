@@ -12,8 +12,10 @@ import {
 } from '../movements';
 import { MAX_HOUSEHOLD_ATHLETES } from '../profiles';
 import { SLOT_LABEL_MAX } from '../programming';
+import { QUANTITY_SLOT } from '../quantity-slots';
 import { MAX_SETS_PER_MOVEMENT } from '../strength-session';
 import {
+  type LengthUnit,
   MAX_REPS_PER_SET,
   QUANTITY_DECIMALS,
   quantityCeiling,
@@ -35,6 +37,7 @@ import {
   slotLabelSchema,
   supersetGroupSchema,
   supersetSchema,
+  TRACKING_TYPE_FIELDS,
   workoutNameSchema,
 } from './pieces';
 import { liveWorkoutRefSchema, occurrencesSchema, programRefSchema } from './program-shapes';
@@ -183,9 +186,9 @@ const dayItemSchema = z.object({
  * | `reps`        | reps, a whole number to `MAX_REPS_PER_SET`      | `null`              |
  * | `weight_reps` | reps, a whole number; the load is never `amount` | `null`              |
  * | `time_sets`   | seconds                                         | `sec`               |
- * | `distance`    | a distance                                      | the item's distance unit |
+ * | `distance`    | a distance                                      | the one sent with it |
  * | `duration`    | seconds, as one value: `sets` is 1              | `sec`               |
- * | `count`       | a whole count, as one value: `sets` is 1        | the count's own unit |
+ * | `count`       | a whole count, as one value: `sets` is 1        | `count` |
  *
  * A load on a `weight_reps` extra is G1b's own field (K9's `weight?`), so `{ sets: 3, amount: 10 }`
  * always reads "3 × 10", never "10 lb". `duration` and `count` have no sets of their own, so an
@@ -213,21 +216,33 @@ export const SETS_WITH_AMOUNT = {
   message: 'an extra has both sets and an amount, or neither',
 };
 
+/** A unit is an amount's, so it is never sent without one (`addExtraSchema`). */
+export const UNIT_WITH_AMOUNT = {
+  check: (extra: { amount?: number; unit?: LengthUnit }) =>
+    extra.unit === undefined || extra.amount !== undefined,
+  message: 'a unit comes with an amount',
+};
+
 /**
- * **Whether an item of this type takes this many sets of this amount**: `dayExtraSchema`'s table as
- * one function, so the writer, the day fake and "Add an extra" cannot answer differently. No amount
- * on a `check`; whole reps, 1 to `MAX_REPS_PER_SET`; a whole count; one value (`sets: 1`) for a
+ * **Whether an extra of this type takes this many sets of this amount, in this unit**:
+ * `dayExtraSchema`'s table as one function, so the writer, the day fake and "Add an extra" cannot
+ * answer differently. A sent `unit` exactly when the type takes one (`extraTakesUnit`). No amount on
+ * a `check`; whole reps, 1 to `MAX_REPS_PER_SET`; a whole count; one value (`sets: 1`) for a
  * `duration` or a `count`; and a quantity within its unit's `quantityCeiling`, the bound a program
  * row's has (`fillRowValues`), in at most the `QUANTITY_DECIMALS` places the column keeps (a smaller
- * amount would be stored as 0). A unit with no ceiling, or a distance whose item has no unit, refuses. `false` is
- * the writer's `bad_value`.
+ * amount would be stored as 0). A unit with no ceiling refuses. `false` is the writer's `bad_value`.
  *
  * For an extra with both numbers. One with neither is a plain ✓, which every type takes. `sets`
  * within `MAX_SETS_PER_MOVEMENT` is `addExtraSchema`'s to check.
  */
-export function extraAmountFits(item: ExtraItem, sets: number, amount: number): boolean {
-  if (!(amount > 0)) return false;
-  switch (item.trackingType) {
+export function extraAmountFits(
+  type: TrackingType,
+  sent: { sets: number; amount: number; unit?: LengthUnit },
+): boolean {
+  const { sets, amount } = sent;
+  if (!(amount > 0) || (sent.unit !== undefined) !== extraTakesUnit(type)) return false;
+  const unit = extraUnit(type, sent.unit);
+  switch (type) {
     case TRACKING_TYPE.check:
       return false;
     case TRACKING_TYPE.reps:
@@ -235,30 +250,36 @@ export function extraAmountFits(item: ExtraItem, sets: number, amount: number): 
       return Number.isInteger(amount) && amount <= MAX_REPS_PER_SET;
     case TRACKING_TYPE.time_sets:
     case TRACKING_TYPE.distance:
-      return quantityFits(extraUnit(item), amount);
+      return quantityFits(unit, amount);
     case TRACKING_TYPE.duration:
-      return sets === 1 && quantityFits(extraUnit(item), amount);
+      return sets === 1 && quantityFits(unit, amount);
     case TRACKING_TYPE.count:
-      return sets === 1 && Number.isInteger(amount) && quantityFits(extraUnit(item), amount);
+      return sets === 1 && Number.isInteger(amount) && quantityFits(unit, amount);
   }
 }
 
-/** An item as its extra's amount is checked: its type, and the unit it logs in, if any. */
-type ExtraItem = { trackingType: TrackingType; unit: Unit | null };
+/** Whether an extra of this type is sent with its amount's unit: one whose amount is a distance. */
+export function extraTakesUnit(type: TrackingType): boolean {
+  return TRACKING_TYPE_FIELDS[type].slot === QUANTITY_SLOT.distance;
+}
 
-/** The unit an extra's amount is in (`dayExtraSchema`'s table), whatever unit the item logs in. */
-export function extraUnit(item: ExtraItem): Unit | null {
-  switch (item.trackingType) {
+/**
+ * The unit an extra's amount is stored in (`dayExtraSchema`'s table). ⚠️ Never the item's own
+ * (`movements.unit_default`): a distance is in the unit the person picked, and a count is a count.
+ */
+export function extraUnit(type: TrackingType, sent: LengthUnit | undefined): Unit | null {
+  switch (type) {
+    case TRACKING_TYPE.check:
+    case TRACKING_TYPE.reps:
+    case TRACKING_TYPE.weight_reps:
+      return null;
     case TRACKING_TYPE.time_sets:
     case TRACKING_TYPE.duration:
       return 'sec';
     case TRACKING_TYPE.distance:
-      return item.unit;
+      return sent ?? null;
     case TRACKING_TYPE.count:
-      // A count of something needs no unit to be one: `count` is the only sense it can have.
-      return item.unit ?? 'count';
-    default:
-      return null;
+      return 'count';
   }
 }
 

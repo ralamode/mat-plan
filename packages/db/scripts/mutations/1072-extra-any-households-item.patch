@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/writers/day/extras.ts b/packages/db/src/writers/day/extras.ts
 --- a/packages/db/src/writers/day/extras.ts
 +++ b/packages/db/src/writers/day/extras.ts
-@@ -124,7 +124,7 @@
-         unit: schema.movements.unitDefault,
+@@ -128,7 +128,7 @@
+         trackingType: schema.movements.trackingType,
        })
        .from(schema.movements)
 -      .where(and(eq(schema.movements.publicId, input.itemPublicId), movementIsAvailableTo(scope)))

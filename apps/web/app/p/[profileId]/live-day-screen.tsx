@@ -6,6 +6,8 @@ import type { MovementPickerProps } from '@/components/movements/movement-picker
 
 import { DayScreen, type DayScreenProps } from '@/components/day/day-screen';
 
+export type LiveDayScreenProps = { shown: boolean } & Omit<DayScreenProps, 'loadItems' | 'howTo'>;
+
 /**
  * **The day screen as the live page mounts it** (BETA1-G1 2w8): `DayScreen` with the two reads "Add
  * an extra" needs, which are functions, so a Server Component cannot hand them in. Each read's code
@@ -16,10 +18,7 @@ import { DayScreen, type DayScreenProps } from '@/components/day/day-screen';
  * day's only extra, for an athlete on no program, re-reads a day with nothing to show, and taking
  * the screen away would take the extra's Undo with it. The page keys this by athlete and day.
  */
-export function LiveDayScreen({
-  shown,
-  ...props
-}: { shown: boolean } & Omit<DayScreenProps, 'loadItems' | 'howTo'>) {
+export function LiveDayScreen({ shown, ...props }: LiveDayScreenProps) {
   const [seen, setSeen] = useState(shown);
   if (shown && !seen) setSeen(true);
   if (!shown && !seen) return null;

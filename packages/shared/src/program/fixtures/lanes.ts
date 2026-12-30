@@ -96,11 +96,13 @@ export const LANE_BLOCKS = {
   'tech-debt': { mutations: [[670, 679]] },
   'tech-debt-2': { mutations: [[680, 689]] },
   'tech-debt-3': { mutations: [[690, 699]] },
-  /** Extras are saved (Beta 1 G1 chunk 2w, 2w8). 1070–1079 and 1120–1129: board, 2026-12-27. */
+  /** Extras are saved (Beta 1 G1 chunk 2w, 2w8). 1070–1079 and 1120–1129: board, 2026-12-27.
+   *  1210–1219: board, 2026-12-29. */
   'feat-2w8-extras': {
     mutations: [
       [1070, 1079],
       [1120, 1129],
+      [1210, 1219],
     ],
   },
   /** Chunk 2w 2w10, copying the starter. */
@@ -124,6 +126,13 @@ export const LANE_BLOCKS = {
   },
   // 1130–1139: board, 2026-12-27
   'feat-2w7-amended': { mutations: [[1130, 1139]] },
+  /** Beta 1 chunk 2w 2w6 (Move day). */
+  'feat-2w6-move-day': {
+    mutations: [
+      // 1160–1169: board, 2026-12-28
+      [1160, 1169],
+    ],
+  },
 } as const satisfies Record<string, LaneBlock>;
 
 export type Lane = keyof typeof LANE_BLOCKS;

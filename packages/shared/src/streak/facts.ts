@@ -52,7 +52,10 @@ const factOccurrenceSchema = z.strictObject({
   counts: z.boolean(),
   /** `moved_away`: it sat on this day and is on another now, the day it was first due or one between. */
   place: z.enum(OCCURRENCE_PLACES),
-  /** Two occurrences of one workout with the same number ask for the same rows; different, not. */
+  /**
+   * Two occurrences of one workout with the same number ask for the same rows; different, not. The same
+   * number also means the same confirmed sets: a set logged in that workout that day counts for both.
+   */
   version: z.number().int().positive(),
   /** The athlete picked this one of two different versions. */
   picked: z.boolean(),
