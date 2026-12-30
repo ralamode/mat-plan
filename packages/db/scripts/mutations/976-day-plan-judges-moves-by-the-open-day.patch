@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/day/day-plan.ts b/packages/db/src/queries/day/day-plan.ts
+index 3cc96bd59..253ae8a83 100644
+--- a/packages/db/src/queries/day/day-plan.ts
++++ b/packages/db/src/queries/day/day-plan.ts
+@@ -438,7 +438,7 @@ async function liveAnchor(
+     scheduleFacts(exec, scope, [{ id: profileId, current }], dates.today),
+   ]);
+   const facts = factsById.get(profileId) ?? NO_FACTS;
+-  const keys = scheduleKeys(facts, dates.today, dates.day);
++  const keys = scheduleKeys(facts, dates.day, dates.day);
+   const movedIn = occurrencesOn(facts, dates.day)
+     .filter((o) => o.move)
+     .map((o) => o.workoutPublicId);

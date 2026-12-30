@@ -26,6 +26,7 @@ import {
   cleanName,
   COPY_COPY,
   copiedText,
+  copyMayAppearText,
   copyRefusal,
   copyTakenElsewhereText,
   copyTakenText,
@@ -116,6 +117,9 @@ export function CopyWorkout({
   // replay would answer for the old one (a dropped connection after it landed).
   const changed = () => setClientId(newId());
   const said = useRef<{ text: string; focus: string | null } | null>(null);
+  // While a copy is being sent: what to say if the sheet closes before its answer. A ref, set with
+  // the name and program that were sent, because closing drops the answer but not the copy.
+  const unanswered = useRef<string | null>(null);
   const { begin, isCurrent, cancel } = useAttempt();
   const ids = useId();
   const messageId = `${ids}-message`;
@@ -234,6 +238,7 @@ export function CopyWorkout({
     const weekdays = MONDAY_FIRST.filter((d) => days.has(d) && !full.has(d));
     const skipped = MONDAY_FIRST.filter((d) => days.has(d) && full.has(d));
     const mine = begin();
+    unanswered.current = copyMayAppearText(copyAs, target.name, same);
     // To is disabled while this is sent, and would drop the focus it still has where a tap does not
     // focus a button (Safari).
     if (document.activeElement?.id === TO_ID) submitter?.focus();
@@ -251,6 +256,7 @@ export function CopyWorkout({
       label: parsed.data,
     });
     if (!isCurrent(mine)) return;
+    unanswered.current = null;
     setPending(false);
     if (!result.ok) {
       if (result.reason === PROGRAM_REFUSAL.retry) return setMessage(COPY_COPY.failed);
@@ -301,12 +307,15 @@ export function CopyWorkout({
     event.preventDefault();
     // An Enter that ends an input method's composition is not a "next" (Safari's reads as key 229).
     const composing = event.nativeEvent.isComposing || event.keyCode === 229;
-    if (field.id !== NAME_ID || event.repeat || composing) return;
+    // Nor is there a next field while a copy is sent: the days are locked.
+    if (field.id !== NAME_ID || event.repeat || composing || pending) return;
     focusField(firstOpenDay(daysRef.current));
   }
 
   const close = () => {
     cancel();
+    if (unanswered.current) said.current = { text: unanswered.current, focus: null };
+    unanswered.current = null;
     onClose();
   };
 
@@ -353,8 +362,8 @@ export function CopyWorkout({
             id={TO_ID}
             value={to}
             onChange={(event) => choose(event.target.value)}
-            // The answer is about the program it was sent to. Not `aria-disabled`: a phone would
-            // still open the list.
+            // The answer is about the copy that was sent, so every field below is locked with this
+            // one. Not `aria-disabled` here: a phone would still open the list.
             disabled={pending}
             aria-invalid={toRefused || undefined}
             aria-describedby={
@@ -389,9 +398,13 @@ export function CopyWorkout({
             value={name}
             max={WORKOUT_NAME_MAX}
             enterKeyHint="next"
+            readOnly={pending}
             onChange={(next) => {
               setName(next);
               setNameError(null);
+              // Said before this edit, so it no longer answers the next Copy. A full program stays
+              // said: neither this nor the label makes room in it.
+              if (!toRefused) setMessage('');
               changed();
             }}
             error={nameError}
@@ -402,6 +415,7 @@ export function CopyWorkout({
           fieldsetRef={daysRef}
           days={days}
           full={full}
+          locked={pending}
           onDays={(next) => {
             setDays(next);
             setMessage('');
@@ -432,10 +446,12 @@ export function CopyWorkout({
             onLabel={(next) => {
               setLabel(next);
               setLabelError(null);
+              if (!toRefused) setMessage('');
               changed();
             }}
             error={labelError}
             hint={COPY_COPY.labelHint}
+            locked={pending}
           />
         ) : null}
         <div className="text-muted-foreground flex flex-col gap-2 text-sm">

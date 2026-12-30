@@ -9,7 +9,6 @@ import {
   NAME_WRAP_CLASS,
   WORKOUT_BAND_CLASS,
 } from '@/lib/constants';
-import { formatDayShort } from '@/lib/date';
 import { cn } from '@/lib/utils';
 
 import { CollapseButton, CollapsedLine } from './collapsed-line';
@@ -17,6 +16,7 @@ import { DAY_COPY } from './day-copy';
 import { ItemCard } from './item-card';
 import { ON_BAND_SURFACE_CLASS } from './row-parts';
 import { useDay } from './day-context';
+import { boxesAfter, NO_BOXES, runsOf, type ShownItem, type SupersetBoxes } from './superset-boxes';
 import { useCollapse } from './use-collapse';
 import { cardKeyOf } from './use-row';
 import { WorkoutOccurrenceContext } from './workout-occurrence';
@@ -37,13 +37,14 @@ import { WorkoutOccurrenceContext } from './workout-occurrence';
  * count** (plan §4 "As built": `total` 0 never reads as done). The count is the rows' as they
  * show it, so it moves at the tap (`shownProgress`, PERF-3 1b); "Done ✓" and "Collapse" wait while
  * a save that can change whether it is done is in flight (`saving`), and arrive when it settles. "1 not saved"
- * (on a chip of the page's colour) stays beside it while a row's save has failed, so a failure that scrolled out of sight is still
- * seen. On a look-ahead day, where nothing can be logged, the line says the workout's size instead
- * ("6 items", as v12).
+ * (on a chip of the page's colour) stays beside it, or under it in a `compact:` band, while a row's
+ * save has failed, so a failure that scrolled out of sight is still seen. On a look-ahead
+ * day, where nothing can be logged, the line says the workout's size instead ("6 items", as v12).
  *
  * **Supersets** (13b): neighbouring items of one group sit together under "Superset A", with each
  * item's ordinal label (A1, A2: `supersetLabels`, the contract's rule) and the group's rest after
- * them.
+ * them. The box around them is the visit's, not the superset's (`superset-boxes.ts`): a pair another
+ * phone takes apart leaves its cards in the box, drawn plain, so a typed number and its focus stay.
  *
  * **A workout finished when the person arrives folds to one line** (12c-iii, D38; `useCollapse`):
  * "Morning habits · Morning · 10 of 10", a tap opens it, and an open finished workout offers
@@ -53,7 +54,8 @@ import { WorkoutOccurrenceContext } from './workout-occurrence';
  * workout's bare name in both states (its label is the name's own span).
  *
  * **A moved workout** (Beta 1 P4; chunk 3a L1-3): one moved onto this day reads "Moved here from
- * Wed, Dec 2" under its name, a `<p>` outside the `<h3>` (whose `aria-label` would silence it) that
+ * Wed, Dec 2" under its name (its own day, never a chained move's middle day, whose page lists
+ * nothing about it; the program page says the same), a `<p>` outside the `<h3>` (whose `aria-label` would silence it) that
  * describes the region. **The Move day line** (crossing 1): when the page hands a `moveControl`
  * and the workout has a live id, the card renders it on its own line above the items, inside
  * `WorkoutOccurrenceContext`. Once the workout is started (a row logged or un-ticked, a ✓ in
@@ -77,6 +79,7 @@ export const WorkoutCard = memo(function WorkoutCard({
   firstDueDay,
   moveControl,
   staysText,
+  movedHere,
 }: {
   workout: DayWorkout;
   workoutKey: string;
@@ -103,13 +106,22 @@ export const WorkoutCard = memo(function WorkoutCard({
   moveControl?: ReactNode;
   /** What the Move day line says once the workout is started (`DAY_COPY.stays`). */
   staysText: string;
+  /**
+   * "Moved here from …" for a moved-in workout, else `null`: said by the page, which knows whether
+   * its days carry a year (`dayOnPage`).
+   */
+  movedHere: string | null;
 }) {
   const { readOnly } = useDay();
   const finished = !readOnly && total > 0 && done >= total && notSaved === 0 && !saving;
   // "Collapse" keeps its slot on any workout that can be logged and has rows, held (in place but
   // unusable) until finished and while busy: so it never comes or goes under a thumb (12c-iii review).
   const slot = !readOnly && !future && total > 0;
+  // ⚠️ `finished` needs `notSaved === 0`, and a row showing a message is `busy`, so "N not saved"
+  // always holds Collapse: in a `compact:` band the chip sits in the slot a held Collapse leaves
+  // empty (`chipInSlot`), never over a usable one.
   const held = busy || !finished;
+  const chipInSlot = slot && held;
   const { folded, bodyId, lineRef, collapseRef, nameRef, cardRef, open, collapse } = useCollapse(
     finished,
     held,
@@ -121,13 +133,10 @@ export const WorkoutCard = memo(function WorkoutCard({
       : done >= total && !saving
         ? DAY_COPY.doneMark
         : DAY_COPY.progress(done, total);
-  const items = useItemsShownThisVisit(workout);
+  const { items, boxes } = useItemsShownThisVisit(workout);
   const labels = supersetLabels(items.map(({ item }) => item));
   const started = useStarted(workout, stored, saving);
   const movedHereId = `${headingId}-moved`;
-  const movedHere = workout.moved
-    ? DAY_COPY.movedHere(formatDayShort(workout.moved.fromDay))
-    : null;
   const moveLine =
     moveControl !== undefined && workout.workoutPublicId !== null ? (
       <div className="flex min-h-11 items-center">
@@ -215,7 +224,12 @@ export const WorkoutCard = memo(function WorkoutCard({
           {/* At the right on its own line, the edge it sits on from 640px; `sm:ml-auto` keeps it
               there if a very long name still wraps the row. In a `compact:` band (large text on a
               phone, L1-6) Collapse always sits under the count, right-aligned: on one line, "N not
-              saved" arriving would wrap Collapse and move the rows under a thumb (invariant 24). */}
+              saved" arriving would wrap Collapse and move the rows under a thumb (invariant 24).
+              And "N not saved" leaves the count's line there for the top of Collapse's slot, which
+              is empty while it shows (Collapse is held): beside a two-digit count at 320px with
+              200% text the line wrapped and moved the rows. One line (`whitespace-nowrap`), and
+              under the count rather than centred in the slot, so it reads as the count's status,
+              not as a button. */}
           <div
             className={cn(
               'flex items-center gap-x-1 self-end sm:ml-auto sm:self-auto',
@@ -229,13 +243,32 @@ export const WorkoutCard = memo(function WorkoutCard({
               // thumb, and back (PERF-3 1b; invariant 24). `10ch` holds the widest count a workout
               // can reach, "600 of 600" (`MAX_WORKOUT_ITEMS` × `MAX_SETS_PER_MOVEMENT`): six
               // tabular digits at 1ch each, and two spaces and "of" narrower than the 4ch left.
-              <p className="text-muted-foreground min-w-[10ch] text-right text-sm tabular-nums">
+              <p
+                className={cn(
+                  'text-muted-foreground min-w-[10ch] text-right text-sm tabular-nums',
+                  chipInSlot && 'compact:relative',
+                )}
+              >
                 {progress}
                 {notSaved > 0 ? (
                   <>
-                    {progress ? <span aria-hidden="true"> · </span> : null}
+                    {progress ? (
+                      <span aria-hidden="true" className={cn(chipInSlot && 'compact:hidden')}>
+                        {' · '}
+                      </span>
+                    ) : null}
+                    {/* The dot is hidden from a screen reader, and in a `compact:` band from everyone:
+                        without this the two run together, "10 of 121 not saved". */}
+                    {progress ? <span className="sr-only">, </span> : null}
                     {/* On a chip: `destructive` is 4.31:1 on the light band, 4.76:1 on the page. */}
-                    <span className={cn(ON_BAND_SURFACE_CLASS, 'text-destructive rounded px-1')}>
+                    <span
+                      className={cn(
+                        ON_BAND_SURFACE_CLASS,
+                        'text-destructive rounded px-1',
+                        chipInSlot &&
+                          'compact:absolute compact:top-full compact:right-0 compact:whitespace-nowrap',
+                      )}
+                    >
                       {DAY_COPY.notSaved(notSaved)}
                     </span>
                   </>
@@ -265,8 +298,8 @@ export const WorkoutCard = memo(function WorkoutCard({
         <ul className="flex flex-col gap-3">
           {/* `flatMap`, so every card is keyed in this one list: a nested array is keyed by its place,
               and an item removed above would then remount every card after it. */}
-          {groupsOf(items).flatMap((group, place, groups) => {
-            const cards = group.map(({ key, item, index }) => (
+          {runsOf(items, boxes).flatMap(({ box, cards: run }) => {
+            const cards = run.map(({ key, item, index }) => (
               <ItemCard
                 key={key}
                 workout={workout}
@@ -276,27 +309,28 @@ export const WorkoutCard = memo(function WorkoutCard({
                 cardRef={cardRef}
               />
             ));
-            const superset = group[0]!.item.superset;
-            // A group of one (only one of its items shown, on a closed day) keeps its container and
-            // its rest line, as v12 does, so its label is never unexplained.
-            if (!superset) return cards;
-            const letter = supersetLetterOf(labels[group[0]!.index] ?? '');
-            const rest = workout.restAfter[superset.group];
-            const run = groups
-              .slice(0, place)
-              .filter((g) => g[0]!.item.superset?.group === superset.group).length;
+            if (box === null) return cards;
+            const { item: first, index: firstIndex } = run[0]!;
+            // `null` in a box whose superset is gone: it draws nothing of its own. A group of one
+            // (only one of its items shown, on a closed day) keeps its container and its rest line,
+            // as v12 does, so its label is never unexplained.
+            const title = first.superset
+              ? DAY_COPY.superset(supersetLetterOf(labels[firstIndex] ?? ''))
+              : null;
+            const rest = first.superset ? workout.restAfter[first.superset.group] : undefined;
             return (
-              // Keyed by its group, never by an item in it: an item of it going, or one added above, must
-              // not remount the ones that stay (typed text and un-tick tokens live inside). A group whose
-              // items are not neighbours shows as two runs, so the run's number is in the key too.
+              // Keyed by its box, never by its group or an item in it: a remount would lose the typed
+              // text and un-tick tokens inside. The list keeps its place whether the title shows.
               <li
-                key={`superset:${superset.group}:${run}`}
-                className="border-primary border-l-2 pl-3 narrow:pl-0"
+                key={box}
+                className={cn(title !== null && 'border-primary border-l-2 pl-3 narrow:pl-0')}
               >
-                <p className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase narrow:pl-[6px]">
-                  {DAY_COPY.superset(letter)}
-                </p>
-                <ul aria-label={DAY_COPY.superset(letter)} className="flex flex-col gap-3">
+                {title !== null ? (
+                  <p className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase narrow:pl-[6px]">
+                    {title}
+                  </p>
+                ) : null}
+                <ul aria-label={title ?? undefined} className="flex flex-col gap-3">
                   {cards}
                 </ul>
                 {rest ? (
@@ -326,25 +360,10 @@ function headingLabel(workout: Pick<DayWorkout, 'label' | 'name'>, programName: 
   return [workout.label, programName, workout.name].filter(Boolean).join(', ');
 }
 
-/** The items in runs: neighbouring items of one superset group together, every other item alone. */
-function groupsOf(items: readonly ShownItem[]): Array<Array<ShownItem & { index: number }>> {
-  const out: Array<Array<ShownItem & { index: number }>> = [];
-  items.forEach(({ key, item }, index) => {
-    const last = out.at(-1);
-    const group = item.superset?.group;
-    if (group && last && last[0]!.item.superset?.group === group) last.push({ key, item, index });
-    else out.push([{ key, item, index }]);
-  });
-  return out;
-}
-
 /** A superset label's letter: `A` of `A1`, `AB` of `AB2` (the contract's labels, `supersetLabels`). */
 export function supersetLetterOf(label: string): string {
   return label.replace(/\d+$/, '');
 }
-
-/** An item as the workout shows it, with its key there (`cardKeyOf`). */
-type ShownItem = { key: string; item: DayItem };
 
 /** A removed item shown this visit: as the data last listed it, and every entry it was seen holding. */
 type RemovedItem = ShownItem & { entries: ReadonlySet<string> };
@@ -387,33 +406,51 @@ function removedSoFar(
  * since dropped (D20, D7). A removed item is listed only through its logged rows, so un-ticking all
  * of them drops it from the data; kept here, its rows stay, un-ticked, and can be ticked back. Only
  * on a day that can be written: a read-only day shows the page's data as it is.
+ *
+ * **Removed items keep the order this visit first saw them in**, after the live ones, whether the
+ * data still lists them or not: an un-tick that dropped one from the data would otherwise move its
+ * card, and slide another's ✓ under the thumb.
+ *
+ * With them, the superset box each card sits in (`superset-boxes.ts`).
  */
-function useItemsShownThisVisit(workout: DayWorkout): ShownItem[] {
+function useItemsShownThisVisit(workout: DayWorkout) {
   const { readOnly } = useDay();
-  const [seen, setSeen] = useState(() => ({
-    items: workout.items,
-    removed: removedSoFar([], workout.items),
-  }));
+  const [seen, setSeen] = useState(() =>
+    seenAfter({ removed: [], boxes: NO_BOXES }, workout.items),
+  );
   // Once per answer from the page, never by comparing keys: two items that shared one never settled.
-  if (seen.items !== workout.items) {
-    setSeen({ items: workout.items, removed: removedSoFar(seen.removed, workout.items) });
-  }
-  const keyOf = new Map(seen.removed.map((r) => [r.item, r.key]));
-  const shown = workout.items.map((item) => ({
+  if (seen.items !== workout.items) setSeen(seenAfter(seen, workout.items));
+  const { boxes, removed } = seen;
+  const shown = keyed(workout.items, removed);
+  if (readOnly || !workout.scheduled) return { items: shown, boxes };
+  const listed = new Set(workout.items.flatMap(entriesOf));
+  const live = shown.filter(({ item }) => item.prescriptionPublicId !== null);
+  const kept = removed.flatMap(({ key, item, entries }): ShownItem[] => {
+    if (workout.items.includes(item)) return [{ key, item }];
+    if ([...entries].some((id) => listed.has(id))) return [];
+    // Dropped, so no longer logged: its rows say so, and it neither looks done nor shows a pressed ✓.
+    // Rows this visit un-ticked keep their numbers and re-tick through the row's own state.
+    return [{ key, item: { ...item, rows: item.rows.map((row) => ({ ...row, logged: null })) } }];
+  });
+  return { items: [...live, ...kept], boxes };
+}
+
+/** The page's items with their keys: the prescription's, or a removed item's own (`removedSoFar`). */
+function keyed(items: readonly DayItem[], removed: readonly RemovedItem[]): ShownItem[] {
+  const keyOf = new Map(removed.map((r) => [r.item, r.key]));
+  return items.map((item) => ({
     key: item.prescriptionPublicId ?? keyOf.get(item) ?? `item:${item.itemPublicId}`,
     item,
   }));
-  if (readOnly || !workout.scheduled) return shown;
-  const listed = new Set(workout.items.flatMap(entriesOf));
-  // A dropped item is no longer logged: its rows say so, so it neither looks done nor shows a
-  // pressed ✓. Rows this visit un-ticked keep their numbers and re-tick through the row's own state.
-  const dropped = seen.removed
-    .filter((r) => !workout.items.includes(r.item) && ![...r.entries].some((id) => listed.has(id)))
-    .map(({ key, item }) => ({
-      key,
-      item: { ...item, rows: item.rows.map((row) => ({ ...row, logged: null })) },
-    }));
-  return [...shown, ...dropped];
+}
+
+/** What the visit remembers of a workout's items, brought up to date with the page's. */
+function seenAfter(
+  before: { removed: readonly RemovedItem[]; boxes: SupersetBoxes },
+  items: DayWorkout['items'],
+) {
+  const removed = removedSoFar(before.removed, items);
+  return { items, removed, boxes: boxesAfter(before.boxes, keyed(items, removed)) };
 }
 
 /**

@@ -46,14 +46,15 @@ import { BuilderLink } from './route-link';
  * (200% text on a phone) the button stacks under the line. **The bar never covers the focused
  * control the parent can see:** its height is measured (`ResizeObserver`) into `--status-bar-h`, the
  * scroll margin of every focusable child outside the bar, and when it grows, `keepAboveBar` lifts
- * the focused control clear, unless the parent had scrolled it off screen below the bar.
+ * the focused control clear, unless the parent had scrolled it off screen below the bar. One too
+ * tall to fit above the bar keeps its top on screen instead.
  */
 export type ProgramScreenProps = {
   program: ProgramView;
   actions: ProgramActions;
 };
 
-/** Space kept between a focused control and the bar's top. */
+/** Space kept between a focused control and the bar's top, and above one too tall to fit. */
 const ABOVE_BAR_PX = 8;
 
 /**
@@ -62,7 +63,10 @@ const ABOVE_BAR_PX = 8;
  * there (a first move's re-read adds the row's "Moved" line above its Move a day before the bar
  * grows); one off screen below the bar is left alone, since the parent scrolled away from it (a
  * late line never pulls the page back to it). After a `reflow` (a new bar width: a zoom, a turned
- * phone) nothing says where they left it, so it is lifted wherever it fell. Measured on the bar's
+ * phone) nothing says where they left it, so it is lifted wherever it fell. One too tall to fit above
+ * the bar with 8px either side (an athlete's row at 200% text) is lifted only until its top is 8px
+ * down the screen;
+ * one whose top is already there or higher is not moved. Measured on the bar's
  * own box (`innerHeight` counts a scrollbar, and the bar is not stuck at the page's end). Not for
  * `<body>` (its bottom is the document's), a control in the bar (Move back itself), or one in a
  * dialog (a fixed overlay the page's scroll does not move).
@@ -74,7 +78,10 @@ export function keepAboveBar(bar: HTMLElement, reflow: boolean) {
   const r = at.getBoundingClientRect();
   const { top, bottom } = bar.getBoundingClientRect();
   if (!reflow && r.top >= bottom) return;
-  if (r.bottom > top) window.scrollBy(0, r.bottom - top + ABOVE_BAR_PX);
+  if (r.bottom <= top) return;
+  // As little as clears the bar, but never past the element's own top.
+  const by = Math.min(r.top - ABOVE_BAR_PX, r.bottom - top + ABOVE_BAR_PX);
+  if (by > 0) window.scrollBy(0, by);
 }
 
 /**

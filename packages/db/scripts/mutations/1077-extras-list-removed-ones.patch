@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/day/extras.ts b/packages/db/src/queries/day/extras.ts
+--- a/packages/db/src/queries/day/extras.ts
++++ b/packages/db/src/queries/day/extras.ts
+@@ -91,7 +91,7 @@
+     .where(
+       and(
+         extraOf(args.profileId, args.day),
+-        'live' in args ? isNull(e.deletedAt) : eq(e.publicId, args.entryPublicId),
++        'live' in args ? undefined : eq(e.publicId, args.entryPublicId),
+       ),
+     )
+     .orderBy(asc(e.createdAt), asc(e.id));

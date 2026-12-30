@@ -7,6 +7,7 @@ import type { LoggedBodyweight } from '@/lib/entries/activity-totals';
 
 import { INITIAL_ACTION_STATE } from './action-state';
 import { editBodyweightAction } from './actions';
+import { announceWeighIn } from './bodyweight-change';
 import {
   FAR_SAVE_ATTR,
   FarWeighInNote,
@@ -37,23 +38,33 @@ import { type AmendAsk, SingleValueAmend } from './single-value-amend';
  *   when the editor closes, or when the field's text changes under it (a revalidated value). So
  *   `settled` does nothing here, and the hiding is `submit`'s: **a refusal hides it at once**, as on
  *   the first log, keeping its answer, so a ✓ that retries the same number stores without asking.
+ *
+ * ## A Change announces its difference too (A-05)
+ *
+ * "Bodyweight changed to 72 lb. Since Wednesday: 1.5 lb more", from the first log's own builder. With
+ * no `reference` it says only the first sentence: `null` is also "not read", so "First weigh-in"
+ * could be false.
  */
 export function BodyweightAmend({
   profileId,
+  day,
   logged,
   canClear,
   describedBy,
   reference,
 }: {
   profileId: string;
+  /** The day the weight is logged on, which the announcement counts back from. */
+  day: string;
   logged: LoggedBodyweight;
   /** False for an archived athlete: Change stays, a clear does not (plan W5). */
   canClear: boolean;
   /** The change line's id (L12, BETA1-G1 3a L2-1), which describes Change (R7b). */
   describedBy?: string;
   /**
-   * The weigh-in before the day, which L13's note measures a changed weight from (L2-3). `null` for
-   * none, or when it was not read: then nothing asks, and Change is as before.
+   * The weigh-in before the day, which L13's note (L2-3) and the announcement measure a changed
+   * weight from. `null` for none, or when it was not read: then nothing asks, and the announcement
+   * gives no difference.
    */
   reference: WeighInReference | null;
 }) {
@@ -100,6 +111,11 @@ export function BodyweightAmend({
       parse={parseTypedWeight}
       describedBy={describedBy}
       ask={ask}
+      announceChanged={
+        reference
+          ? (done, value) => announceWeighIn(done, { value, unit: logged.unit }, reference, day)
+          : undefined
+      }
       hiddenFields={{ profileId, entryId: logged.entryId, unit: logged.unit }}
       submit={async (formData) => {
         const result = await editBodyweightAction(INITIAL_ACTION_STATE, formData);

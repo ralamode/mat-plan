@@ -39,6 +39,8 @@ export type {
   MoveWorkoutResult,
   PutOnResult,
   RemoveExtra,
+  RenameHousehold,
+  RenameHouseholdResult,
   RestoreAthlete,
   RestoreExtra,
   SaveWorkoutResult,

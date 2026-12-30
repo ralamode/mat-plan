@@ -1,12 +1,12 @@
-diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index af451d6e..36bf99a4 100644
---- a/packages/db/scripts/corrections/admit.ts
-+++ b/packages/db/scripts/corrections/admit.ts
-@@ -342,7 +342,6 @@ async function admitApply(
+diff --git a/packages/db/src/admit/core.ts b/packages/db/src/admit/core.ts
+index 3efdf566d..533fab4a1 100644
+--- a/packages/db/src/admit/core.ts
++++ b/packages/db/src/admit/core.ts
+@@ -315,7 +315,6 @@ export async function decideAdmit(
    if (accounts.length > 0) {
      const exact =
        accounts.length === 1 &&
 -      accounts[0]!.primaryVerified &&
        accounts[0]!.primaryEmail !== null &&
        normalizeAdmissionEmail(accounts[0]!.primaryEmail) === email;
-     if (mode !== 'recover') {
+     if (mode !== 'recover') return { kind: 'account', accounts: accounts.length };

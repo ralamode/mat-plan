@@ -25,6 +25,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createFakeDayActions } from '@/app/design/program/fakes';
 import { lastDayText } from '@/lib/date';
+import { buttonVariants } from '@/components/ui/button';
 import { sheetStatusId } from '@/components/ui/sheet';
 import { programPath, PROGRAMS_PATH } from '@/lib/program-routes';
 import {
@@ -33,6 +34,7 @@ import {
   PROGRAM_NAME_LINK_CLASS,
   VALUE_JOINER,
 } from '@/lib/constants';
+import { cn } from '@/lib/utils';
 
 import { AthleteSwitcher, AthleteSwitcherLinks, switcherLabels } from './athlete-switcher';
 import { athleteNameOf, PROGRAM_COPY } from './day-copy';
@@ -376,6 +378,16 @@ describe('ProgramLine and the Program order dialog', () => {
     expect(up.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(up);
     expect(reorderPrograms).not.toHaveBeenCalled();
+  });
+
+  // axe skips `aria-disabled` elements, so only this and `inactive-button-tokens.test.ts` (the shared
+  // look's contrast) guard how an end arrow reads.
+  it('an end arrow adds no look of its own to the shared inactive button', () => {
+    mountLine(todayTwoPrograms);
+    fireEvent.click(orderButton());
+    const up = arrow('up', FIRST.name);
+    expect(up.getAttribute('aria-disabled')).toBe('true');
+    expect(up.className).toBe(cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-11'));
   });
 
   it('a tap during a save is sent when it settles, and the page’s older order cannot undo it', async () => {

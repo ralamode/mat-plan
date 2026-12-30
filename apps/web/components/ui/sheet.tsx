@@ -1,7 +1,15 @@
 'use client';
 
 import { Dialog } from 'radix-ui';
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
@@ -118,7 +126,16 @@ export type SheetProps = {
    * Escape, before the sheet acts on it. **Call `event.preventDefault()` to keep the sheet open**:
    * the movement picker's filter panel closes itself on Escape and leaves the list open (CAT-3
    * B2-ii, panel row 11), as a nested dialog would, without a second modal sheet (one open sheet
-   * at a time, below). Not called for the back gesture or the ✕, which always close the sheet.
+   * at a time, below). Not called for the back gesture or the ✕, which always close the sheet,
+   * nor for a repeated Escape.
+   *
+   * **A held Escape is one press.** While the sheet is open it ignores every repeat for its own
+   * close, before this handler and whether or not one is passed (a nested Radix layer on top takes
+   * the key first, and an element's own `onKeyDown` inside the sheet still sees repeats): after a
+   * step back (the picker's panel, Put on's weight check) or a nested layer's close, a repeat would
+   * close the whole sheet. The guard ends when the sheet does: a repeat after the first press
+   * closed it belongs to whatever has focus then, and a page that acts on Escape ignores it itself
+   * (the workout editor's discard question, `workout-editor-screen.tsx`'s `!event.repeat`).
    */
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
   /**
@@ -138,6 +155,22 @@ export type SheetProps = {
    * bounces, since a mount is not a history move the person made.
    */
   reopenFromHistory?: boolean;
+  /**
+   * For a sheet that swaps its content while open (Put on's weight check): **a new number moves
+   * focus to the title and scrolls the body to its top**, as an open does. Omitted, or the same
+   * number, nothing moves. Going back to `undefined` moves nothing either: the consumer then says
+   * where focus goes.
+   */
+  focusKey?: number;
+  /**
+   * Lets the footer scroll with the body, after it, **once it is taller than half the room under the
+   * title**: at 200% text on a small phone a line and two stacked buttons covered the whole list or
+   * form they are about. Measured, so it follows the text size and the wrapping; below half, the
+   * footer is pinned as ever. **Then it stays that way until the sheet closes**: a footer that grew
+   * shorter would come back over the row just tapped. Default `false`: always pinned, except under
+   * the compact rule.
+   */
+  footerScrolls?: boolean;
 };
 
 /**
@@ -275,6 +308,32 @@ function useFooterHeight(node: HTMLElement | null): void {
     observer.observe(node);
     return () => observer.disconnect();
   }, [node]);
+}
+
+/**
+ * Whether the footer has been taller than half its scroller since the sheet opened
+ * (`footerScrolls`). The scroller, not the panel: a title at 200% text takes a third of a small
+ * phone. Neither height depends on the answer.
+ */
+function useTallFooter(enabled: boolean, footer: HTMLElement | null) {
+  const [tall, setTall] = useState(false);
+  useEffect(() => {
+    const scroller = footer?.parentElement;
+    if (!enabled || !footer || !scroller || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      if (footer.getBoundingClientRect().height > scroller.getBoundingClientRect().height / 2)
+        setTall(true);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    observer.observe(footer);
+    return () => {
+      observer.disconnect();
+      setTall(false);
+    };
+  }, [enabled, footer]);
+  return enabled && tall;
 }
 
 /**
@@ -456,6 +515,8 @@ export function Sheet({
   onReturned,
   dataTokens,
   reopenFromHistory = true,
+  focusKey,
+  footerScrolls = false,
 }: SheetProps) {
   // 🔴 A callback ref, NOT `useRef` — `useVisualViewport`'s docblock has the reason, and it is the
   // difference between the keyboard geometry running and silently doing nothing.
@@ -468,6 +529,19 @@ export function Sheet({
   // The footer's measured height, for the scroller's `scroll-padding-bottom` (see the render).
   const [footerNode, setFooterNode] = useState<HTMLDivElement | null>(null);
   useFooterHeight(footerNode);
+  const tallFooter = useTallFooter(open && footerScrolls, footerNode);
+  const pinned = !compact && !tallFooter;
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const lastFocusKey = useRef(focusKey);
+  // A layout effect: the swap may have removed the focused button, and focus must be on the title
+  // before Radix's trap sees it on `<body>` and puts it on the panel.
+  useLayoutEffect(() => {
+    if (lastFocusKey.current === focusKey) return;
+    lastFocusKey.current = focusKey;
+    if (!open || focusKey === undefined) return;
+    if (scrollerRef.current) scrollerRef.current.scrollTop = 0;
+    titleRef.current?.focus();
+  }, [open, focusKey]);
   useBackGesture(open, id, onOpenChange, reopenFromHistory);
 
   useEffect(() => {
@@ -508,8 +582,12 @@ export function Sheet({
           onPointerDownOutside={(e) => {
             if (!isDialog) e.preventDefault();
           }}
-          // A consumer's own Escape first: `preventDefault` keeps the sheet open (see the prop).
-          onEscapeKeyDown={onEscapeKeyDown}
+          // A held Escape's repeats do nothing; then a consumer's own Escape: `preventDefault`
+          // keeps the sheet open (see the prop).
+          onEscapeKeyDown={(event) => {
+            if (event.repeat) return event.preventDefault();
+            onEscapeKeyDown?.(event);
+          }}
           onOpenAutoFocus={(e) => {
             // See `initialFocus`. Radix would otherwise pick the first tabbable candidate, which is
             // never the `tabIndex={-1}` title this file has always claimed is the target.
@@ -629,10 +707,11 @@ export function Sheet({
               same idiom as `program-screen.tsx`. `min-h-0` is what lets it shrink inside the flex
               column; without it the scroller refuses to scroll and pushes the footer off. */}
           <div
+            ref={scrollerRef}
             className={cn(
               'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain',
               // Focus never lands behind the sticky footer — `useFooterHeight`.
-              !compact && 'scroll-pb-[var(--sheet-footer-h,0px)]',
+              pinned && 'scroll-pb-[var(--sheet-footer-h,0px)]',
             )}
           >
             <div className="grow p-4">{children}</div>
@@ -644,7 +723,8 @@ export function Sheet({
               ref={setFooterNode}
               className={cn(
                 FOOTER_CLASS,
-                !compact && 'bg-background sticky bottom-0 border-t',
+                !compact && 'border-t',
+                pinned && 'bg-background sticky bottom-0',
                 // The footer's own background would square off the capped dialog's rounded corners.
                 isDialog ? 'rounded-b-xl' : 'min-[600px]:rounded-b-xl',
               )}

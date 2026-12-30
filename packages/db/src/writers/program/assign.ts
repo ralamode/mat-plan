@@ -137,7 +137,8 @@ export async function placeAssignments(
  *   ahead of it (D41, the maintainer, 2026-11-18). That is where it was unless a program earlier in
  *   the Programs list was put on in between, or the athlete reordered; the reorder fixes it.
  * - **Otherwise**: a new row from `from`, due all seven weekdays (A2 §7: FAM-1's put-on writes all
- *   seven rows), **before the first program they keep that comes later in the household's Programs
+ *   seven rows, each dated `effective_from = from` since Beta 1 chunk 2w 2w4; the all-seven check
+ *   stays until Change days, 2w9), **before the first program they keep that comes later in the household's Programs
  *   list**, or last (D41; A2 §7; the preview fake's rule). "Later" is read against their own order;
  *   a program not in the list (a hidden one) is never later.
  *
@@ -238,9 +239,15 @@ export async function putOn(
           activeFrom: draft.from,
         })
         .returning({ id: a.id });
-      await tx
-        .insert(schema.programAssignmentWeekdays)
-        .values(WEEKDAYS.map((weekday) => ({ assignmentId: made!.id, weekday })));
+      // Dated from the start day (Beta 1 chunk 2w 2w4): each row is in effect from `from`, open-ended,
+      // so migration (f)'s NOT NULL finds no new undated row (chunk 1 plan, the positive cutover).
+      await tx.insert(schema.programAssignmentWeekdays).values(
+        WEEKDAYS.map((weekday) => ({
+          assignmentId: made!.id,
+          weekday,
+          effectiveFrom: draft.from,
+        })),
+      );
       await placeAssignments(tx, athlete.id, [...order.slice(0, at), block.id, ...order.slice(at)]);
     }
 

@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/program/schedule-facts.ts b/packages/db/src/queries/program/schedule-facts.ts
+index 05fa9e318..7e2aaa520 100644
+--- a/packages/db/src/queries/program/schedule-facts.ts
++++ b/packages/db/src/queries/program/schedule-facts.ts
+@@ -110,7 +110,7 @@ export async function scheduleFacts(
+     })
+     .from(w)
+     .innerJoin(b, eq(b.id, w.blockId))
+-    .where(and(blockOfAthlete, inArray(b.id, blockIds), isNull(w.deletedAt)))
++    .where(and(blockOfAthlete, inArray(b.id, blockIds)))
+     .orderBy(asc(w.id));
+   const slots = exec
+     .select({

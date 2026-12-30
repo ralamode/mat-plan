@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 
 /**
@@ -42,6 +42,16 @@ export const isSameTap = (last: number | undefined, at: number) =>
   last !== undefined && at - last < DOUBLE_TAP_MS;
 
 /**
+ * For a form's `onClickCapture`: a click that is the tap that opened it, repeated, reaches nothing
+ * inside. Stopped on the way down, because React reads a checkbox's change from the click itself.
+ */
+export function ignoreSameTap(last: number | undefined, event: MouseEvent) {
+  if (!isSameTap(last, event.timeStamp)) return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+/**
  * Applies a change that moves the tapped control, and keeps that control focused and where the thumb
  * is, so a second tap lands on it again. Never under `bar` (a save or status bar pinned to the
  * bottom), which is about to say what the tap did.
@@ -64,7 +74,10 @@ export function holdUnderThumb(
   }
 }
 
-/** A refused field: focused, and scrolled to the middle, because a phone's keyboard covers the bottom. */
+/**
+ * Focuses a field (most often a refused one) and scrolls it to the middle, because a phone's
+ * keyboard covers the bottom.
+ */
 export function focusField(field: HTMLElement | null | undefined) {
   field?.focus();
   field?.scrollIntoView?.({ block: 'center' });

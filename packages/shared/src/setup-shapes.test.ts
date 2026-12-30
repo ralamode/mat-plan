@@ -5,6 +5,8 @@ import { TRANSPORT_REFUSALS, type TransportRefusal } from './program/actions';
 import { STARTER_SLUG, STARTER_SLUGS } from './program/program-shapes';
 import {
   householdNameSchema,
+  renameHouseholdResultSchema,
+  renameHouseholdSchema,
   setupHouseholdSchema,
   setupResultSchema,
   starterSlugSchema,
@@ -14,6 +16,9 @@ import {
   HOUSEHOLD_NAME_MAX,
   isSetupRefusal,
   publicSetupRefusal,
+  RENAME_HOUSEHOLD_REFUSAL,
+  RENAME_HOUSEHOLD_REFUSALS,
+  type RenameHouseholdRefusal,
   SETUP_PUBLIC_REFUSAL,
   SETUP_PUBLIC_REFUSALS,
   SETUP_REFUSALS,
@@ -199,5 +204,105 @@ describe('STARTER_SLUGS (K11; migration (e)’s CHECK reads it)', () => {
     expect(STARTER_SLUG.daily_five).toBe('daily_five');
     expect(starterSlugSchema.safeParse(STARTER_SLUG.daily_five).success).toBe(true);
     expect(starterSlugSchema.safeParse('daily-five').success).toBe(false);
+  });
+});
+
+/**
+ * Renaming a group (`GROUP-1` PR 1; plan `docs/plans/beta1-group-rename.md` § Contract). What the
+ * writer answers in which state is `db:verify`'s (`packages/db/scripts/verify/household.ts`); this
+ * holds what a schema can.
+ */
+describe('renameHouseholdSchema (GROUP-1)', () => {
+  const accepts = (input: unknown) => renameHouseholdSchema.safeParse(input).success;
+  const ASTRAL_60 = '💪'.repeat(HOUSEHOLD_NAME_MAX);
+
+  it('holds both names to the one rule: 60 code points pass and 61 fail', () => {
+    for (const key of ['name', 'seenName'] as const) {
+      const other = key === 'name' ? 'seenName' : 'name';
+      expect(accepts({ [key]: ASTRAL_60, [other]: 'Home' }), key).toBe(true);
+      expect(accepts({ [key]: `${ASTRAL_60}💪`, [other]: 'Home' }), key).toBe(false);
+      for (const bad of ['', '   ', 'Mat\nRats', 'Mat\u0000Rats']) {
+        expect(accepts({ [key]: bad, [other]: 'Home' }), `${key} ${JSON.stringify(bad)}`).toBe(
+          false,
+        );
+      }
+    }
+  });
+
+  it('refuses a rename with no seen name: a form always sends the name it showed', () => {
+    expect(accepts({ name: 'Mat Rats' })).toBe(false);
+    expect(accepts({ seenName: 'Home' })).toBe(false);
+  });
+
+  it('carries no group id: an extra key is dropped, never passed on', () => {
+    expect(
+      renameHouseholdSchema.parse({
+        name: ' Mat Rats ',
+        seenName: 'Home',
+        householdId: 7,
+        householdPublicId: CLIENT_ID,
+      }),
+    ).toStrictEqual({ name: 'Mat Rats', seenName: 'Home' });
+  });
+});
+
+describe('renameHouseholdResultSchema (GROUP-1)', () => {
+  const parses = (value: unknown) => renameHouseholdResultSchema.safeParse(value).success;
+
+  it('pins the refusal words (a contract test: the literals are the assertion)', () => {
+    expect(RENAME_HOUSEHOLD_REFUSALS).toStrictEqual([
+      'invalid',
+      'not_found',
+      'not_owner',
+      'stale',
+      'retry',
+    ]);
+  });
+
+  it('parses every arm: a success, `stale` with the current name, each other word bare', () => {
+    expect(renameHouseholdResultSchema.parse({ ok: true })).toStrictEqual({ ok: true });
+    expect(
+      renameHouseholdResultSchema.parse({
+        ok: false,
+        reason: RENAME_HOUSEHOLD_REFUSAL.stale,
+        current: 'Mat Rats',
+      }),
+    ).toStrictEqual({ ok: false, reason: RENAME_HOUSEHOLD_REFUSAL.stale, current: 'Mat Rats' });
+    for (const reason of RENAME_HOUSEHOLD_REFUSALS.filter(
+      (r) => r !== RENAME_HOUSEHOLD_REFUSAL.stale,
+    )) {
+      expect(renameHouseholdResultSchema.parse({ ok: false, reason })).toStrictEqual({
+        ok: false,
+        reason,
+      });
+    }
+  });
+
+  it('`stale` needs the current name, and only `stale` carries one', () => {
+    expect(parses({ ok: false, reason: RENAME_HOUSEHOLD_REFUSAL.stale })).toBe(false);
+    expect(
+      renameHouseholdResultSchema.parse({
+        ok: false,
+        reason: RENAME_HOUSEHOLD_REFUSAL.not_owner,
+        current: 'Mat Rats',
+      }),
+    ).toStrictEqual({ ok: false, reason: RENAME_HOUSEHOLD_REFUSAL.not_owner });
+  });
+
+  it('refuses a word it does not know', () => {
+    expect(parses({ ok: false, reason: 'forbidden' })).toBe(false);
+    expect(parses({ ok: false, reason: 'name_taken' })).toBe(false);
+  });
+
+  it('a transport’s refusal parses as a rename result', () => {
+    for (const reason of Object.values(TRANSPORT_REFUSALS)) {
+      expect(parses({ ok: false, reason }), reason).toBe(true);
+    }
+  });
+
+  it('types its words from the one list', () => {
+    expectTypeOf<RenameHouseholdRefusal>().toEqualTypeOf<
+      (typeof RENAME_HOUSEHOLD_REFUSALS)[number]
+    >();
   });
 });

@@ -77,6 +77,7 @@ describe('clearDaySummary (V1-9b B2-ii)', () => {
     );
     expect(summary).toEqual({
       workouts: [{ name: 'Heavy A', count: 3 }],
+      extras: 0,
       weighIns: 1,
       practices: 1,
       other: 1,
@@ -116,5 +117,20 @@ describe('clearDaySummary (V1-9b B2-ii)', () => {
     const named = s.workouts.reduce((sum, w) => sum + w.count, 0);
     expect(named + s.weighIns + s.practices + s.other).toBe(entries.length);
     expect(s.total).toBe(entries.length);
+  });
+
+  it('counts the day’s extras on their own, never as "other", and not one already hidden', () => {
+    const day = {
+      ...plan([{ name: 'Heavy A', logged: [[1]] }]),
+      extras: [{ entryPublicId: id(2) }, { entryPublicId: id(3) }, { entryPublicId: id(9) }],
+    } as unknown as DayPlan;
+    expect(clearDaySummary(day, [entry(1), entry(2), entry(3)])).toEqual({
+      workouts: [{ name: 'Heavy A', count: 1 }],
+      extras: 2,
+      weighIns: 0,
+      practices: 0,
+      other: 0,
+      total: 3,
+    });
   });
 });

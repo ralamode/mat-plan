@@ -248,8 +248,12 @@ weights }`, where `weights` lists the `{ set, value, unit }` the page shows in t
       entries that day, those of a hidden set or entry included: a ✓ on an un-ticked or cleared set
       stores a new set in its place, and the old one is hidden with the removed weight still under it
       _(chunk 7's plan, D8; the desk, 2026-12-24)_. **Stated limit:** a copy delivered after its Undo, a second Remove and that one's Undo finds no id, and removes again.
+      A row that a later Remove took carries that Remove's id, so a retry of the first leaves it out,
+      and `sets` can then be shorter than the first answer was.
     - **Restore:** rows under `removedBy` that are live again answer the same success; neither live nor
-      open is `item_changed`.
+      open is `item_changed`. It reads the same rows as Remove's lookup, those of a hidden set or entry
+      included, and a weight counts as live again when its own `deleted_at` is NULL, whatever hides its
+      set: Remove, Undo, un-tick, ✓, then the first Undo once more is still the same success.
     - **Kind:** state. A column already at `to` answers the same.
 11. **What the day read carries for each weight column** (R1, R3, R4), for the page and the fake: slot,
     unit, kind, basis; built in, prescribed or added; required or optional; the target with its own
@@ -298,6 +302,7 @@ that registers it.
 | Remove on one phone; an un-tick and a re-tick on another; Undo on the first                           | `item_changed`, and nothing is written                                   |
 | Remove on a live set and an un-ticked one; ✓ the un-ticked one; Undo                                  | `item_changed`, and nothing is written                                   |
 | Remove; Undo; un-tick; ✓; the first Remove is retried                                                 | `{ ok: true, applied: false, sets }`, and nothing is written             |
+| Remove; Undo; un-tick; ✓; the first Undo is retried                                                   | the same success, and nothing is written                                 |
 | A late 10 on a logged set; another device makes it 15; Undo of the 10                                 | `item_changed`. 15 stays                                                 |
 | Sets with a vest; Clear day; add a backpack and ✓; Restore day                                        | Two columns, each with its own kind                                      |
 | ✓ set 1 with a vest; Remove; the first ✓ is retried                                                   | `{ ok: true, applied: false }` with no weight                            |
@@ -1488,7 +1493,8 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
     extra is not a program row, and gets its own lookup.
   - **Their own result:** the entry's id, `sets`, `amount`, `unit`, and `hiddenAt` when it is
     hidden. An extra has no `RowValues`.
-  - **What they refuse,** in row words only (`ROW_REFUSALS` gains none):
+  - **What they refuse,** in row words. `ROW_REFUSALS` gained one, `limit_reached`, for the last row
+    _(maintainer, 2026-12-29: an athlete can have at most 70 extras in a day)_:
 
     | Case                                                                                       | Answer          |
     | ------------------------------------------------------------------------------------------ | --------------- |
@@ -1498,6 +1504,7 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
     | An unknown item, another household's, or an entry that isn't this athlete's extra that day | `not_found`     |
     | A `check` item sent with an amount                                                         | `bad_value`     |
     | `addExtra` for an athlete on no program that day                                           | `not_scheduled` |
+    | `addExtra` or `restoreExtra` when the day has 70 extras (`MAX_DAY_EXTRAS`)                 | `limit_reached` |
 
     The not-on-a-program page offers no "Add an extra", as the prototype has it.
 

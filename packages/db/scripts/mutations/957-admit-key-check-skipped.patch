@@ -1,9 +1,9 @@
 diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index 4c5f0d07..831b16f3 100644
+index 390e7191a..2669733da 100644
 --- a/packages/db/scripts/corrections/admit.ts
 +++ b/packages/db/scripts/corrections/admit.ts
-@@ -773,7 +773,6 @@
-     const email = mode === 'purge' ? null : admitEmailOf(deps.env.email);
+@@ -657,7 +657,6 @@ export async function runAdmit(deps: AdmitDeps): Promise<CorrectionLine[]> {
+     const email = mode === 'purge' ? null : admitEmailOf(deps.env.email, mode);
      const asOf = mode === 'purge' ? purgeAsOfOf(deps.env.purgeAsOf) : null;
      const keyIssue = clerkKeyIssue(deps.env.clerkKey, deps.env.targetUrl);
 -    if (keyIssue) throw new CorrectionRefusal(keyIssue);

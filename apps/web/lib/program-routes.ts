@@ -22,6 +22,13 @@ export const newWorkoutPath = (programPublicId: string) =>
   `${programPath(programPublicId)}/workouts/new`;
 
 /**
+ * The item picker's options as a read of their own (BETA1-G1 2w8, a Route Handler), for "Add an
+ * extra" on the day page, which loads them on the first tap and never with the page. A static
+ * segment, so it wins over `[programId]`.
+ */
+export const LISTED_ITEMS_PATH = `${PROGRAMS_PATH}/items`;
+
+/**
  * The "How to" read for one picker option (FAM-1 7b, a Route Handler: reads are Route Handlers). A
  * static segment, so it wins over `[programId]`; the id is encoded, since it comes from the client.
  */

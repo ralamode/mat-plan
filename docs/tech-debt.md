@@ -15,6 +15,39 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### The check that finds unregistered shared schemas misses three kinds of export (added 2026-12-29, #1346's review)
+
+- **What & why it's debt:** the walk in `packages/shared/src/program/read-shapes.test.ts` keeps only a
+  top-level export that is a `z.ZodType`, in a `.ts` file. It does not see a schema inside an exported
+  object or array, a `zod/mini` schema, or one in a `.mts` or `.tsx` file. No module has any of these
+  today, the test's own registry aside. Nor does it hold the listed exemptions to the `movedBy` and
+  reserved-name proofs.
+- **Impact:** a shape added in one of those forms would skip the proofs with nothing failing. Invariant
+  38 of the [contract's guide](./features/program-contract.md) says what is not seen.
+- **Proposed fix:** match `z.core.$ZodType`, descend one level into plain objects and arrays, widen the
+  file pattern, and plant one of each in the walk's control.
+- **Severity:** low.
+
+### The control-character check exempts a whole input by its name (added 2026-12-29, #1346's review)
+
+- **What & why it's debt:** `HELD` in `packages/shared/src/program/control-chars.test.ts` names
+  schemas, not fields, so a second text field added to an input already named there passes untested.
+- **Impact:** a new field could take a control character, which Postgres refuses for text (NUL) with an
+  error page instead of a message.
+- **Proposed fix:** key the list by the field paths the discovery already finds.
+- **Severity:** low.
+
+### A weigh-in's note accepts a control character (added 2026-12-29, #1346's review)
+
+- **What & why it's debt:** `freeTextNoteSchema` (`packages/shared/src/text.ts`) refuses a line break
+  and no other control character, and `logBodyweightSchema` takes its `notes` through it. Postgres cannot
+  store a NUL in text, so the insert would throw rather than refuse. No form sends a weigh-in note, so
+  it takes a hand-made request. Not tried against a database.
+- **Impact:** an error page for the sender; nothing is stored and no one else is affected.
+- **Proposed fix:** refuse `hasControlChar` in `freeTextNoteSchema`, as `shortTextSchema` does, with a
+  test per schema built on it.
+- **Severity:** low.
+
 ### A program can ask the athlete to note something, and the day page has nowhere to write it (added 2026-12-23, seen on a phone)
 
 - **What & why it's debt:** an item's instructions are free text, so a program can say "floor or
@@ -49,8 +82,9 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   the statement is that adult's own, and the plan neither sets the two against each other nor
   records it for the future removal writer.
 - **Impact:** an adult who leaves has no request that removes their statement.
-- **Proposed fix:** record the question for `DEL-1`'s removal writer, or ask the maintainer with
-  the plan's other open questions.
+- **Proposed fix:** decided _(maintainer, 2026-12-29)_: the hidden membership, statement included, is
+  erased when that adult asks. Built in [`MEMBER-1`](./plans/member-1-remove-an-adult.md) PR 5, which
+  closes this row.
 - **Severity:** low (no writer exists yet).
 
 ### The create-household correction's refusal does not say what it reads to know the tick has shipped (added 2026-12-17, the 13+ statement plan's re-check)
@@ -63,17 +97,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Impact:** PR 5b picks the trigger without a recorded reason.
 - **Proposed fix:** PR 5b names the trigger in its plan and tests the refusal on it.
 - **Severity:** low.
-
-### The temporary Christmas lights are still in the tree after the season (added 2026-12-17)
-
-- **What & why it's debt:** the 2026 Christmas lights (`components/seasonal/`,
-  `public/seasonal/christmas-2026.css`, and the `<ChristmasLights>` line in `app-shell.tsx`) switch
-  themselves off at 2026-12-28 00:00 America/New_York (the end of December 27), but the code stays until a PR deletes it.
-- **Impact:** none for anyone using the app after that time: the server renders nothing and no page
-  links the stylesheet. Dead code, a dead static file and a test that pins a past date until then.
-- **Proposed fix:** on or after 2026-12-28, delete both folders and the shell's import and line,
-  re-run the shell tests, and check a cold signed-in page loads no `/seasonal/` file.
-- **Severity:** P0 on 2026-12-28 _(maintainer, 2026-12-17)_; low until then (no runtime effect after the end).
 
 ### Which sign-in account is an adult athlete's rests on one owner's word (added 2026-12-17, #1123's review)
 
@@ -213,6 +236,7 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   one person triggers it: each reload of the "not linked yet" page is one Backend API call. Accepted
   at G1, where every such adult was invited by hand (the onboarding plan, item 4).
   Since 2026-12-23 (chunk 2w PR 2w3) the home page `/p` makes this read, so the loop is reachable.
+  Since 2026-12-26 that screen has a "Check again" link, which makes the loop easier to hit.
 - **Impact:** one person reloading in a loop spends Clerk's API rate limit for everyone. A Clerk
   refusal shows "not linked yet" and reports one fixed tag, so nobody is let in wrongly, but an
   invited adult could be told they are not linked while the limit recovers.
@@ -359,8 +383,10 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Impact:** bytes on every first load; no correctness risk. Some ARE parsed on the client today
   (`editor-draft.ts`, `item-picker.tsx` parse with input schemas), so those keep a client import.
 - **Proposed fix:** measure first (`next build --analyze`); move the schemas no client parses to
-  `/program/writes` with their types left in the barrel; shrink `FAM1_WRITES_IN_THE_BARREL` in
-  `packages/shared/src/program/read-shapes.test.ts`, which freezes the list until then.
+  `/program/writes` with their types left in the barrel; shrink
+  `WRITES_ALREADY_IN_THE_BARREL` in `packages/shared/src/program/read-shapes.test.ts`, which freezes the
+  list until then. The same list holds nine older practice, hide and clear schemas (`practice-shapes.ts`,
+  `hide.ts`, `clear-day-shapes.ts`), owed the same measurement.
 - **Severity:** low.
 
 ### `/settings` ships without zod only because the bundler drops unused barrel modules; no guard holds it (added 2026-12-01, shared `sideEffects: false`) — ✅ CLOSED 2026-12-04
@@ -468,7 +494,7 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 ### Keyboard focus after a switch from the day page's athlete switcher falls to the page body (added 2026-11-30) — ✅ CLOSED 2026-12-11
 
 > **Closed (tech-debt-3), for keyboard focus.** The rail's focus flag in
-> `components/layout/nav-rail-memory.tsx` now records which nav focus was in (`focusHome`: the
+> `components/layout/nav-rail-memory.tsx` now records which nav focus was in (`lastNavFocus`: the
 > rail or the switcher row), and the fallback's row and the landed page's both restore focus to
 > that nav's `aria-current` pill. The row's restore may scroll the page (it sits in the page's
 > flow; at 200% text a wrapped pill can land below a short screen's fold); the rail's keeps
@@ -476,8 +502,8 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 > `e2e/a11y.spec.ts`'s held switch at 390px, which also asserts the ring shows (`:focus-visible`).
 > **Not closed:** a switch made with a touch screen reader, or with iOS Switch Control or Android
 > Switch Access in tap mode (next entry). "Switch access" in the original record below means a
-> keyboard-driven switch only. A Tab to another pill while the page loads is restored to the opened pill, not the one
-> tabbed to, as the rail does too (the Tech-Debt sheet). The text below is the original record.
+> keyboard-driven switch only. A Tab to another pill while the page
+> loads was restored to the opened pill until 2026-12-27; it now stays on the pill tabbed to. The text below is the original record.
 
 - **What & why it's debt:** Enter on an athlete in the day page's switcher row (below `lg`) removes
   the focused link with the page, and Next (16.5.0) leaves focus on `<body>`. #851 restores focus
@@ -1673,7 +1699,7 @@ success.` Harmless there — nothing referenced the files yet.
 - **Impact:** low today. Reaching these actions takes a Clerk session with a household membership,
   re-checked inside each action (the gate cookie this line also named went at `1d`). The app is a single household on an unlisted URL. Since
   2026-11-19 the export is limited too, so nothing is left on the surfaces this entry counts (the
-  mutations and the export). Page reads and the how-to Route Handler were never in it. Annoying, not dangerous, and visible in the log.
+  mutations and the export). Page reads and the two program Route Handlers (`how-to`, and `items`, about 220 KB before compression) were never in it. Annoying, not dangerous, and visible in the log.
 - **Proposed fix:** ✅ **the mutations half shipped at `AUTH-1` 1c-3b**, keyed by Clerk user id through
   **`checkMutationLimit`** — a second instance of the same fail-open seam, with its own
   `mat-plan:mutate` prefix, not `checkRateLimit` itself — exactly as AGENTS.md's rate-limit line ("auth + mutations +

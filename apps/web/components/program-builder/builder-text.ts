@@ -31,11 +31,19 @@ import {
   PROGRAMS_LABEL,
   SAVE_FAILED,
 } from '@/lib/constants';
-import { formatDayShort, lastDayText, onDayText, unbrokenDay, weekdayName } from '@/lib/date';
+import {
+  formatDayShort,
+  lastDayText,
+  onDayText,
+  pastDayShort,
+  unbrokenDay,
+  unbrokenPastDay,
+  weekdayName,
+} from '@/lib/date';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
-import { shortDate } from '@/lib/entries/last-time';
 import { APP_LOCALE } from '@/lib/i18n/locale';
 import { formatList, plural, quote } from '@/lib/i18n/plural';
+import { unbrokenQuantity } from '@/components/weights-check/weights-check-text';
 
 /**
  * The program builder's words, and the small rules that pick between them (FAM-1 lane B). Pure, so
@@ -138,7 +146,9 @@ export const startsText = (day: string) => `starts ${unbrokenDay(day)}`;
 /** An athlete's line on the program page: "since Mon, Nov 9 · last day today · also on Stretching". */
 export function athleteHint(athlete: ProgramView['athletes'][number], today: string): string {
   const parts = [
-    hasStarted(athlete, today) ? `since ${unbrokenDay(athlete.since)}` : startsText(athlete.since),
+    hasStarted(athlete, today)
+      ? `since ${unbrokenPastDay(athlete.since, today)}`
+      : startsText(athlete.since),
   ];
   if (athlete.lastDay) parts.push(lastDayText(athlete.lastDay, today));
   if (athlete.alsoOn.length) parts.push(`also on ${formatList(athlete.alsoOn)}`);
@@ -175,8 +185,8 @@ export function workoutSummary(itemCount: number, usedOn: readonly number[]): st
 }
 
 /** Where a copied workout came from: the program's name as it was on the day of the copy. */
-export function copiedFromText(from: { programName: string; on: string }): string {
-  return `Copied from ${from.programName} · ${formatDayShort(from.on)}`;
+export function copiedFromText(from: { programName: string; on: string }, today: string): string {
+  return `Copied from ${from.programName} · ${pastDayShort(from.on, today)}`;
 }
 
 /** The link control's words, which the intro line names too. */
@@ -828,6 +838,16 @@ export function copiedText(
 }
 
 /**
+ * The Copy sheet closed before the copy's answer came: closing does not stop it, and a copy can't be
+ * deleted in the app. The line asks the person to look, so it stays when a late answer arrives.
+ */
+export function copyMayAppearText(workout: string, target: string, sameProgram: boolean): string {
+  return sameProgram
+    ? `${workout} was already being added, so it might still show up in this program. Check the ${BUILDER_COPY.workouts} list to be sure.`
+    : `${workout} was already being copied, so it might still show up in ${target}. Check there to be sure.`;
+}
+
+/**
  * A loaded number the card cannot hold (FAM-1 editor): what it was, and what to do. Information
  * only; the field stays empty for a person to type (plan D27).
  */
@@ -841,9 +861,16 @@ export function droppedText(was: { value: number; unit: Unit }, fixedUnit: Unit 
 
 // ── A prescribed weight far above an athlete's last (chunk 9 plan P8) ─────────────────────────────
 
-/** A number and its unit, never split across two lines: "200\u00a0lb" (the editor's `quantityText`). */
-export const unbrokenQuantity = (value: number, unit: Unit) =>
-  quantityText(value, unit).replace(' ', '\u00a0');
+// The words Restore's check says too are declared where Settings may import them, zod-free.
+export {
+  farLastText,
+  itemInWorkoutText,
+  itemWeightText,
+  noneForAllText,
+  unbrokenQuantity,
+  WEIGHTS_CHECK_COPY,
+  weightsSummaryText,
+} from '@/components/weights-check/weights-check-text';
 
 /** The far-weight note's fixed words and the save bar's line after a save that asked (P8). */
 export const FAR_WEIGHT_COPY = {
@@ -860,27 +887,6 @@ export const FAR_WEIGHT_COPY = {
 export const checkWeightText = (value: number, unit: Unit) =>
   `Check the number: ${unbrokenQuantity(value, unit)} is far above:`;
 
-/**
- * One athlete's line: "Athlete One’s last, 25 lb on Dec 22". In another unit, their weight first
- * and the prescribed unit's in brackets: "10 kg (22 lb)". The machine converts only to show; it
- * never changes the number typed.
- */
-export function farLastText(
-  athlete: {
-    name: string;
-    last: { value: number; unit: Unit; day: string; inTargetUnit?: number };
-  },
-  targetUnit: Unit,
-  today: string,
-): string {
-  const { last } = athlete;
-  const converted =
-    last.inTargetUnit !== undefined && last.unit !== targetUnit
-      ? ` (${unbrokenQuantity(last.inTargetUnit, targetUnit)})`
-      : '';
-  return `${athlete.name}’s last, ${unbrokenQuantity(last.value, last.unit)}${converted} on ${shortDate(today, last.day)}`;
-}
-
 /** Who had nothing to compare with: "Nothing to compare with yet: Athlete Two." */
 export const noHistoryText = (names: readonly string[]) =>
   `Nothing to compare with yet: ${formatList(names)}.`;
@@ -892,9 +898,18 @@ export const keepWeightText = (value: number, unit: Unit) =>
 /** A note's button with its item, the visible words first (WCAG 2.5.3): "Fix the number for DB bench press". */
 export const forItemLabel = (visible: string, item: string) => `${visible} for ${item}`;
 
-/** The save bar while notes are open: "Not saved yet. 2 weights to check." */
-export const weightsToCheckText = (open: number) =>
-  plural(open, {
+/** The save bar while notes are open, or Fixed with the number untouched: "Not saved yet. 2 weights to check." */
+export const weightsToCheckText = (count: number) =>
+  plural(count, {
     one: 'Not saved yet. 1 weight to check.',
-    other: `Not saved yet. ${open} weights to check.`,
+    other: `Not saved yet. ${count} weights to check.`,
   });
+
+/** "Athlete One and Athlete Two haven’t started yet." Someone kept on from today is not named. */
+export const notStartedText = (names: readonly string[]) =>
+  names.length
+    ? plural(names.length, {
+        one: `${formatList(names)} hasn’t started yet.`,
+        other: `${formatList(names)} haven’t started yet.`,
+      })
+    : 'Nobody has started yet.';

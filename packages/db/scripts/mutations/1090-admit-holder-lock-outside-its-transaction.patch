@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/admit/lock.ts b/packages/db/src/admit/lock.ts
+index 460cecc63..709e427d9 100644
+--- a/packages/db/src/admit/lock.ts
++++ b/packages/db/src/admit/lock.ts
+@@ -145,7 +145,7 @@ export async function withAdmitLockTx<T>(
+         sql`SELECT set_config('idle_in_transaction_session_timeout', ${HOLDER_IDLE_TIMEOUT}, true)`,
+       );
+       const [got] = rowsOf<{ got: boolean }>(
+-        await tx.execute(
++        await db.execute(
+           sql`SELECT pg_try_advisory_xact_lock(${ADVISORY_LOCK.admitCorrection}, 0) AS got`,
+         ),
+       );

@@ -69,7 +69,7 @@ export function WorkoutsList({
                 title={workout.name}
                 className="min-w-0 flex-1"
               >
-                <WorkoutLines workout={workout} />
+                <WorkoutLines workout={workout} today={program.today} />
               </GroupRowLink>
               {copyWorkout ? (
                 <Button
@@ -136,7 +136,13 @@ export function WorkoutsList({
 }
 
 /** A workout's lines under its name: its summary, and where a copy came from. */
-function WorkoutLines({ workout }: { workout: ProgramView['workouts'][number] }) {
+function WorkoutLines({
+  workout,
+  today,
+}: {
+  workout: ProgramView['workouts'][number];
+  today: string;
+}) {
   return (
     <>
       <span className="text-muted-foreground text-sm">
@@ -144,7 +150,7 @@ function WorkoutLines({ workout }: { workout: ProgramView['workouts'][number] })
       </span>
       {workout.copiedFrom ? (
         <span className={`text-muted-foreground text-sm italic ${NAME_WRAP_CLASS}`}>
-          {copiedFromText(workout.copiedFrom)}
+          {copiedFromText(workout.copiedFrom, today)}
         </span>
       ) : null}
     </>

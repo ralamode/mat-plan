@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/day/extras.ts b/packages/db/src/queries/day/extras.ts
+--- a/packages/db/src/queries/day/extras.ts
++++ b/packages/db/src/queries/day/extras.ts
+@@ -34,9 +34,6 @@
+     eq(schema.entries.profileId, profileId),
+     eq(schema.entries.activityDate, day),
+     isNotNull(schema.entries.movementId),
+-    isNull(schema.entries.sessionId),
+-    isNull(schema.entries.prescriptionId),
+-    isNull(schema.entries.prescriptionSet),
+     isNull(schema.entries.kind),
+   );
+ }

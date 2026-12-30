@@ -1,16 +1,16 @@
-diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index 4c5f0d07..8d5cbbfa 100644
---- a/packages/db/scripts/corrections/admit.ts
-+++ b/packages/db/scripts/corrections/admit.ts
-@@ -516,6 +516,11 @@
- 
-   // Step 4: act.
-   if (mode === 'fresh') await deleteInvitationsOf(port, email, progress);
+diff --git a/packages/db/src/admit/core.ts b/packages/db/src/admit/core.ts
+index 3efdf566d..26e3f8c8c 100644
+--- a/packages/db/src/admit/core.ts
++++ b/packages/db/src/admit/core.ts
+@@ -352,6 +352,11 @@ export async function decideAdmit(
+   if (mode === 'fresh' && (await deleteInvitationsOf(port, email, tally)) === 'no_id') {
+     return { kind: 'undeletable_invitation' };
+   }
 +  if (mode === 'fresh') {
-+    await exec
++    await hold.reads
 +      .delete(schema.admissions)
 +      .where(and(eq(schema.admissions.email, email), isNull(schema.admissions.usedAt)));
 +  }
    const created = await port.createInvitation(email, ADMIT_DAYS);
-   progress.sent += 1;
+   tally.sent += 1;
    const createdAt = invitationOf(created)?.createdAt;

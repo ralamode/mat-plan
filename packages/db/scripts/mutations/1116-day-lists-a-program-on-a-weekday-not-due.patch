@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/day/day-plan.ts b/packages/db/src/queries/day/day-plan.ts
+index 9b11bbdd5..1806303b0 100644
+--- a/packages/db/src/queries/day/day-plan.ts
++++ b/packages/db/src/queries/day/day-plan.ts
+@@ -458,7 +458,7 @@ async function liveAnchor(
+   // Stable: within a program, the week's slots by `idx`, then the moved-in ones in their order.
+   const slots: DueSlot[] = [
+     ...weekSlots
+-      .filter((slot) => dueBlocks.has(slot.blockId) && !elsewhere.has(slot.workoutPublicId))
++      .filter((slot) => !elsewhere.has(slot.workoutPublicId))
+       .sort((x, y) => x.idx - y.idx),
+     ...movedIn.flatMap((id) => {
+       const workout = arrivals.get(id);

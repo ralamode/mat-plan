@@ -37,6 +37,7 @@ import {
   MOVE_SHEET_COPY,
   moveActionText,
   moveDayLabel,
+  keptDaySaid,
   moveDaySaid,
   movedFromText,
   movedText,
@@ -407,7 +408,7 @@ export function MoveDaySheet({
       name: athlete.name,
       workout: picked.name,
       to: moveDaySaid(to.day, today),
-      on: moveDaySaid(picked.onDay, today),
+      kept: keptDaySaid(picked.onDay, today),
       home: isHome(picked, to.day),
     });
     if (answer.then === 'stay') {
@@ -603,8 +604,8 @@ export function MoveDaySheet({
             <div className={`text-sm ${NAME_WRAP_CLASS}`}>
               <p>
                 {isMoved(picked)
-                  ? alreadyMovedText(picked.firstDueDay, picked.onDay, today)
-                  : onlyThisText(picked.onDay, today, athlete.name)}
+                  ? alreadyMovedText(picked.name, picked.firstDueDay, picked.onDay, today)
+                  : onlyThisText(picked.onDay, today, athlete.name, picked.name)}
               </p>
               {isMoved(picked) && picked.reason ? <p>{earlierReasonText(picked.reason)}</p> : null}
             </div>

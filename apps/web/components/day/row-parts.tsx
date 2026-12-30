@@ -7,7 +7,7 @@ import {
   type RowValues,
   type Unit,
 } from '@mat-plan/shared';
-import { useEffect, useId, useState, type Ref } from 'react';
+import { useEffect, useId, useRef, useState, type Ref } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -17,6 +17,7 @@ import {
   SAVING_LABEL,
   TICK_FOCUS_CLASS,
 } from '@/lib/constants';
+import { LOGS_ON_TAP_ATTRIBUTE } from '@/lib/early-tap';
 import { cn } from '@/lib/utils';
 
 import { useDay } from './day-context';
@@ -30,7 +31,8 @@ import {
   unitSuffix,
   type RowField,
 } from './row-values';
-import type { RowChange } from './use-change';
+import { inRow, type RowChange } from './use-change';
+import { useGoneWithFocus, type GoneField } from './use-name-focus';
 import { useRow } from './use-row';
 
 /**
@@ -110,7 +112,7 @@ export function ItemHeading({
   item: DayItem;
   label: string | null;
   onTint: boolean;
-  /** Makes the name a focus target, for a card that hands focus to it (`SetItem`). */
+  /** Makes the name a focus target, for a card that hands focus to it. */
   nameRef?: Ref<HTMLHeadingElement>;
 }) {
   const { readOnly } = useDay();
@@ -211,6 +213,8 @@ export function Tick({
           tickRef.current?.focus();
           void change.pressTick(event.timeStamp);
         }}
+        // A tap before hydration is kept only where it would log the row (`lib/early-tap.ts`).
+        {...{ [LOGS_ON_TAP_ATTRIBUTE]: r.logged === null ? '' : undefined }}
         aria-pressed={shownLogged}
         aria-label={DAY_COPY.logLabel(label)}
         // Dimmed only while a Change saves, when a tap is dropped; a tap during a ✓ or un-tick is
@@ -243,6 +247,8 @@ export function Tick({
           // so they show on the done fill as on an empty ✓ (a `done` dash on a `done` fill does
           // not); not a fade (a faded glyph fails contrast), and a border style forced colours keep.
           r.pending && 'border-foreground border-2 border-dashed',
+          // Tapped before hydration: the same dashes and a dark glyph, never the fill (`globals.css`).
+          'early-tap',
         )}
       >
         <span aria-hidden="true">✓</span>
@@ -305,12 +311,17 @@ export function useFocusRefusedField(
   r: ReturnType<typeof useRow>,
   fields: React.RefObject<Partial<Record<RowField, HTMLInputElement | null>>>,
   first: RowField | undefined,
+  rowId: string,
 ) {
   const invalid = r.error?.invalid === true;
   const field = r.error?.field ?? first;
   useEffect(() => {
-    if (invalid && field) fields.current[field]?.focus();
-  }, [invalid, field, r.error, fields]);
+    if (!invalid || !field) return;
+    // Not away from another row: a ✓ kept from before hydration is refused with focus anywhere.
+    const active = document.activeElement;
+    if (active && active !== document.body && !inRow(active, rowId)) return;
+    fields.current[field]?.focus();
+  }, [invalid, field, r.error, fields, rowId]);
 }
 
 /** A number field of a row: its name, placeholder, and Enter as the ✓. */
@@ -345,6 +356,7 @@ export function RowInput({
   unitNote,
   tickRef,
   inputRef,
+  onGone,
   className,
   last = true,
 }: {
@@ -357,6 +369,8 @@ export function RowInput({
   unitNote?: UnitNote;
   tickRef: React.RefObject<HTMLButtonElement | null>;
   inputRef: (el: HTMLInputElement | null) => void;
+  /** This field went while it held focus (`useFieldGone`). */
+  onGone: (field: GoneField) => void;
   className: string;
   /** The row's last field: the phone's key says "done" (Enter is the ✓); before it, "next". */
   last?: boolean;
@@ -364,13 +378,18 @@ export function RowInput({
   const invalid = r.error?.invalid === true && (r.error.field ?? field) === field;
   const spoken = fieldSpoken(item, field);
   const hintId = useId();
+  const own = useRef<HTMLInputElement | null>(null);
+  useGoneWithFocus(own, () => onGone('new'));
   // L4 (chunk 3a § L1-2): an empty reps field shows the copy an empty ✓ stores, muted, and says so to
   // a screen reader ("12 reps, as set 2", then the item's copy line). Gone once a number is typed.
   const copy = field === 'reps' && r.copy && r.text.reps.trim() === '' ? r.copy : null;
   return (
     <>
       <input
-        ref={inputRef}
+        ref={(el) => {
+          own.current = el;
+          inputRef(el);
+        }}
         {...numberFieldProps(field, last)}
         value={r.text[field]}
         onChange={(e) => r.setText(field, e.target.value)}

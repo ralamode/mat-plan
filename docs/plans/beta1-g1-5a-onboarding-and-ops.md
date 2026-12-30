@@ -432,7 +432,7 @@ waits for it):
 - a third Playwright server armed with a **second committed principal** that has no membership,
   accepted by `env.ts` as a closed set and still behind `sessionBypassAllowed()`;
 - its verified email a committed reserved-domain constant (`…@example.invalid`), returned only from
-  `lib/dal/session.ts`'s projection, in place of the Clerk read;
+  `lib/dal/setup/setup.ts`, in place of its Clerk read;
 - `bypass-is-contained.test.ts` extended to pin both as named effects;
 - never a header, cookie or query parameter that selects the principal or the email;
 - the admission seeded through the Q5 seam, test-only, beside the admit correction.

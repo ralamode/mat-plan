@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/program/assign.ts b/packages/db/src/writers/program/assign.ts
+index 0e18552..48fa380 100644
+--- a/packages/db/src/writers/program/assign.ts
++++ b/packages/db/src/writers/program/assign.ts
+@@ -245,7 +245,6 @@ export async function putOn(
+         WEEKDAYS.map((weekday) => ({
+           assignmentId: made!.id,
+           weekday,
+-          effectiveFrom: draft.from,
+         })),
+       );
+       await placeAssignments(tx, athlete.id, [...order.slice(0, at), block.id, ...order.slice(at)]);

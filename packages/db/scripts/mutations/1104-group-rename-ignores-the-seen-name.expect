@@ -1,0 +1,1 @@
+GROUP-1: a rename committed between the read and the UPDATE is not overwritten
