@@ -121,8 +121,8 @@ gains one sentence in this PR.
 - [x] With Settings open, sign out in another tab and sign in as a second person: only their group
       shows, and Back does not show the first person's list. **Result:** as expected.
 - [x] Sign in from `/sign-in?redirect_url=https://example.org/`: it stays on this site. **Result:** it
-      ended on `/p`, and so did `//example.org`. Clerk's script logged that each address is not an allowed
-      origin. The first was opened while already signed in, the second signed out.
+      was opened while already signed in, and `//example.org` was opened signed out and then signed in.
+      Clerk's script refused both, and both ended on `/p`.
 
 ## Review-response log
 
