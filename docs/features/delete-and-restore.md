@@ -12,6 +12,11 @@ owns:
   - packages/shared/src/hide.test.ts
   - apps/web/lib/dal/entries-restore-clear.test.ts
   - packages/shared/src/hide.ts
+  - packages/shared/src/records-kept.ts
+  - packages/shared/src/records-kept-cases.ts
+  - packages/shared/src/records-kept.test.ts
+  - packages/db/src/queries/records-kept.ts
+  - packages/db/scripts/verify/records-kept.ts
   - apps/web/app/p/[profileId]/clear-day.tsx
   - apps/web/app/p/[profileId]/clear-day-banner.tsx
   - apps/web/app/p/[profileId]/clear-day-outcome.ts
@@ -30,9 +35,9 @@ owns:
 What a person calls **Delete**, the database calls `deleted_at`. The row stays: it keeps its values,
 its `public_id`, its `created_at` and its `client_id`.
 
-⚠️ **It is restorable indefinitely, because nothing purges a hidden row.** `PRIV-3` owns the purge and
-the restore window, and `PRIV-3` **has no plan yet** — so "until it is removed" describes an intention,
-not a schedule. [data-inventory.md](../privacy/data-inventory.md) §5 is the one owner of retention and
+⚠️ **It can be put back for 30 days, and nothing erases it yet.** A restore answers `expired` from day
+31 (invariant 8), but no screen offers a restore that old, and a hidden row stays in the database until
+the purge ships ([the plan](../plans/beta1-g2-s3a-delete-and-restore.md), R6 and R8). [data-inventory.md](../privacy/data-inventory.md) §5 is the one owner of retention and
 says the same thing; if these two ever disagree, the inventory is right. [ADR 0008](../decisions/0008-deletion.md) is the contract;
 [the plan](../plans/v1-9b-delete-and-restore.md) holds the decisions and their alternatives.
 
@@ -44,8 +49,9 @@ filter. None of them can be checked by looking at a single file.
 
 | File                                                                                                               | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/shared/src/hide.ts`                                                                                      | The wire contract: `HIDE_ROW_MAX`, `hideEntriesSchema`, `restoreHiddenSchema`, the token's format (one real instant in its one spelling: why each of the five refused shapes is refused is its docblock), `RESTORE_REASONS`, and `HIDE_REASONS` (B2-0: `'clear_day'`, the one reason). ⚠️ No `N` and no `expired` — the window is `PRIV-3`'s. `DAY_FINAL` (gate 2): the optional `dayFinal: true` a save's result carries when its day's streak result is final; no writer sets it yet.                           |
+| `packages/shared/src/hide.ts`                                                                                      | The wire contract: `HIDE_ROW_MAX`, `hideEntriesSchema`, `restoreHiddenSchema`, the token's format (one real instant in its one spelling: why each of the five refused shapes is refused is its docblock), `RESTORE_REASONS`, and `HIDE_REASONS` (B2-0: `'clear_day'`, the one reason). `expired` is one of the reasons since G2 S3 R2, and no screen can reach it yet. `DAY_FINAL` (gate 2): the optional `dayFinal: true` a save's result carries when its day's streak result is final; no writer sets it yet.  |
 | `packages/db/src/writers/hide.ts`                                                                                  | **The only module that HIDES an entry** (sets `entries.deleted_at`). The one other write of the column is FAM-1 11c-ii's revive, module-private in `writers/day/log-row.ts`, which only clears it, through `UNHIDE`. `hideEntries` and `restoreHidden`; since B2-0 `clearDay` and `restoreClear` (both sides of Clear this day, worked out on the server: no id list, no cap) and `UNHIDE`, the one un-hide every writer sets.                                                                                    |
+| `packages/shared/src/records-kept.ts`, `records-kept-cases.ts`, `packages/db/src/queries/records-kept.ts`          | **"30 days", once** (G2 S3 R2): the pure rule, its SQL twin, and the one table of cases both are run through. Proofs: `packages/db/scripts/verify/records-kept.ts`. Invariant 8.                                                                                                                                                                                                                                                                                                                                  |
 | `packages/db/src/queries/hidden-entries.ts`                                                                        | **The only read that returns a tombstone's VALUES.** `hiddenEntriesForDay`, `hiddenDayCounts`. (`writers/single-value.ts`'s pre-read sees a hidden row too, but returns only its day: below.)                                                                                                                                                                                                                                                                                                                     |
 | `packages/db/src/writers/single-value.ts`                                                                          | **The app's first route to `hideEntries`** (V1-24 3b-bw): `clearBodyweight` hides one weigh-in on a blank ✓, and `clearPractice` one practice (3b-life-a), over one core with the metric, its slot and (for practice) its unit pinned. The pre-reads `bodyweightRowForAmend` and `practiceRowForAmend` see a hidden row, but return only its day (reader table, below).                                                                                                                                           |
 | `packages/db/src/writers/bodyweight.ts`                                                                            | `bodyweightSlot` — the day-slot predicate, shared with `restoreHidden`'s holder lookup so the two cannot disagree about what "the slot" is.                                                                                                                                                                                                                                                                                                                                                                       |
@@ -131,7 +137,7 @@ no longer matches the row it came from — so the read emits
 
 ⚠️ **And the proof needs a hand-written `deleted_at`.** `db:verify` runs on PGlite, whose clock
 resolves to **milliseconds** — so a token taken from the clock loses nothing in a `Date` round-trip
-and the mutation cannot redden. The fixture sets `deleted_at` to `'…12:00:00.123456+00'` explicitly.
+and the mutation cannot redden. The fixture sets `deleted_at` to yesterday at `12:00:00.123456` explicitly.
 The first version of that proof did not, and was vacuous.
 
 **3 · Every other reader filters tombstones; this table is the audit.** `ON DELETE CASCADE` is
@@ -198,7 +204,25 @@ re-tick onto a set ticked again meanwhile meets the row arbiter inside its savep
 propagates. Re-entering a cleared single value makes a new row; reviving the hidden one
 is for program rows only _(maintainer, 2026-11-16)_.
 
+**8 · "30 days" is one rule, in whole UTC days, on the database's clock** (ADR 0008, Amendment 3, point
+2; G2 S3 R2). The delete's day is day 0: a restore works through day 30 and answers `expired` from day 31.
+Use `keptDaysOver` or `keptDaysOverSql`, never another comparison: the purge must erase by the same one,
+or it takes a record a person could still put back. `restoreHidden` asks three times:
+
+- **with the row's lock,** of the delete the record is under NOW, before the token is compared. So a
+  newer delete that has run out too answers `expired`, and a purge never changes an answer;
+- **in the restoring `UPDATE`,** because the locking read can take its clock before it waits. A restore
+  held past midnight on day 30 is refused there (mutation **1294**);
+- **of the token alone, when the record is not there:** `expired` past its end, else `not_found`. A
+  foreign id and a made-up one answer alike at every age.
+
+The day's writers (`RETICK_REFUSAL`, `RESTORE_REFUSAL`) answer `not_found` for it, and `restoreClear`
+passes no `expired` on: they reach today and yesterday only. Mutations 1290–1297.
+
 ## Traps
+
+- **A proof that restores plants a RECENT delete:** `tokenDaysAgo` (`scripts/verify/harness.ts`), never a
+  fixed date, which works until its 30 days are over.
 
 - **The clear's `count` is the day's newest clear's, not what one tap hid** (B2-i): a tap that finds
   nothing live replays the newest clear, even an older one. No copy says "you hid n"; the banner reads
@@ -211,7 +235,7 @@ is for program rows only _(maintainer, 2026-11-16)_.
   `matchMedia`: 31.1 added one that reports a fine pointer, and ten of its tests moved at once.
 
 - **"Delete" is a tombstone.** Nothing here removes a row. Code or copy that assumes the row is gone
-  is wrong until `PRIV-3` ships the purge.
+  is wrong until the purge ships.
 - **A hidden row HOLDS its `client_id`** (non-partial since B0), so a replay of a hidden write
   conflicts rather than twinning. `writers/checkin.ts` reports that as `own_hidden`; the strength and
   bodyweight paths still throw, kept as a throw by Decision 7 (no typed replay-of-hidden).
