@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
+--- a/packages/db/scripts/corrections/remove-member.ts
++++ b/packages/db/scripts/corrections/remove-member.ts
+@@ -370,7 +370,7 @@ async function remove(
+ 
+   // A re-run of a removal that went through: it hides nothing, so who asked and the last admin no
+   // longer apply (the asker may have left since). It only finishes what was left.
+-  const again = past.find((m) => m.publicId === expected?.publicId);
++  const again = past.find(() => expected !== null);
+   if (again) {
+     const done = removedResult(
+       'This membership was already removed.',

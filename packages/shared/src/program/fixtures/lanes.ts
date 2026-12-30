@@ -123,6 +123,8 @@ export const LANE_BLOCKS = {
       [1160, 1169],
     ],
   },
+  /** MEMBER-1 (removing an adult from a group), PRs 2 to 5. 1180–1209: board, 2026-12-29. */
+  'feat-member': { mutations: [[1180, 1209]] },
 } as const satisfies Record<string, LaneBlock>;
 
 export type Lane = keyof typeof LANE_BLOCKS;

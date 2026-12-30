@@ -1,0 +1,21 @@
+diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
+--- a/packages/db/scripts/corrections/remove-member.ts
++++ b/packages/db/scripts/corrections/remove-member.ts
+@@ -183,7 +183,7 @@ async function readGroup(tx: Executor, publicId: string, lock: boolean): Promise
+     .select({ id: schema.households.id, deletedAt: schema.households.deletedAt })
+     .from(schema.households)
+     .where(eq(schema.households.publicId, publicId));
+-  const [row] = lock ? await household.for('update') : await household;
++  const [row] = lock ? await household : await household;
+   if (!row) {
+     return refuse('no group with this id is here: erased, or never here; nothing changed');
+   }
+@@ -198,7 +198,7 @@ async function readGroup(tx: Executor, publicId: string, lock: boolean): Promise
+     .orderBy(schema.householdMembers.id);
+   return {
+     scope,
+-    live: lock ? await live.for('no key update') : await live,
++    live: lock ? await live : await live,
+     hidden: await tx
+       .select(MEMBER_COLUMNS)
+       .from(schema.householdMembers)

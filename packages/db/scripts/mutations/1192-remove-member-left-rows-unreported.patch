@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
+--- a/packages/db/scripts/corrections/remove-member.ts
++++ b/packages/db/scripts/corrections/remove-member.ts
+@@ -554,7 +554,7 @@ export async function runRemoveMember(
+   }
+   // Committed. A clean-up that is not built must not read as a removal that rolled back, so what
+   // stands is printed first and said again in the failure.
+-  if (apply && result.removed && result.left.length > 0) {
++  if (apply && !result.removed && result.left.length > 0) {
+     deps.print(
+       result.stillIn
+         ? 'That membership IS hidden, but this account is in the group through another one and still has access.'

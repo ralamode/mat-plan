@@ -863,7 +863,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ", any full copy we emailed, the messages\ntelling the other admins and any reply included. If you never set up your group, the maintainer's invitation\nemails to you and your replies to them are deleted at the weekly clean-up that deletes the address\nyou were invited at, unless you set up a group from another address we invited."
+              "text": ", any full copy we emailed, the messages\ntelling the other admins and any reply included. "
+            },
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "The emails about removing an adult from a group are kept as\n\"How long we keep it\" says."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " If you never set up your group, the maintainer's invitation\nemails to you and your replies to them are deleted at the weekly clean-up that deletes the address\nyou were invited at, unless you set up a group from another address we invited."
             }
           ]
         }
@@ -1147,7 +1160,33 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ": the\napp works out whose data you get from who you are. Ask, and we remove them. ⚠️ "
+              "text": ": the\napp works out whose data you get from who you are. Ask, and we remove them. "
+            },
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Any admin can ask for another adult\nto be removed, and any adult can ask to leave."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " We write to whoever asks at the address they sign in\nwith, and go on once they reply from it. First we tell them who else will be told; in a group with two\nadmins, the other will know who asked. We tell an adult who is removed the same day, and they can object;\nwhen an adult leaves or is removed, we tell the other admins. If the admin who joined later asks, the other is told first and can\nobject. If neither admin joined first, if each asks to remove the other, or if the adult has asked for a\ndeletion that is still open, nobody is removed until the maintainer has looked. An adult who asks to leave\ndoes not wait for any of these. A group's last admin is never removed, and cannot leave until another adult\njoins or the group is deleted. If the maintainer takes a removal back, every admin of the group is told\nfirst. "
+            },
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "An adult who left or was removed can still ask for a full copy of their own record, or for it to be erased; it stays with the group unless it is erased."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " ⚠️ "
             },
             {
               "k": "strong",
@@ -1590,7 +1629,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
           },
           {
             "k": "text",
-            "text": ", the maintainer's invitation emails, the emails about a deletion or a restore (confirming it with you, telling the group's other admins, and telling each adult athlete whose profile an admin's request would erase), and any full copy of your data we email you. Only the maintainer reads it."
+            "text": ", the maintainer's invitation emails, the emails about a deletion or a restore (confirming it with you, telling the group's other admins, and telling each adult athlete whose profile an admin's request would erase), the emails about removing an adult from a group, and about a copy of their record they ask for afterwards, and any full copy of your data we email you. Only the maintainer reads it."
           }
         ]
       },
@@ -2023,7 +2062,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "While you are in the beta. Deleted when it ends or you leave, except the emails about a deletion, kept until its restore point is deleted, or deleted at once, any full copy we emailed included, if the request is cancelled, withdrawn or lapses, and the emails about removing an adult from a group, deleted with the record of the removal, or at once if the request is refused or withdrawn. If you never set up, the invitation emails and your replies go at the weekly clean-up."
+            "text": "While you are in the beta. Deleted when it ends or you leave, except the emails about a deletion, kept until its restore point is deleted, or deleted at once, any full copy we emailed included, if the request is cancelled, withdrawn or lapses, and the emails about removing an adult from a group, deleted with the record of the removal, or at once if the request is refused or withdrawn; while a request waits on the maintainer, they are kept until it is decided. If you never set up, the invitation emails and your replies go at the weekly clean-up."
           }
         ]
       },
@@ -2126,7 +2165,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "7 days and 6 hours after the removal, so that restoring a backup can't let them back in. It holds the date, the internal identifiers of the group and of their membership, whether they, another admin or the maintainer asked, and, if the removal cancelled a deletion they had asked for, which one, until everyone is told. No one's name or email address. If the removal is undone, it is deleted then."
+            "text": "7 days and 6 hours after the removal, so that restoring a backup can't let them back in, or longer while an objection to it waits on the maintainer or we are taking the removal back. It holds the date, the internal identifiers of the group and of their membership, whether they, another admin or the maintainer asked, and, if the removal cancelled a deletion they had asked for, which one, until everyone is told. No one's name or email address. If the removal is undone, it is deleted then."
           }
         ]
       },
@@ -2772,7 +2811,33 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", who decides case by case before anything\nhappens. What stays is the group's: the programs you built or copied, any name typed into a program, workout or\nmovement, including copies of that text kept on other athletes' logs, and every sign-in account; an\nadult athlete can ask for their own account to be deleted as well. Any athlete can be erased on\nrequest: every athlete in the app was added by someone using the app."
+        "text": ", who decides case by case before anything\nhappens. "
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "An adult who left the group or was removed from it is the exception:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " they can still ask about their\nown record at the address they signed in with, and an admin who did not ask for the removal, or the\nmaintainer if there is none or we no longer hold who asked, confirms which profile is theirs. "
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "For them, each admin is told first, even if they ask only for a copy, and the copy is sent once every admin has replied, or after 7 days. If any admin says the profile is someone else's, the request stops until the maintainer has looked."
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " What stays is the group's: the programs you built or copied, any name typed into a program, workout or\nmovement, including copies of that text kept on other athletes' logs, and every sign-in account; an\nadult athlete can ask for their own account to be deleted as well. Any athlete can be erased on\nrequest: every athlete in the app was added by someone using the app."
       }
     ]
   },
@@ -4034,7 +4099,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against removing an adult from a group: a short record of the removal and the emails about it are kept, for the times in \"How long we keep it\". The script that removes an adult is not built yet, and no such record is written until it is.\n"
+        "text": " re-reviewed against removing an adult from a group: a short record of the removal and the emails about it are kept, for the times in \"How long we keep it\".\n"
       },
       {
         "k": "strong",
@@ -4117,13 +4182,29 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "When an adult is removed from a group, we will keep a short record of it"
+                  "text": "\"Ask, and we remove them\" now says who may ask for an adult to be removed, who is told, and what an adult who left\nor was removed can still ask for."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "When an adult is removed from a group, we keep a short record of it"
                 }
               ]
             },
             {
               "k": "text",
-              "text": " for 7 days and 6 hours,\nand the emails about it until that record is deleted. \"How long we keep it\" says what the record holds."
+              "text": " for 7 days and 6 hours,\nor longer in the cases \"How long we keep it\" gives, and the emails about it until that record is deleted. \"How long we keep it\" says what the record holds."
             }
           ]
         }

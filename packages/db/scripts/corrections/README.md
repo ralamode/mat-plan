@@ -29,7 +29,7 @@ still needs its own PR. Each correction below names the row that fixes the cause
    deleted row.
 6. **Keep them after they run.** A correction is a record of what was wrong and when. They are cheap
    to keep and they document the failure; a row in the **Applied** table below marks one as done.
-   A **standing** entry (`erase-household`, `erase-athlete`, the `remove-` entries) is an operation, not a record of a defect: it runs on
+   A **standing** entry (`erase-household`, `erase-athlete`, the `remove-` entries, `remove-member` included) is an operation, not a record of a defect: it runs on
    request, again and again, and its row says `standing — never dated`.
 7. **All writes in one `db.transaction`.** The runner's refusal message tells the operator a failure
    rolled back; that is only true when every write is inside one transaction.
@@ -39,6 +39,16 @@ still needs its own PR. Each correction below names the row that fixes the cause
    step so a failure leaves a state a re-run finishes: the invitation before the admission, the
    invitations before the row on `--remove` and `--purge`. Each database write is still its own
    transaction, and a Clerk failure says what was kept.
+   **`remove-member` departs from the message, not from the rule** ([plan](../../../../docs/plans/member-1-remove-an-adult.md)
+   D2). Its write is one transaction. When rows that the removal owes something are left after the
+   commit, it first prints that the adult IS removed, then fails, so the runner's "rolled back" is
+   never the only thing said. A re-run says what is still left; from
+   PR 3 it also finishes it.
+   **`remove-member` is not a deletion**, so rule 8 does not apply to it: it hides one membership and
+   follows rules 2 to 5. Its guard is `REMOVE_MEMBER_EXPECT`, the membership's `public_id` and the moment it
+   last changed. `--undo` clears `deleted_at` on purpose, on the one row it is given: the only
+   departure from rule 5 here. Its inputs come from the environment, as rule 8's do, and its row
+   records no group, no adult and no date.
 8. **A DELETION correction inverts rules 2 and 5, and that is the only sanctioned exception.** A
    household deletion under
    [PRIV-1](../../../../docs/runbooks.md) ("Delete a household and everyone in it") must remove
@@ -142,6 +152,7 @@ before it is run, so a row lands here as `pending` and is dated in a follow-up c
 | `remove-programs`                    | A household asked for programs no one's data refers to to be removed; never names one              | PRIV-3            | standing — never dated |
 | `remove-workout`                     | A household asked for one workout no one's data refers to to be removed; never names one           | PRIV-3            | standing — never dated |
 | `remove-item`                        | A household asked for one typed item no one's data refers to to be removed; never names one        | PRIV-3            | standing — never dated |
+| `remove-member`                      | An adult asked to leave a group, or an admin asked for another to be removed; never names one      | MEMBER-1          | standing — never dated |
 
 ⚠️ **`household-claim-2026-10-25` carries NEITHER target in this table, deliberately.** It takes a
 household `public_id` and a Clerk user id from the **environment**, and both are personal data in a

@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
+--- a/packages/db/scripts/corrections/remove-member.ts
++++ b/packages/db/scripts/corrections/remove-member.ts
+@@ -209,7 +209,7 @@ async function readGroup(tx: Executor, publicId: string, lock: boolean): Promise
+ 
+ /** Q2: whoever asks, a replay included, a group is never left with nobody who can reach its records. */
+ function lastAdminIssue(live: readonly Member[], target: Member): string | null {
+-  return live.some((m) => m.id !== target.id && m.role === HOUSEHOLD_ROLE.owner)
++  return live.length > 0
+     ? null
+     : 'this would leave the group with no admin: another adult joins first, or the group asks to be deleted; nothing changed';
+ }

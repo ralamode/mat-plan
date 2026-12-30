@@ -148,6 +148,7 @@ import {
 import { verifyDay } from './verify/day';
 import { verifySeedLeavesHouseholdsAlone, verifySeedOnAFreshDatabase } from './verify/seed';
 import { verifyErasure } from './verify/erasure';
+import { verifyRemoveMember } from './verify/remove-member';
 import { verifyRestore } from './verify/restore';
 import {
   asDb,
@@ -9318,5 +9319,8 @@ await verifyHouseholdRename();
 
 // Beta 1 G1 chunk 2w (2w8): extras and Clear this day, after Restore all's own proofs (B2-0). LAST.
 await verifyExtrasOnAClearedDay();
+
+// MEMBER-1 PR 2: removing an adult from a group. LAST.
+await verifyRemoveMember();
 
 console.log('✓ verify passed');

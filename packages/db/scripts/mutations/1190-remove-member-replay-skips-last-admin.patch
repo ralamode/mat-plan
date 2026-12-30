@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
+--- a/packages/db/scripts/corrections/remove-member.ts
++++ b/packages/db/scripts/corrections/remove-member.ts
+@@ -460,7 +460,7 @@ async function replay(run: Run, group: Group, publicId: string) {
+       ),
+     ]);
+   }
+-  const issue = removalIssue(group.live, target, ASKED_BY_MAINTAINER);
++  const issue = null as string | null;
+   if (issue) {
+     return refuse(issue);
+   }

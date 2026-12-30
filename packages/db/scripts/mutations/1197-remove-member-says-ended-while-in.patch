@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
+--- a/packages/db/scripts/corrections/remove-member.ts
++++ b/packages/db/scripts/corrections/remove-member.ts
+@@ -556,7 +556,7 @@ export async function runRemoveMember(
+   // stands is printed first and said again in the failure.
+   if (apply && result.removed && result.left.length > 0) {
+     deps.print(
+-      result.stillIn
++      !result.stillIn && result.stillIn
+         ? 'That membership IS hidden, but this account is in the group through another one and still has access.'
+         : 'The adult IS removed: that is saved, and their access has ended.',
+     );
