@@ -587,6 +587,127 @@ describe('focus when a button on a set’s status line goes', () => {
     expect(load().value).toBe('41');
   });
 
+  describe('the ✕ pressed while the page changes (jsdom has no layout: places are given)', () => {
+    const grace = () => act(() => new Promise((done) => setTimeout(done, 500)));
+    const at = (top: number) => new DOMRect(300, top, 44, 44);
+    /** A failed Change to 40, its field focused, and the ✕ under a finger at (320, 120). */
+    async function pressed() {
+      const { control, hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
+      hold.refuse = 'retry';
+      type('40');
+      await save();
+      hold.refuse = null;
+      later();
+      const x = cancel();
+      const rect = vi.spyOn(x, 'getBoundingClientRect').mockReturnValue(at(100));
+      act(() => load().focus());
+      act(() => void fireEvent.pointerDown(x, { pointerId: 1 }));
+      act(() => load().blur());
+      const lift = (clientX: number, clientY: number) =>
+        act(() => void fireEvent.pointerUp(window, { pointerId: 1, clientX, clientY }));
+      return { control, x, rect, lift, sent: control.actions.amendRow };
+    }
+    const cancelled = DAY_COPY.announce.cancelled(NAME);
+
+    it('🔴 the line holds still until the press ends, then shows what is stored', async () => {
+      const { control, x, lift } = await pressed();
+      const line = x.parentElement!.textContent;
+      await act(async () => control.setPlan(changedTo(control.plan, 41)));
+      expect(cancel()).toBe(x);
+      expect(retry()).not.toBeNull();
+      expect(x.parentElement!.textContent).toBe(line);
+      lift(320, 120);
+      await act(async () => void fireEvent.click(x));
+      expect(retry()).toBeNull();
+      expect(cancel()).toBeNull();
+      expect(load().value).toBe('41');
+      expect(status()).toContain(cancelled);
+    });
+
+    it('a held Try again sends nothing', async () => {
+      const { control, sent } = await pressed();
+      await act(async () => control.setPlan(changedTo(control.plan, 41)));
+      await act(async () => void fireEvent.click(retry()));
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+
+    it('🔴 another phone saves the same number: the ✕ stays until the press ends, and does nothing', async () => {
+      const { control, x, lift, sent } = await pressed();
+      await act(async () => control.setPlan(changedTo(control.plan, 40)));
+      expect(cancel()).toBe(x);
+      lift(320, 120);
+      await act(async () => void fireEvent.click(x));
+      expect(cancel()).toBeNull();
+      expect(status()).not.toContain(cancelled);
+      expect(document.activeElement).not.toBe(
+        within(bench()).getByRole('button', { name: DAY_COPY.logLabel(NAME) }),
+      );
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['where the ✕ was', 320, 120],
+      ['a little past where it was', 320, 154],
+      ['where the ✕ is now', 320, 210],
+    ])('🔴 the ✕ moved and no click came, the finger lifted %s: cancelled', async (_, x, y) => {
+      const { rect, lift, sent } = await pressed();
+      rect.mockReturnValue(at(180));
+      lift(x, y);
+      await grace();
+      expect(load().value).toBe(valuesText(base.values).split(' ')[0]);
+      expect(status()).toContain(cancelled);
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+
+    it('🔴 the ✕ moved after the lift, before its click: cancelled', async () => {
+      const { rect, lift, sent } = await pressed();
+      lift(320, 120);
+      rect.mockReturnValue(at(180));
+      await grace();
+      expect(status()).toContain(cancelled);
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['dragged off a ✕ that moved', 180, 20, 400],
+      ['a long press, the ✕ in its 1px pressed look', 101, 320, 120],
+    ])('%s: called off, so the number is sent (D43)', async (_, top, x, y) => {
+      const { rect, lift, sent } = await pressed();
+      rect.mockReturnValue(at(top));
+      lift(x, y);
+      await grace();
+      expect(status()).not.toContain(cancelled);
+      expect(sent).toHaveBeenCalledTimes(2);
+    });
+
+    it('🔴 the click landing on another set’s ✓ that came under the finger: cancelled, that set untouched', async () => {
+      const { control, rect, lift, sent } = await pressed();
+      const other = within(bench()).getByRole('button', {
+        name: DAY_COPY.logLabel(DAY_COPY.setLabel(BENCH, 2)),
+      });
+      const before = other.getAttribute('aria-pressed');
+      rect.mockReturnValue(at(180));
+      lift(320, 120);
+      await act(async () => void fireEvent.click(other, { detail: 1, clientX: 320, clientY: 120 }));
+      expect(other.getAttribute('aria-pressed')).toBe(before);
+      expect(control.actions.logRow).not.toHaveBeenCalled();
+      expect(control.actions.untickRow).not.toHaveBeenCalled();
+      expect(status()).toContain(cancelled);
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+
+    it('focus already in another set stays there when the missed tap cancels', async () => {
+      const { rect, lift } = await pressed();
+      rect.mockReturnValue(at(180));
+      lift(320, 120);
+      const elsewhere = within(bench()).getAllByRole<HTMLInputElement>('textbox').at(-1)!;
+      act(() => elsewhere.focus());
+      await grace();
+      expect(status()).toContain(cancelled);
+      expect(document.activeElement).toBe(elsewhere);
+    });
+  });
+
   it('a press on Undo held while a failing Undo is sent: sent once more, stored once', async () => {
     const gate = held();
     const sent: RowValues[] = [];

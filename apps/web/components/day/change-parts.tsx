@@ -136,6 +136,9 @@ export function ChangeInput({
  * "Not saved yet" line `pt-1` keeps 8px between the two, as `InlineEditActions` spaces a pair. Undo
  * never shows beside it (`canUndo` needs a row that is not typed over), so Undo stays by its text.
  *
+ * **While the ✕ is pressed the line holds still** (`noteCancel`): it shows what it showed when the
+ * press began, and its other buttons do nothing, since what they act on may have changed.
+ *
  * Not a live region: the page's one announcer speaks every change (`day.announce`), another phone's
  * included (`useChange`'s `changedElsewhere`). A live region here would stay silent on the swap
  * from a failed save's line to this one (a new node, mounted full) and speak twice on our own save.
@@ -157,6 +160,7 @@ export function RowStatus({
   /** Lines the ✕ up under the row's ✓: a table's ✓ is centred in its column, a card's is not. */
   underTickClassName?: string;
 }) {
+  const { status, holding } = change;
   const gone = () => onGone('status');
   const buttonProps = {
     variant: 'outline',
@@ -165,11 +169,12 @@ export function RowStatus({
     'aria-describedby': lineId,
     onGone: gone,
   } as const;
-  const retry = change.canRetry ? (
+  const retry = status.retry ? (
     <CardButton
       {...buttonProps}
       aria-disabled={change.pending || undefined}
       onClick={() => {
+        if (holding) return;
         tickRef.current?.focus();
         void change.commit();
       }}
@@ -182,7 +187,7 @@ export function RowStatus({
   // Its name is the row's (`change.name`, the announcer's too), so two rows' ✕s never share one.
   // `pt-1` only under the ✓: beside Try again or Reload it would sit 2px low.
   const cancel = (underTick: boolean) =>
-    change.dirty ? (
+    status.cancel ? (
       <CancelSlot
         key="cancel"
         onGone={gone}
@@ -194,7 +199,9 @@ export function RowStatus({
             // The caller's own guard (the ✕ is out of reach then anyway): focus stays put.
             if (change.pending) return;
             // The ✕ goes with the edit it cancels, so focus moves first, or it falls to the page.
-            tickRef.current?.focus();
+            // Nothing left to cancel (another phone's change, mid-press): the ✕'s going hands focus
+            // to the name, never to a ✓ that Enter would log.
+            if (change.dirty) tickRef.current?.focus();
             change.revert();
           }}
           cancelHandlers={{
@@ -208,12 +215,13 @@ export function RowStatus({
         />
       </CancelSlot>
     ) : null;
-  const undo = change.canUndo ? (
+  const undo = status.undo ? (
     <CardButton
       key="undo"
       {...buttonProps}
       aria-disabled={change.pending || undefined}
       onClick={() => {
+        if (holding) return;
         tickRef.current?.focus();
         void change.undo();
       }}
@@ -222,18 +230,26 @@ export function RowStatus({
     </CardButton>
   ) : null;
 
-  if (r.error) {
+  if (status.error) {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <RowMessage r={r} errorId={lineId} tickRef={tickRef} onGone={gone} />
+        <RowMessage
+          error={status.error}
+          onReload={() => {
+            if (holding) return;
+            tickRef.current?.focus();
+            r.reload();
+          }}
+          errorId={lineId}
+          onGone={gone}
+        />
         {retry}
         {undo}
         {cancel(false)}
       </div>
     );
   }
-  const text = change.was ?? change.line?.text ?? null;
-  if (text === null) return null;
+  if (status.text === null) return null;
   return (
     // No wrap: the text is usually under ~215px ("Not saved yet. Was 30 lb × 8." is ~180px), and the
     // ✕ takes 58px with the gap and `mr-1.5`, inside a 288px superset card at 360px; longer text
@@ -241,8 +257,8 @@ export function RowStatus({
     // so Undo stays beside "Changed 30 → 35" and only the ✕ (`ml-auto`) goes to the right end.
     <div className="flex items-center gap-x-2">
       <p id={lineId} className="text-foreground min-w-0 text-sm">
-        {text}
-        {change.was ? <span className="sr-only"> {DAY_COPY.change.tickSaves}</span> : null}
+        {status.text}
+        {status.unsaved ? <span className="sr-only"> {DAY_COPY.change.tickSaves}</span> : null}
       </p>
       {undo}
       {cancel(true)}
@@ -270,6 +286,6 @@ function CancelSlot({
 }
 
 /** Whether the row's line slot has anything to show. */
-export function hasRowStatus(r: ReturnType<typeof useRow>, change: RowChange): boolean {
-  return r.error !== null || change.was !== null || change.line !== null;
+export function hasRowStatus({ status }: RowChange): boolean {
+  return status.error !== null || status.text !== null;
 }
