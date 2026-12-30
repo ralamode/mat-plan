@@ -535,10 +535,9 @@ same way, except:
       on two connections (1126 to 1128), each write against its own kind: against an Add, whose lock is
       exclusive, a write that had lost its own would still wait.
     - **What a type takes is `extraAmountFits`** (`packages/shared`), which holds a quantity to its
-      unit's ceiling as a ✓ is. A distance or a count is in the item's own unit;
-      a count whose item has none is in `count`, and **a distance whose item has none takes a plain ✓
-      only**. No library item measured by distance has a unit today, so the sheet shows no distance
-      field until the maintainer says where the unit comes from (board `feat-extras-1`).
+      unit's ceiling as a ✓ is. **The item's own unit is never read:** a distance
+      is stored in the unit sent with it, and refused without one; a count is stored in `count`; and a
+      unit sent for any other type is refused (mutations 1210 to 1212).
     - **Two sends of one `clientId` at once** store one extra and both answer it: the second waits on
       the athlete, then is a replay. Sent for two athletes, they meet on the id itself, and the second
       is `not_found` (mutation 1079). Both are proved on two connections in `scripts/concurrency/extras.ts`. The rest is in

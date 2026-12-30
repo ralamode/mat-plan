@@ -728,7 +728,7 @@ gantt
   Chunk 2w - the reads show a move (slice 3)           :done,   w2r, 2026-12-26, 1d
   Chunk 2w - dated weekdays (slice 3)                  :crit, done, w2k, 2026-12-28, 1d
   Chunk 2w - Move day works (slice 3)                  :done,   w2d, 2026-12-30, 1d
-  Chunk 2w - the missed-workout sheet (slice 3)        :active, w2m, 2026-12-30, 2d
+  P3 - a missed workout moves from today (slice 3)     :done,   w2m, 2026-12-30, 1d
   Chunk 2w - extras, and edited sets marked (slice 4)  :done,   w2x, 2026-12-29, 1d
   Chunk 2w - an extra's distance and unit (slice 4)    :active, w2u, 2026-12-29, 2d
   Chunk 1 - migration (e)                              :done,   me, 2026-12-26, 1d
@@ -827,7 +827,7 @@ gantt
   `create-household` refusing waits for them, and so do the catalog's retype and load classes (chunk 8's 8.3 and
   8.4). `JOIN-1`'s return to Settings after signing in is on `main` since 2026-12-30, so what waited for it can start.
 - **The writer bars are drawn at their earliest, by [chunk 2w's plan](../plans/beta1-g1-chunk-2w-writers.md#decisions)'s
-  "Waits for" column.** Move day and the extras are live. Two smaller parts are left beside them: the sheet for a missed workout, and
+  "Waits for" column.** Move day, the extras and moving a missed workout from today are live. One smaller part is left beside them:
   the distance and unit on an extra. The server can copy the starter; its screen is not live yet. Change days comes
   after migrations (g) to (i). They share one builder's queue, so where bars overlap, the later ones slip.
 - **The lane bars are [§ Lanes for Beta 1](#lanes-for-beta-1-vertical-slicing)'s.** L, P and O stay. L's and P's screens

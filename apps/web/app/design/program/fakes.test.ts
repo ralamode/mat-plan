@@ -2992,11 +2992,33 @@ describe('the fake DayActions: extras (K9)', () => {
     }
     expect(
       await fake.actions.addExtra(add(fake.plan(), { itemPublicId: vest, sets: 1, amount: 2 })),
-    ).toMatchObject({ ok: true, sets: 1, amount: 2, unit: 'lb' });
+      // Its prescription is in lb; an extra of a count is a count.
+    ).toMatchObject({ ok: true, sets: 1, amount: 2, unit: 'count' });
     const neck = fixtureIds.item('neck');
     expect(
       await fake.actions.addExtra(add(fake.plan(), { itemPublicId: neck, sets: 3, amount: 30 })),
     ).toMatchObject({ ok: true, sets: 3, amount: 30, unit: 'sec' });
+  });
+
+  it('a distance is stored in the unit sent, never the item’s own, and is refused without one', async () => {
+    const fake = g1Day('extras-after-remove');
+    // Prescribed in yards in this world.
+    const sprint = (over: object) =>
+      fake.actions.addExtra(
+        add(fake.plan(), {
+          itemPublicId: fixtureIds.item('sprint'),
+          sets: 1,
+          amount: 150,
+          ...over,
+        }),
+      );
+    const refused = { ok: false, reason: ROW_REFUSAL.bad_value };
+    expect(await sprint({})).toEqual(refused);
+    expect(await sprint({ unit: 'mi' })).toEqual(refused);
+    expect(await fake.actions.addExtra(add(fake.plan(), { unit: 'm' }))).toEqual(refused);
+    expect(fake.plan().extras).toHaveLength(1);
+    expect(await sprint({ unit: 'm' })).toMatchObject({ ok: true, amount: 150, unit: 'm' });
+    expect(fake.plan().extras!.at(-1)).toMatchObject({ name: 'Sprints', unit: 'm' });
   });
 
   it('an athlete on no program that day is not_scheduled; on one, the same add succeeds (control)', async () => {

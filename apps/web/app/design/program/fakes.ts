@@ -40,6 +40,8 @@ import {
   ON_PROGRAM,
   showsOnlyLogged,
   extraAmountFits,
+  extraUnit,
+  type AddExtra,
   type DayActions,
   type DayExtra,
   type DayItem,
@@ -57,7 +59,6 @@ import {
   type SaveWorkout,
   type SetupActions,
   type TrackingType,
-  type Unit,
   type SetupRefusal,
   type WorkoutDraft,
   isCurrentAudienceStatement,
@@ -693,7 +694,7 @@ export function createFakeDayActions(
         }
         const item = seed?.items.find((i) => i.itemPublicId === add.itemPublicId);
         if (!item) return refuseExtra(ROW_REFUSAL.not_found);
-        if (add.amount !== undefined && !amountFits(item, add.sets, add.amount)) {
+        if (!amountFits(item.trackingType, add)) {
           return refuseExtra(ROW_REFUSAL.bad_value);
         }
         if (plan.onProgram !== ON_PROGRAM.yes) return refuseExtra(ROW_REFUSAL.not_scheduled);
@@ -701,13 +702,12 @@ export function createFakeDayActions(
           return refuseExtra(ROW_REFUSAL.limit_reached);
         }
 
-        const { unit, ...display } = item;
         const extra: DayExtra = {
-          ...display,
+          ...item,
           entryPublicId: newId(),
           sets: add.sets ?? null,
           amount: add.amount ?? null,
-          unit: add.amount === undefined ? null : unit,
+          unit: add.amount === undefined ? null : extraUnit(item.trackingType, add.unit),
         };
         loggedAt.set(extra.entryPublicId, loggedAt.size);
         plan.extras = [...(plan.extras ?? []), extra];
@@ -768,15 +768,12 @@ const extraDone = (extra: DayExtra, hiddenAt?: string): ExtraResult => {
 };
 
 /**
- * Whether an extra's amount is one its item's type takes: the shared rule, so the fake refuses what
- * the writer refuses. `addExtraSchema` sends `sets` with every `amount`.
+ * Whether what an extra sends is what its item's type takes: the shared rule, so the fake refuses
+ * what the writer refuses. Nothing sent is a plain ✓, which every type takes.
  */
-function amountFits(
-  item: { trackingType: TrackingType; unit: Unit | null },
-  sets: number | undefined,
-  amount: number,
-) {
-  return sets !== undefined && extraAmountFits(item, sets, amount);
+function amountFits(type: TrackingType, { sets, amount, unit }: AddExtra) {
+  if (sets === undefined || amount === undefined) return true;
+  return extraAmountFits(type, { sets, amount, unit });
 }
 
 /** What the program builder's screens read, held by the fake between calls. */

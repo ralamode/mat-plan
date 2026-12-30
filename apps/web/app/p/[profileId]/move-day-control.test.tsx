@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   addDays,
+  MISSED_MOVE_WINDOW_DAYS,
   MOVE_AHEAD_DAYS,
   type DayPlan,
   type MoveWorkout,
@@ -15,7 +16,16 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import { createFakeDayActions } from '@/app/design/program/fakes';
 import { DAY_COPY } from '@/components/day/day-copy';
-import { moveDayLabel, moveSheetTitle } from '@/components/program-builder/move-copy';
+import { SHEET_COPY } from '@/components/ui/sheet';
+import {
+  dueAgainText,
+  missedSheetTitle,
+  MOVE_SHEET_COPY,
+  moveDayLabel,
+  moveSheetTitle,
+  noMissedLeftText,
+  whichLabel,
+} from '@/components/program-builder/move-copy';
 
 import { DayWithMoves, moveDaySheet } from './move-day-control';
 
@@ -204,5 +214,167 @@ describe('where Move day is offered', () => {
     );
     show(p);
     expect(button(card.name)).toBeNull();
+  });
+});
+
+describe('today’s "Move a missed workout…"', () => {
+  const missedButton = () => screen.queryByRole('button', { name: DAY_COPY.missedMove.open });
+  const sheet = () => screen.getByRole('dialog', { name: missedSheetTitle(NAME) });
+  const open = () => {
+    fireEvent.click(missedButton()!);
+    return sheet();
+  };
+  /** Today's plan with one workout missed two days ago, and nothing else in the past. */
+  function withMissed() {
+    const p = plan();
+    p.day = p.today;
+    const day = addDays(p.today, -2);
+    const program = p.programs[0]!;
+    const missed = {
+      programPublicId: program.programPublicId,
+      programName: program.name,
+      workoutPublicId: '0193b3a0-0000-7000-8000-00000000abcd',
+      name: 'Missed one',
+      firstDueDay: day,
+      onDay: day,
+    };
+    p.occurrences = [missed, ...p.occurrences!.filter((o) => o.onDay >= p.today)];
+    return { p, missed };
+  }
+
+  it('🔴 sends the missed occurrence once a workout and a day are picked, and the day says it', async () => {
+    const { p, missed } = withMissed();
+    const move = vi.fn(async (input: MoveWorkout) => ({
+      ok: true as const,
+      fromDay: missed.onDay,
+      toDay: input.toDay,
+    }));
+    show(p, move);
+    const dialog = open();
+    // Nothing is picked for the person, even with one entry.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+    // The field's error and the footer's live line, in the same words.
+    expect(within(dialog).getAllByText(MOVE_SHEET_COPY.missedNeedWhich)).toHaveLength(2);
+    expect(within(dialog).queryByText(MOVE_SHEET_COPY.needWhich)).toBeNull();
+    expect(move).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialog).getByRole('radio', { name: whichLabel(missed.onDay, p.today, missed.name) }),
+    );
+    const day = moveToFirst(dialog, p.today);
+    const line = await screen.findByText(
+      DAY_COPY.moveLine.moved(missed.name, missed.onDay, day, p.today),
+    );
+    expect(move.mock.calls[0]![0]).toMatchObject({
+      workoutPublicId: missed.workoutPublicId,
+      firstDueDay: missed.firstDueDay,
+      toDay: day,
+    });
+    // Not the page itself, which contains every line.
+    await waitFor(() =>
+      expect(
+        document.activeElement !== document.body && document.activeElement!.contains(line),
+      ).toBe(true),
+    );
+  });
+
+  it('says a workout is due again today, and what is usually done then', () => {
+    const { p, missed } = withMissed();
+    p.occurrences!.push({ ...missed, firstDueDay: p.today, onDay: p.today });
+    show(p);
+    const dialog = open();
+    const radio = within(dialog).getByRole('radio', {
+      name: whichLabel(missed.onDay, p.today, missed.name),
+      description: new RegExp(MOVE_SHEET_COPY.dueAgain),
+    });
+    expect(within(dialog).queryByText(dueAgainText(missed.name))).toBeNull();
+    fireEvent.click(radio);
+    expect(within(dialog).getByText(dueAgainText(missed.name))).toBeTruthy();
+  });
+
+  it('🔴 names the program among several, says the last day, and a lost pick asks for a workout', () => {
+    const { p, missed } = withMissed();
+    const old = addDays(p.today, -MISSED_MOVE_WINDOW_DAYS);
+    const other = { ...missed, workoutPublicId: '0193b3a0-0000-7000-8000-00000000abce' };
+    p.programs = [
+      { programPublicId: missed.programPublicId, name: missed.programName, order: 0 },
+      { programPublicId: 'p-other', name: 'Other program', order: 1 },
+    ];
+    p.currentPrograms = p.programs.map(({ order: _, ...program }) => program);
+    p.occurrences!.push({ ...other, name: 'Older', firstDueDay: old, onDay: old });
+    // Due again today as well: both hints show.
+    p.occurrences!.push({ ...other, name: 'Older', firstDueDay: p.today, onDay: p.today });
+    const { rerender } = show(p);
+    const dialog = open();
+    expect(within(dialog).getByText(MOVE_SHEET_COPY.missedIntro)).toBeTruthy();
+    const older = within(dialog).getByRole('radio', {
+      name: whichLabel(old, p.today, 'Older'),
+      description: `${missed.programName} · ${MOVE_SHEET_COPY.dueAgain} · ${MOVE_SHEET_COPY.lastDay}`,
+    });
+    fireEvent.click(older);
+    const after = { ...p, occurrences: p.occurrences!.filter((o) => o.name !== 'Older') };
+    const fake = createFakeDayActions(after, undefined, pendingDaySeed('move-destination'));
+    rerender(
+      <DayWithMoves
+        shown
+        plan={after}
+        actions={{ ...fake.actions, moveWorkout: vi.fn() }}
+        athleteName={NAME}
+        archived={false}
+      />,
+    );
+    expect(
+      within(dialog).getAllByText(MOVE_SHEET_COPY.missedNeedWhich, { exact: false }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('🔴 not for a program that ends today: every later day would be refused', () => {
+    const { p, missed } = withMissed();
+    p.currentPrograms = p.currentPrograms.map((c) =>
+      c.programPublicId === missed.programPublicId ? { ...c, endsToday: true as const } : c,
+    );
+    show(p);
+    expect(missedButton()).toBeNull();
+  });
+
+  it('🔴 the last one goes while the sheet is open: said, and Cancel leaves focus in the workouts', async () => {
+    const { p, missed } = withMissed();
+    const { rerender } = show(p);
+    // Move with nothing picked: the error goes with the list, and nothing points to it after.
+    fireEvent.click(within(open()).getByRole('button', { name: /^Move/ }));
+    expect(sheet().querySelector('[aria-invalid]')).not.toBeNull();
+    const after = { ...p, occurrences: p.occurrences!.filter((o) => o.name !== missed.name) };
+    const fake = createFakeDayActions(after, undefined, pendingDaySeed('move-destination'));
+    rerender(
+      <DayWithMoves
+        shown
+        plan={after}
+        actions={{ ...fake.actions, moveWorkout: vi.fn() }}
+        athleteName={NAME}
+        archived={false}
+      />,
+    );
+    expect(within(sheet()).getByText(noMissedLeftText(NAME))).toBeTruthy();
+    expect(sheet().querySelector('[aria-invalid]')).toBeNull();
+    // The footer's Close, which stands in for Cancel once nothing is left to move.
+    fireEvent.click(within(sheet()).getAllByRole('button', { name: SHEET_COPY.close }).at(-1)!);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: DAY_COPY.heading })),
+    );
+    expect(missedButton()).toBeNull();
+  });
+
+  it('only on today’s page, for an athlete who is not archived, while something was missed', () => {
+    const { p, missed } = withMissed();
+    show(p);
+    expect(missedButton()).not.toBeNull();
+    cleanup();
+    show(p, undefined, { archived: true });
+    expect(missedButton()).toBeNull();
+    cleanup();
+    show({ ...p, day: addDays(p.today, 1) });
+    expect(missedButton()).toBeNull();
+    cleanup();
+    show({ ...p, occurrences: p.occurrences!.filter((o) => o.name !== missed.name) });
+    expect(missedButton()).toBeNull();
   });
 });
