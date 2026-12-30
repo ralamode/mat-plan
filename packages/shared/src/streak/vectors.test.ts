@@ -16,7 +16,7 @@ import {
 } from './words';
 
 /**
- * **The form of the 51 expected streak results**, not the rule: nothing here judges a day. They were
+ * **The form of the 55 expected streak results**, not the rule: nothing here judges a day. They were
  * written from the spec's § Vectors before any `judgeDay` existed, and whoever builds it neither
  * writes nor approves them. S1's evaluator has to match them, so a change to a row is a change to the spec first.
  *
@@ -32,9 +32,9 @@ const byPolicy = vectors.flatMap(({ n, situation, facts, expected }) =>
 );
 
 describe('the vectors', () => {
-  it('are numbered 1 to 51, each its own situation, with both policies and nothing else', () => {
-    expect(vectors.map(({ n }) => n)).toEqual(Array.from({ length: 51 }, (_, i) => i + 1));
-    expect(new Set(vectors.map(({ situation }) => situation)).size).toBe(51);
+  it('are numbered 1 to 55, each its own situation, with both policies and nothing else', () => {
+    expect(vectors.map(({ n }) => n)).toEqual(Array.from({ length: 55 }, (_, i) => i + 1));
+    expect(new Set(vectors.map(({ situation }) => situation)).size).toBe(55);
     for (const row of vectors) {
       expect(Object.keys(row)).toEqual(['n', 'situation', 'facts', 'expected']);
       expect(Object.keys(row.expected), row.situation).toEqual([...STREAK_POLICIES]);
