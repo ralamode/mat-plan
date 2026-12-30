@@ -123,12 +123,11 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **What & why it's debt:** `tolerantDayPlanSchema` repairs `slot` and `origin` only, so a later sixth activity or
   a new `deleted` kind would fail an older native client's whole day. The oldest row of a weigh-in range has no
   reading before it for "From the one before". `program/` reads `ACTIVITIES` from `history/words`, the one import that
-  way round. The restore's answers have no maximum, one workout card may be sent twice, and the spec orders a day's
-  sets by when they were made while the history cursor orders them by workout. `progress/shapes.ts` is tested from
+  way round. The restore's answers have no maximum, and one workout card may be sent twice. `progress/shapes.ts` is tested from
   `history/shapes.test.ts`. Correcting an unplanned set or an activity answers no stored values, unlike
   `rowResultSchema`.
 - **Impact:** none yet. No native client exists and nothing sends these.
-- **Proposed fix:** S4 adds the earlier reading and settles the order; S3b moves the activity words to their own
+- **Proposed fix:** S4 adds the earlier reading (it settled the order within a day: by workout, `movement-history.ts`); S3b moves the activity words to their own
   file and splits the test; the tolerant reader drops a member it does not know before the first native client.
 - **Severity:** low.
 

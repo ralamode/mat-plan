@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/progress/movement-history.ts b/packages/db/src/queries/progress/movement-history.ts
+--- a/packages/db/src/queries/progress/movement-history.ts
++++ b/packages/db/src/queries/progress/movement-history.ts
+@@ -88,7 +88,7 @@ export async function movementHistory(
+     .from(e)
+     .innerJoin(es, isShownSet())
+     // In the ON: a session that is another athlete's, or hidden, lends no place, and the record stays.
+-    .leftJoin(s, and(eq(s.id, e.sessionId), entrySessionIsItsAthletes(), isNull(s.deletedAt)))
++    .leftJoin(s, and(eq(s.id, e.sessionId), isNull(s.deletedAt)))
+     .leftJoin(rx, eq(rx.id, e.prescriptionId))
+     .where(and(isShownEntry(asked.profileId), eq(e.movementId, asked.movementId)))
+     .as('records');

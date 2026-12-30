@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/progress/movement-history.ts b/packages/db/src/queries/progress/movement-history.ts
+--- a/packages/db/src/queries/progress/movement-history.ts
++++ b/packages/db/src/queries/progress/movement-history.ts
+@@ -65,7 +65,7 @@ export async function movementHistory(
+           exec
+             .select({ one: sql`1` })
+             .from(e)
+-            .where(and(eq(e.profileId, p.id), eq(e.movementId, m.id))),
++            .where(eq(e.profileId, p.id)),
+         ),
+       ),
+     );

@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/progress/movement-history.ts b/packages/db/src/queries/progress/movement-history.ts
+--- a/packages/db/src/queries/progress/movement-history.ts
++++ b/packages/db/src/queries/progress/movement-history.ts
+@@ -106,7 +106,7 @@ export async function movementHistory(
+             lt(r.day, cursor.day),
+             and(
+               eq(r.day, cursor.day),
+-              sql`(${r.sessionPlace}, ${r.itemKey}, ${r.setPlace}, ${r.entryPublicId}) >
++              sql`(${r.sessionPlace}, ${r.itemKey}, ${r.setPlace}, ${r.entryPublicId}) >=
+                 (${cursor.sessionPublicId ?? LAST_ID}::uuid, ${cursor.itemKey}::uuid,
+                  ${cursor.set ?? LAST_SET}::int, ${cursor.entryPublicId}::uuid)`,
+             ),
