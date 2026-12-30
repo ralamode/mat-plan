@@ -138,6 +138,40 @@ import {
   setupResultSchema,
   starterSlugSchema,
 } from '../program/writes';
+import { dayFactsSchema } from '../streak/facts';
+import {
+  CHANGE_EXCUSAL_RESULTS,
+  dayFactsWorkLeft,
+  EXCUSE_DAYS_RESULTS,
+  excusalsOfOne,
+  REVOKE_EXCUSAL_RESULTS,
+  SET_HIDE_COUNTERS_RESULTS,
+  SET_STREAK_POLICY_RESULTS,
+  SET_TRAINING_ZONE_RESULTS,
+  streakCalendarOwner,
+  streakForOwner,
+  streakSettingsOwner,
+} from '../streak/fixtures';
+import {
+  dayVerdictSchema,
+  athleteStreakSchema,
+  streakForSchema,
+  streakCalendarSchema,
+  streakSettingsSchema,
+  excusalsOfSchema,
+  setTrainingZoneSchema,
+  setTrainingZoneResultSchema,
+  setStreakPolicySchema,
+  setStreakPolicyResultSchema,
+  setHideCountersSchema,
+  setHideCountersResultSchema,
+  excuseDaysSchema,
+  excuseDaysResultSchema,
+  changeExcusalSchema,
+  changeExcusalResultSchema,
+  revokeExcusalSchema,
+  revokeExcusalResultSchema,
+} from '../streak/shapes';
 import { HOUSEHOLD_DEFAULT_NAME } from '../enums';
 import { TRACKING_TYPE } from '../movements';
 import { QUANTITY_SLOT } from '../quantity-slots';
@@ -248,6 +282,9 @@ const AN_OCCURRENCE = {
   canMoveBack: true,
 } as const;
 const AN_UNTICK = { profilePublicId: A_PROFILE, day: A_DAY, entryPublicId: AN_ENTRY };
+
+const AN_EXCUSAL = fixtureIds.excusal(1);
+const EXCUSED_DAYS = { fromDay: A_DAY, toDay: A_DAY, excusalReason: MOVE_REASON.travel } as const;
 
 export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
   // Reads
@@ -764,6 +801,106 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     schema: dayClearRefusalSchema,
     class: 'piece',
     example: DAY_CLEAR_REFUSAL.closed_day,
+  },
+  // Beta 1 gate 2, F0 group 1: the streak (`/streak/facts`, `/streak/shapes`).
+  { name: 'dayFactsSchema', schema: dayFactsSchema, class: 'piece', example: dayFactsWorkLeft },
+  {
+    name: 'dayVerdictSchema',
+    schema: dayVerdictSchema,
+    class: 'piece',
+    example: { outcome: 'earned', finality: 'provisional', because: 'all_done' },
+  },
+  {
+    name: 'athleteStreakSchema',
+    schema: athleteStreakSchema,
+    class: 'piece',
+    example: present(streakForOwner.athletes[0], 'streak-for-owner has no athlete'),
+  },
+  { name: 'streakForSchema', schema: streakForSchema, class: 'read', example: streakForOwner },
+  {
+    name: 'streakCalendarSchema',
+    schema: streakCalendarSchema,
+    class: 'read',
+    example: streakCalendarOwner,
+  },
+  {
+    name: 'streakSettingsSchema',
+    schema: streakSettingsSchema,
+    class: 'read',
+    example: streakSettingsOwner,
+  },
+  { name: 'excusalsOfSchema', schema: excusalsOfSchema, class: 'read', example: excusalsOfOne },
+  {
+    name: 'setTrainingZoneSchema',
+    schema: setTrainingZoneSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, zone: 'America/New_York' },
+  },
+  {
+    name: 'setTrainingZoneResultSchema',
+    schema: setTrainingZoneResultSchema,
+    class: 'result',
+    example: SET_TRAINING_ZONE_RESULTS.saved,
+  },
+  {
+    name: 'setStreakPolicySchema',
+    schema: setStreakPolicySchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, profilePublicId: A_PROFILE, policy: 'daily_activity' },
+  },
+  {
+    name: 'setStreakPolicyResultSchema',
+    schema: setStreakPolicyResultSchema,
+    class: 'result',
+    example: SET_STREAK_POLICY_RESULTS.saved,
+  },
+  {
+    name: 'setHideCountersSchema',
+    schema: setHideCountersSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, profilePublicId: A_PROFILE, hidden: true },
+  },
+  {
+    name: 'setHideCountersResultSchema',
+    schema: setHideCountersResultSchema,
+    class: 'result',
+    example: SET_HIDE_COUNTERS_RESULTS.hidden,
+  },
+  {
+    name: 'excuseDaysSchema',
+    schema: excuseDaysSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, profilePublicId: A_PROFILE, ...EXCUSED_DAYS },
+  },
+  {
+    name: 'excuseDaysResultSchema',
+    schema: excuseDaysResultSchema,
+    class: 'result',
+    example: EXCUSE_DAYS_RESULTS.overlaps,
+  },
+  {
+    name: 'changeExcusalSchema',
+    schema: changeExcusalSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, excusalPublicId: AN_EXCUSAL, ...EXCUSED_DAYS },
+  },
+  {
+    name: 'changeExcusalResultSchema',
+    schema: changeExcusalResultSchema,
+    class: 'result',
+    example: CHANGE_EXCUSAL_RESULTS.saved,
+  },
+  {
+    name: 'revokeExcusalSchema',
+    schema: revokeExcusalSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, excusalPublicId: AN_EXCUSAL },
+  },
+  {
+    name: 'revokeExcusalResultSchema',
+    schema: revokeExcusalResultSchema,
+    class: 'result',
+    example: REVOKE_EXCUSAL_RESULTS.revoked,
   },
 ];
 
