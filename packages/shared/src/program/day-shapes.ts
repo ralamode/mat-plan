@@ -10,6 +10,7 @@ import {
   type TrackingType,
   trackingTypeSchema,
 } from '../movements';
+import { ACTIVITIES } from '../history/words';
 import { MAX_HOUSEHOLD_ATHLETES } from '../profiles';
 import { SLOT_LABEL_MAX } from '../programming';
 import { QUANTITY_SLOT } from '../quantity-slots';
@@ -23,7 +24,9 @@ import {
   unitSchema,
 } from '../units';
 import {
+  activityMinutesSchema,
   athleteLabelSchema,
+  itemNoteSchema,
   lowerCaseUuidSchema,
   moveReasonSchema,
   nullableNoteSchema,
@@ -70,6 +73,18 @@ export const onProgramSchema = z.enum(ON_PROGRAM_STATES);
 export const ON_PROGRAM = keyBySelf(ON_PROGRAM_STATES);
 
 /** One row of an item: a set, or the single row of a Check, Count or Duration. */
+/**
+ * What gate 2 adds to each logged record on a day (spec § Delta 1, item 14). Optional, absent reads as
+ * no. `addedLate`: added two to seven days after, as a forgotten set. `canCorrect`: this record can be
+ * changed and deleted as the day was read; the write decides. `writable` keeps its meaning, a ✓.
+ */
+const RECORD_MARKS = {
+  addedLate: z.literal(true).optional(),
+  canCorrect: z.literal(true).optional(),
+};
+/** The notes on one item. Two when a prescription's own and its movement's meet (`itemKey`). */
+const itemNotesSchema = z.array(itemNoteSchema).optional();
+
 const dayRowSchema = z
   .object({
     set: setNumberSchema,
@@ -103,6 +118,7 @@ const dayRowSchema = z
          * which reads absence at any level as `unknown`.
          */
         origins: valueOriginsSchema.optional(),
+        ...RECORD_MARKS,
       })
       .nullable(),
     /**
@@ -169,6 +185,10 @@ const dayItemSchema = z.object({
    * set 4 is not a row and is not in the workout's `progress.total`.
    */
   rows: z.array(dayRowSchema).max(MAX_SETS_PER_MOVEMENT),
+  /** Where a new note on this item goes (`setItemNote`). Absent: no note can be left here. */
+  itemKey: lowerCaseUuidSchema.optional(),
+  /** What an adult left about this item that day. Not `notes`, which is the program's text. */
+  itemNotes: itemNotesSchema,
 });
 
 /**
@@ -203,6 +223,7 @@ const dayExtraFieldsSchema = dayItemSchema
     sets: setNumberSchema.nullable(),
     amount: quantityValueSchema.positive().nullable(),
     unit: unitSchema.nullable(),
+    canCorrect: RECORD_MARKS.canCorrect,
   });
 
 /**
@@ -411,6 +432,41 @@ const dayWorkoutSchema = z.object({
    * here, and **the day itself for a workout with no `moved`**: an unmoved workout is on its first due day.
    */
   moved: dayMoveSchema.optional(),
+  /** This day's recorded workout, once it has a live set: what a note is left on. Absent before. */
+  sessionPublicId: lowerCaseUuidSchema.optional(),
+});
+
+/** One movement's sets in training outside a program. Its sets are entries with no prescription. */
+const dayUnplannedItemSchema = dayItemSchema
+  .pick({
+    itemPublicId: true,
+    name: true,
+    trackingType: true,
+    supervision: true,
+    unit: true,
+    itemKey: true,
+    itemNotes: true,
+  })
+  .extend({
+    sets: z
+      .array(
+        z.object({
+          entryPublicId: lowerCaseUuidSchema,
+          set: setNumberSchema,
+          values: rowValuesSchema,
+          canCorrect: RECORD_MARKS.canCorrect,
+        }),
+      )
+      .min(1)
+      .max(MAX_SETS_PER_MOVEMENT),
+  });
+
+/** One activity on a day. `minutes: null` is "not timed", never zero. */
+const dayActivitySchema = z.object({
+  entryPublicId: lowerCaseUuidSchema,
+  activity: z.enum(ACTIVITIES),
+  minutes: activityMinutesSchema.nullable(),
+  canCorrect: RECORD_MARKS.canCorrect,
 });
 
 /**
@@ -515,6 +571,22 @@ export const dayPlanSchema = z.object({
    * list, and all of them for the destination rows (with the two gaps `occurrencesSchema` states).
    */
   occurrences: occurrencesSchema.optional(),
+  /** Strength logged outside any program that day, one for each recorded workout (gate 2, S3). */
+  unplanned: z
+    .array(
+      z.object({
+        sessionPublicId: lowerCaseUuidSchema,
+        items: z.array(dayUnplannedItemSchema).min(1),
+      }),
+    )
+    .optional(),
+  /** Practices, walks and the rest, in the order they were logged (gate 2, S3). */
+  activities: z.array(dayActivitySchema).optional(),
+  /**
+   * `true` on a day two to seven days back where a forgotten set can be added (`addForgottenSets`) as
+   * the day was read; the write decides. Never on a `writable` day, which has the ✓.
+   */
+  canAddForgotten: z.literal(true).optional(),
 });
 export type DayPlan = z.infer<typeof dayPlanSchema>;
 

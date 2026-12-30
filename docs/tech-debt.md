@@ -66,15 +66,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   test per schema built on it.
 - **Severity:** low.
 
-### A revoked excusal can keep a reason no screen shows (added 2026-12-29, the streak shapes' review)
-
-- **What & why it's debt:** `excusalsOf` (`packages/shared/src/streak/shapes.ts`) leaves out a revoked
-  excusal that keeps no final day. Its row stays, so a repeated revoke is known, and its reason with it.
-- **Impact:** the reason stays stored where its owner cannot see it, except in a full copy. No writer exists yet.
-- **Proposed fix:** before S2's writer, decide: clear the reason when no final day is kept
-  (recommended), or list the excusal. Then add the answer to the data inventory.
-- **Severity:** medium, before S2.
-
 ### The streak's lists have no page size, and today carries no date (added 2026-12-29, the streak shapes' review)
 
 - **What & why it's debt:** `excusalsOf.excusals` has no limit or cursor, which ADR 0010 §1 asks of a list.

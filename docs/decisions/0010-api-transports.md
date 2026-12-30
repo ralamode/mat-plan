@@ -55,8 +55,8 @@ action:
 
 | Action                                                               | Known by                                        | A repeat answers                                                                                               |
 | -------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `addForgottenSets`                                                   | Row, one `clientId` for each set                | One result for each set, in input order; the first result, while the row is unchanged ‡                        |
-| `logUnplannedSet`, `logActivity`                                     | Row: the entry's `clientId`                     | The first result, while the row is unchanged ‡                                                                 |
+| `addForgottenSets`                                                   | Row, one `clientId` for each set                | One result for each set, in input order; the first result, while the row is unchanged, else as below           |
+| `logUnplannedSet`, `logActivity`                                     | Row: the entry's `clientId`                     | The first result, while the row is unchanged, else as below                                                    |
 | Amend, un-tick, delete, restore                                      | As today                                        | As today                                                                                                       |
 | `setItemNote`                                                        | Last, judged **before** `stale`                 | `ok`, while the note is still the one that save wrote. Changed since: `stale`                                  |
 | `removeItemNote`                                                     | State                                           | `ok`, while no note is there. Another note there: `stale`                                                      |
@@ -101,9 +101,14 @@ minutes.
   version sent no longer matches, so the answer is `stale`. One case the version alone
   does not catch: a note saved where there was none, and removed by someone since. That repeat is refused
   too, never written again; [ADR 0008](./0008-deletion.md) (Amendment 3, point 7) leaves how to
-  S3's plan, and F0's PR 8 settles what it answers before the shape is frozen.
+  S3's plan. It answers `stale`, carrying nothing (F0's PR 8). ⚠️ The version cannot show this case, and
+  S3's and S5's plans keep nothing that could, so S5 owes either a stored mark or an amendment here.
+- **A repeat of a logged set or activity whose row changed since** (`addForgottenSets`, for each set,
+  `logUnplannedSet` and `logActivity`; F0's PR 8). It is known before the day or the workout is judged. Corrected since
+  (`entries.amended`): `ok`, with what is stored now and `applied: false`. Deleted since: `own_hidden`, as a ✓
+  answers it, and it stays deleted. An id used by another group, athlete or day: `not_found`.
 - **‡ Still owed, by the F0 PR that writes each shape, before it is frozen:** what a repeat of
-  `addForgottenSets`, `logUnplannedSet`, `logActivity`, `replaceWorkout`, `putBackReplacement` or `excuseDays` answers
+  `replaceWorkout`, `putBackReplacement` or `excuseDays` answers
   when its row was corrected, hidden, cancelled or revoked since. The spec says how the repeat is
   known, not that answer. It rests on a stored fact, as § Delta 2026-11-30 asks, and may need its
   own arm in the result, as the ✓ needed `applied: false`.
