@@ -376,7 +376,7 @@ export const SIGN_IN_COPY = {
 } as const;
 
 /**
- * The site footer's two items (PRIV-2). `/privacy` is the SECOND room a stranger can walk into —
+ * The site footer's two items (PRIV-2; household setup shows only the notice). `/privacy` is the SECOND room a stranger can walk into —
  * someone arriving from a consent screen with no idea what this app is — and the deleted gate page's
  * way-back link recorded the same rule: the one room a stranger can walk into needs an exit. One
  * `<footer>` in the root layout, so a family inside the app can reach the notice too.
