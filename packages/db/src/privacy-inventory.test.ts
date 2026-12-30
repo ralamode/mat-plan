@@ -86,6 +86,8 @@ const PERSONAL_KEYS: readonly string[] = [
   'workout_moves.assignment_id',
   'workout_moves.workout_id',
   'workout_moves.moved_by',
+  'admissions.household_id',
+  'admissions.invited_by_member_id',
 ];
 
 const backticked = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);

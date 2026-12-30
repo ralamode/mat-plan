@@ -5,13 +5,13 @@ import { eq, isNotNull, sql } from 'drizzle-orm';
 import { schema } from '../../src/client';
 import { seed } from '../../src/seed';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
+import type { Executor } from '../../src/writers/executor';
 import { insertHouseholdMember } from '../../src/writers/ownership';
 import {
   SEED_FIXTURE_ATHLETES,
   seedFixtureProgramClientId,
 } from '../../src/writers/program/seed-fixtures';
 
-import { joinAdmissionValues } from './join-admission';
 import { asNodePg, assertPglite, type PgliteDb } from './pglite';
 
 /**
@@ -263,4 +263,27 @@ export async function storedGroupName(db: PgliteDb): Promise<string> {
   const [row] = result.rows;
   if (!row) throw new Error('storedGroupName: no seed household');
   return row.name;
+}
+
+/**
+ * What an unused join admission of household `householdId` must hold beside its email and end date
+ * (`admissions_join_shape_check`): the household, its own public id, and its sender, a new member of
+ * that household. Spread into an `admissions` insert. No writer makes one yet (`docs/plans/beta1-join.md`
+ * PR 3), so every fixture and proof that needs an invite starts from this.
+ */
+export async function joinAdmissionValues(
+  exec: Executor,
+  householdId: number,
+): Promise<{ householdId: number; publicId: string; invitedByMemberId: number }> {
+  const publicId = newId();
+  const [sender] = await exec
+    .insert(schema.householdMembers)
+    .values({
+      publicId: newId(),
+      householdId,
+      clerkUserId: `user_invitesender${publicId}`,
+      role: HOUSEHOLD_ROLE.owner,
+    })
+    .returning({ id: schema.householdMembers.id });
+  return { householdId, publicId, invitedByMemberId: sender!.id };
 }

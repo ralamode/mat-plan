@@ -126,7 +126,7 @@ import {
   type VerifyContext,
   type VerifyTx,
 } from './harness';
-import { joinAdmissionValues } from './join-admission';
+import { joinAdmissionValues } from './test-database';
 import { legacyStrengthFixture } from './legacy-strength-fixture';
 
 /**

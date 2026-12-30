@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { schema } from '../../src/client';
-import { joinAdmissionValues } from '../verify/join-admission';
+import { joinAdmissionValues } from '../verify/test-database';
 import { asNodePg, createPglite, migratePglite } from '../verify/test-database';
 import {
   ADMIT_DAYS,

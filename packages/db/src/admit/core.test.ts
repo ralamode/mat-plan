@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { FakeClerk } from '../../scripts/corrections/fake-clerk';
-import { joinAdmissionValues } from '../../scripts/verify/join-admission';
+import { joinAdmissionValues } from '../../scripts/verify/test-database';
 import { asNodePg, createPglite, migratePglite } from '../../scripts/verify/pglite';
 import { schema } from '../client';
 import { setLocalTimeouts } from '../writers/executor';

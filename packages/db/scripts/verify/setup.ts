@@ -27,7 +27,7 @@ import {
   type VerifyContext,
   type VerifyTx,
 } from './harness';
-import { joinAdmissionValues } from './join-admission';
+import { joinAdmissionValues } from './test-database';
 
 /**
  * `db:verify` proofs for setting up a household (Beta 1 G1, chunk 2w plan 2w1; spec K13, O1, RG10,

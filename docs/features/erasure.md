@@ -127,7 +127,10 @@ erasure graph".
 12. **An unused create admission is in no household's rows** (`BETA1-G1` chunk 1 (d), spec K13).
     `admissions` sits just before `household_members`, because an unused invite names its sender
     (`invited_by_member_id`, `NO ACTION`; `JOIN-1` PR 1), and is matched by `household_id = H`
-    (`admissionInHousehold`), so a used admission and a join admission go with their household. An
+    (`admissionInHousehold`), so a used admission and a join admission go with their household.
+    The database allows an invite of one household that names another's member; it would abort that
+    member's household erasure at step 13 (`23503`). No writer makes one, and `JOIN-1` PR 3 adds the
+    pre-flight that refuses it first. An
     unused create admission has `household_id` NULL, so no grain reaches it: the admit correction's
     purge (chunk 2w), run by hand each week once 30 days have passed since it expired, is its only delete, and that correction's plan owns
     the purge's proof. For an account the household delete removes, step 5b's admission line is

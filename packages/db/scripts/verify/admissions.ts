@@ -11,7 +11,7 @@ import {
   isPurgeDue,
 } from '../../src/queries/setup/purge';
 import { asTx, rolledBack, type VerifyContext } from './harness';
-import { joinAdmissionValues } from './join-admission';
+import { joinAdmissionValues } from './test-database';
 
 /**
  * `db:verify` proofs for K13's purge predicate (Beta 1 G1 chunk 2w plan, PR 2w2): which admissions
