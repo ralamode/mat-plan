@@ -1,7 +1,7 @@
 diff --git a/packages/db/src/queries/progress/movement-history.ts b/packages/db/src/queries/progress/movement-history.ts
 --- a/packages/db/src/queries/progress/movement-history.ts
 +++ b/packages/db/src/queries/progress/movement-history.ts
-@@ -91,7 +91,7 @@ export async function movementHistory(
+@@ -92,7 +92,7 @@ export async function movementHistory(
      .from(e)
      .innerJoin(es, isShownSet())
      // In the ON: a session that is another athlete's, or hidden, lends no place, and the record stays.

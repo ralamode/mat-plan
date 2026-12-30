@@ -61,14 +61,15 @@ export async function movementHistory(
         isLiveProfile(args.profilePublicId, args.scope),
         movementIsReadableBy(args.scope),
         // Hidden ones count: "you deleted them all" is not "never logged". One only ever skipped does not.
-        // ⚠️ Not `exists`: Postgres answers that by reading every group's entries, whatever the index. This
-        // form it asks of the one athlete (`docs/performance-ledger/movement-history.md`).
+        // ⚠️ Not `exists`: Postgres answers that by reading every group's entries. Newest first
+        // keeps it on the athlete's own, by their day index (`docs/performance-ledger/movement-history.md`).
         sql`${exec
           .select({ one: sql`1` })
           .from(e)
           .where(
             and(eq(e.profileId, p.id), eq(e.movementId, m.id), ne(e.status, ENTRY_STATUS.skipped)),
           )
+          .orderBy(desc(e.activityDate))
           .limit(1)} is not null`,
       ),
     );

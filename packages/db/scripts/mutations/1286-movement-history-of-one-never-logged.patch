@@ -8,5 +8,5 @@ diff --git a/packages/db/src/queries/progress/movement-history.ts b/packages/db/
 -            and(eq(e.profileId, p.id), eq(e.movementId, m.id), ne(e.status, ENTRY_STATUS.skipped)),
 +            and(eq(e.profileId, p.id), ne(e.status, ENTRY_STATUS.skipped)),
            )
+           .orderBy(desc(e.activityDate))
            .limit(1)} is not null`,
-       ),
