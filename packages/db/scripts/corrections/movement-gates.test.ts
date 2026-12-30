@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MovementForeignKey } from '../../src/queries/movement-ownership';
+import { movementFkTable, type MovementForeignKey } from '../../src/queries/movement-ownership';
 import {
   deletedCountIssue,
   KEPT_DAY_KEY,
@@ -121,9 +121,15 @@ describe('step 5 deletes legacy movements only while nothing references them (CA
       ['a cascade', { deleteRule: 'c' }],
       ['a set default', { deleteRule: 'd' }],
     ])('is accepted for that one key only, not with %s', (_what, over) => {
-      expect(
-        issue({ foreignKeys: [...TODAY, { ...kept, ...over }], references: counted(0) }),
-      ).toMatch(/does not abort a delete/);
+      const other = { ...kept, ...over };
+      // Counted under its own name, so only the identity check is left to refuse it.
+      const references = [
+        ...UNREFERENCED,
+        { table: movementFkTable(other), column: 'movement_id', rows: 0 },
+      ];
+      expect(issue({ foreignKeys: [...TODAY, other], references })).toMatch(
+        /does not abort a delete/,
+      );
     });
 
     it('is refused when it is not one column onto movements.id', () => {
