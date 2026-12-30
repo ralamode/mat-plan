@@ -34,7 +34,12 @@
 export function formatNumeric(value: string | number): string {
   const raw = String(value).trim();
   if (!raw.includes('.')) return raw;
-  return raw.replace(/\.?0+$/, '') || '0';
+  // A walk back from the end, not `/\.?0+$/`: that pattern retries from every zero of a long run, so
+  // its time grows with the square of the text's length (CodeQL js/polynomial-redos).
+  let end = raw.length;
+  while (end > 0 && raw[end - 1] === '0') end -= 1;
+  if (end < raw.length && raw[end - 1] === '.') end -= 1;
+  return raw.slice(0, end) || '0';
 }
 
 /**

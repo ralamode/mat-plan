@@ -126,9 +126,12 @@ const fail = (msg) => {
   throw new CannotMeasure(msg);
 };
 
-/** For any value that came from a file: annotations (`%`, CR, LF) and table cells (`|`). */
-const esc = (s) =>
-  String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A').replace(/\|/g, '\\|');
+/** For any value that came from a file: `%`, CR and LF, so it cannot start or end a workflow command.
+ * The runner shows an annotation's text as it is, so nothing here escapes for markdown. */
+const esc = (s) => String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+/** The same, for a markdown table cell: `|` would end it. The backslash goes first, or a value's own
+ * `\|` would become `\\|`, an escaped backslash and a live `|`. */
+const cell = (s) => esc(s).replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 /** A signed delta: `0`, bytes under 1 KiB (`+312 B`), else KiB to one place (`+8.0 KiB`). */
 const kib = (bytes) => {
   if (bytes === 0) return '0';
@@ -312,7 +315,7 @@ function sizesTable(after) {
   return [
     '| route | bytes |',
     '| --- | --: |',
-    ...sortRoutes(after.routes).map(([route, bytes]) => `| ${esc(route)} | ${bytes} |`),
+    ...sortRoutes(after.routes).map(([route, bytes]) => `| ${cell(route)} | ${bytes} |`),
   ];
 }
 
@@ -447,12 +450,12 @@ function compare(before, after, baseSha, { labelled, eventPath }) {
   rows.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || (a.route < b.route ? -1 : 1));
   for (const r of rows)
     out.push(
-      `| ${esc(r.route)} | ${r.before} | ${r.after} | ${kib(r.delta)}${r.accepted ? ', accepted' : ''} |`,
+      `| ${cell(r.route)} | ${r.before} | ${r.after} | ${kib(r.delta)}${r.accepted ? ', accepted' : ''} |`,
     );
   for (const [route, bytes] of added.sort(([a], [b]) => (a < b ? -1 : 1))) {
-    out.push(`| ${esc(route)} | — | ${bytes} | new |`);
+    out.push(`| ${cell(route)} | — | ${bytes} | new |`);
   }
-  for (const [route, bytes] of gone) out.push(`| ${esc(route)} | ${bytes} | — | gone |`);
+  for (const [route, bytes] of gone) out.push(`| ${cell(route)} | ${bytes} | — | gone |`);
 
   const base = `the base's build (${esc(baseSha.slice(0, 12))}, Next ${esc(before.next)})`;
   const unbudgeted = added.length

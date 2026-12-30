@@ -260,7 +260,7 @@ event "$(printf 'Bundle growth `/p/[profileId]`: short\nBundle growth `/p/[profi
 expect "the first line that qualifies wins" 0 'label: first reason that qualifies, it counts'
 expect "a later line is not printed" 0 '!second reason'
 fresh; grow "$PROFILE_CHUNK" 8193; event 'Bundle growth `/p/[profileId]`: a|b %0A ::error::injected and more'; LBL=true
-expect "a reason is escaped in the annotation" 0 'label: a\|b %250A ::error::injected and more'
+expect "a reason is escaped in the annotation" 0 'label: a|b %250A ::error::injected and more'
 fresh; grow "$PROFILE_CHUNK" 8193; event 'Bundle growth `/p/[profileId]`: masks it ##[add-mask]FAIL and ##[stop-commands]t'; LBL=true
 expect "##[ in a reason is broken" 0 'label: masks it ## [add-mask]FAIL and ## [stop-commands]t'
 grep -qF '##[' <<<"$out" && { printf '✗ a raw ##[ reached the log\n'; fails=$((fails + 1)); } || printf '✓ no raw ##[ in the log\n'
@@ -376,15 +376,25 @@ fresh; BO=; CI=1; expect "BUILD_OUTCOME empty on CI: miswired step" 2 'BUILD_OUT
 fresh; CI=1; expect "on CI with an outcome: measures" 0 '| / | 1000 | 1000 | 0 |'
 
 # ── Escaping: a route name reaches the table and the annotations escaped ─────────────────────────
-# Both builds have /a|b%0A and the newline route, so each reaches a TABLE ROW; /n|ew%0A is new in the
-# PR only, so it reaches the warning annotation.
-fresh; for d in "$pn" "$bn"; do addroute "$d" '/a|b%0A'; addroute "$d" $'/c\n::warning::injected'; done
-addroute "$pn" '/n|ew%0A'
+# Both builds have /a|b%0A, /d\|e and the newline route, so each reaches a TABLE ROW; /n|ew%0A is new
+# in the PR only, so it reaches the warning annotation.
+fresh; for d in "$pn" "$bn"; do addroute "$d" '/a|b%0A'; addroute "$d" '/d\|e'; addroute "$d" $'/c\n::warning::injected'; done
+addroute "$pn" '/n|ew%0A'; addroute "$bn" '/g|one'
 expect "a route named /a|b%0A is escaped in its table row" 0 '| /a\|b%250A | 600 | 600 | 0 |'
-expect "a new route's name is escaped in its annotation" 0 '::warning::bundle: /n\|ew%250A is new in this PR'
+expect "a route's own backslash is escaped, so its | stays inside the cell" 0 '| /d\\\|e | 600 | 600 | 0 |'
+expect "a new route's name is escaped in its annotation" 0 '::warning::bundle: /n|ew%250A is new in this PR'
+expect "and in its table row" 0 '| /n\|ew%250A | — | 600 | new |'
+expect "a gone route's name is escaped in its table row" 0 '| /g\|one | 600 | — | gone |'
 expect "a route with a newline cannot start a workflow command" 0 '/c%0A::warning::injected'
 grep -q '^::warning::injected' <<<"$out" && { printf '✗ a newline in a route reached the log raw\n'; fails=$((fails + 1)); } \
   || printf '✓ no raw workflow command from a route name\n'
+fresh; EV=push; BS=; BBO=; XARGS=(); addroute "$pn" '/s|ize'
+expect "a route's name is escaped in a push's table row" 0 '| /s\|ize | 600 |'
+# The line the failure asks for is one the check then accepts, with a \ or a | in the route's name.
+odd() { fresh; for d in "$pn" "$bn"; do addroute "$d" '/z\y|x'; done; grow shared.js 9000; LBL=true; }
+odd; event 'nothing'; expect "a grown route with a backslash and a | asks for its line" 1 'Bundle growth `/z\y|x`: '
+hint="$(grep -F '::error::bundle: /z' <<<"$out" | grep -o 'Bundle growth `[^`]*`' | head -1)"
+odd; event "$hint: $WHY"; expect "that line, pasted into the body, is accepted for its row" 1 '::warning::bundle: /z\y|x '
 fresh; BS='%0A::error::x'; expect "BASE_SHA is escaped in a refusal" 2 'BASE_SHA %250A::error::x'
 
 # ── Contract: the tolerance, imported (the literal once, here) ────────────────────────────────────
