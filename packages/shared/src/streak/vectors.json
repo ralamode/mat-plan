@@ -17,7 +17,8 @@
           "picked": false,
           "rows": [
             { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
-            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 1, "setsConfirmed": [], "optional": true, "withdrawn": false }
           ],
           "replacement": null
         },
@@ -35,6 +36,14 @@
         }
       ],
       "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true },
@@ -86,7 +95,7 @@
       "recognizedRest": true,
       "excused": false,
       "occurrences": [],
-      "activity": []
+      "activity": [{ "type": "weigh_in", "workoutCounts": null }]
     },
     "expected": {
       "schedule_based": { "outcome": "neutral", "because": "rest" },
@@ -137,7 +146,7 @@
       "recognizedRest": false,
       "excused": false,
       "occurrences": [],
-      "activity": []
+      "activity": [{ "type": "weigh_in", "workoutCounts": null }]
     },
     "expected": {
       "schedule_based": { "outcome": "missed", "because": "nothing_done" },
@@ -257,6 +266,18 @@
       "excused": false,
       "occurrences": [
         {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": false,
+          "place": "moved_away",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        },
+        {
           "workoutPublicId": "00000000-0000-7000-8000-000300000001",
           "counts": false,
           "place": "due",
@@ -331,6 +352,10 @@
       ],
       "activity": [
         { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true }
       ]
     },
@@ -372,7 +397,7 @@
     "facts": {
       "day": "2026-11-09",
       "tracked": false,
-      "stage": "closed",
+      "stage": "today",
       "recognizedRest": false,
       "excused": false,
       "occurrences": [
@@ -390,6 +415,10 @@
         }
       ],
       "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true }
       ]
@@ -478,6 +507,10 @@
         }
       ],
       "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true }
       ]
@@ -593,6 +626,10 @@
       ],
       "activity": [
         { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true }
       ]
     },
@@ -682,12 +719,16 @@
           "picked": false,
           "rows": [
             { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
-            { "sets": 3, "setsConfirmed": [1, 2], "optional": false, "withdrawn": false }
+            { "sets": 3, "setsConfirmed": [1, 2, 4], "optional": false, "withdrawn": false }
           ],
           "replacement": null
         }
       ],
       "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true }
       ]
@@ -751,6 +792,10 @@
         }
       ],
       "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true }
       ]
@@ -851,6 +896,10 @@
       ],
       "activity": [
         { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true }
       ]
     },
@@ -942,7 +991,14 @@
           "replacement": null
         }
       ],
-      "activity": [{ "type": "workout_item", "workoutCounts": null }]
+      "activity": [
+        { "type": "workout_item", "workoutCounts": null },
+        { "type": "workout_item", "workoutCounts": null },
+        { "type": "workout_item", "workoutCounts": null },
+        { "type": "workout_item", "workoutCounts": null },
+        { "type": "workout_item", "workoutCounts": null },
+        { "type": "workout_item", "workoutCounts": null }
+      ]
     },
     "expected": {
       "schedule_based": { "outcome": "missed", "because": "work_left" },
@@ -986,6 +1042,10 @@
       ],
       "activity": [
         { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true }
       ]
     },
@@ -1009,9 +1069,10 @@
           "counts": true,
           "place": "due",
           "version": 1,
-          "picked": true,
+          "picked": false,
           "rows": [
-            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
           ],
           "replacement": null
         },
@@ -1020,15 +1081,18 @@
           "counts": true,
           "place": "due",
           "version": 2,
-          "picked": false,
+          "picked": true,
           "rows": [
-            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
-            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
           ],
           "replacement": null
         }
       ],
-      "activity": [{ "type": "workout_item", "workoutCounts": true }]
+      "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true }
+      ]
     },
     "expected": {
       "schedule_based": { "outcome": "earned", "because": "all_done" },
@@ -1099,6 +1163,10 @@
       ],
       "activity": [
         { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
         { "type": "workout_item", "workoutCounts": false }
       ]
     },
@@ -1137,6 +1205,10 @@
         }
       ],
       "activity": [
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
         { "type": "workout_item", "workoutCounts": false },
         { "type": "workout_item", "workoutCounts": false }
       ]
@@ -1218,6 +1290,10 @@
         }
       ],
       "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true },
         { "type": "workout_item", "workoutCounts": true }
       ]
