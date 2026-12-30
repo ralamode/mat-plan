@@ -1,0 +1,7 @@
+ALTER TABLE "admissions" ADD COLUMN "public_id" uuid;--> statement-breakpoint
+ALTER TABLE "admissions" ADD COLUMN "invited_by_member_id" bigint;--> statement-breakpoint
+ALTER TABLE "admissions" ADD CONSTRAINT "admissions_invited_by_member_id_household_members_id_fk" FOREIGN KEY ("invited_by_member_id") REFERENCES "public"."household_members"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_admissions_public_id" ON "admissions" USING btree ("public_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_admissions_live_join" ON "admissions" USING btree ("household_id","email") WHERE "admissions"."used_at" IS NULL AND "admissions"."household_id" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "idx_admissions_invited_by_member" ON "admissions" USING btree ("invited_by_member_id");--> statement-breakpoint
+ALTER TABLE "admissions" ADD CONSTRAINT "admissions_join_shape_check" CHECK (("admissions"."used_at" IS NOT NULL AND "admissions"."invited_by_member_id" IS NULL) OR ("admissions"."used_at" IS NULL AND ("admissions"."household_id" IS NULL) = ("admissions"."public_id" IS NULL) AND ("admissions"."household_id" IS NULL) = ("admissions"."invited_by_member_id" IS NULL)));

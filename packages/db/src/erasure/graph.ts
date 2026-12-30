@@ -413,10 +413,11 @@ export const HOUSEHOLD_GRAPH: readonly HouseholdGraphTable[] = [
   },
   { table: schema.movements, householdRows: (s) => movementInHousehold(s) },
   { table: schema.profiles, householdRows: (s) => inHousehold(s) },
-  { table: schema.householdMembers, householdRows: (s) => householdMemberInHousehold(s) },
   // Beta 1 G1 chunk 1 (d): a used admission and a join admission name the household. An unused
-  // create admission names none, and only the admit correction's purge removes it (K13).
+  // create admission names none, and only the admit correction's purge removes it (K13). Before
+  // `household_members`: an unused invite names its sender (`invited_by_member_id`, NO ACTION).
   { table: schema.admissions, householdRows: (s) => admissionInHousehold(s) },
+  { table: schema.householdMembers, householdRows: (s) => householdMemberInHousehold(s) },
   { table: schema.households, householdRows: (s) => householdRowIs(s) },
 ];
 
