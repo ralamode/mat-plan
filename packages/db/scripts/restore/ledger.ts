@@ -33,8 +33,8 @@
  * holding nobody's data, goes to a PR.
  *
  * **The format is runbooks.md's** → "The deletion ledger" → "How an entry is written" (`OPS-3` PR
- * 2, #985), written for every grain: `LEDGER_ENTRY_HEADING`, `LEDGER_GRAINS`, `LEDGER_STATES`,
- * `HOUSEHOLD_ONLY_STATES`, `LEDGER_PROSE_FIELDS` and `ENDPOINT_LABEL` are its forms. A change to one
+ * 2, #985), written for every grain: `LEDGER_ENTRY_HEADING`, `LEDGER_GRAINS`,
+ * `RECORDED_ONLY_GRAINS`, `LEDGER_STATES`, `HOUSEHOLD_ONLY_STATES`, `LEDGER_PROSE_FIELDS` and `ENDPOINT_LABEL` are its forms. A change to one
  * is a change to that section, in the same PR.
  */
 import { uuidSchema } from '@mat-plan/shared';
@@ -44,9 +44,24 @@ import { CorrectionRefusal } from '../corrections/redact';
 /** The line that opens one ledger entry, optionally followed by a space and the request date. */
 export const LEDGER_ENTRY_HEADING = '### Ledger entry';
 
-/** The grains a target line may name: the household, athlete and item sections' targets. */
+/**
+ * The grains a restore of one household brings back, so the ones whose ids it extracts and compares:
+ * the household, athlete and item sections' targets.
+ */
 export const LEDGER_GRAINS = ['household', 'athlete', 'program', 'workout', 'item'] as const;
 export type LedgerGrain = (typeof LEDGER_GRAINS)[number];
+
+/**
+ * The grains a target line may also name, and a restore of one household never brings back
+ * (`MEMBER-1` D6): `member` is a `household_members` row, which that restore skips, so its line is
+ * recorded for a restore of the whole database only. ⚠️ Never add one to `LEDGER_GRAINS`: the copy
+ * would then look for its ids in an extract that holds none.
+ */
+export const RECORDED_ONLY_GRAINS = ['member'] as const;
+export type RecordedOnlyGrain = (typeof RECORDED_ONLY_GRAINS)[number];
+
+/** Every grain a target line may name. */
+export type LedgerTargetGrain = LedgerGrain | RecordedOnlyGrain;
 
 /**
  * A target's state (plan § 4). `reversing`: a restore is authorised and not yet read back.
@@ -57,7 +72,7 @@ export type LedgerState = (typeof LEDGER_STATES)[number];
 
 /**
  * The states only a household's own line may hold (runbooks.md: "`reversing` and `reversed` are never
- * written on an athlete, program, workout or item line"). A line at any other grain holding one
+ * written on an athlete, program, workout, item or member line"). A line at any other grain holding one
  * refuses when the ledger is parsed. Before #995, `target: athlete <id> reversed` would have cleared
  * a restore of that athlete (no restore has run: the runner is not built). The other half of the
  * rule is `clearRestore`'s step 2: a household line naming any other extract id refuses too.
@@ -85,7 +100,7 @@ export class LedgerRefusal extends CorrectionRefusal {
 
 /** 🔴 Holds a public id from the ledger: never print it. */
 export type LedgerTarget = {
-  grain: LedgerGrain;
+  grain: LedgerTargetGrain;
   /** The target's public id, canonical (lower case, dashed). */
   id: string;
   state: LedgerState;
@@ -152,7 +167,7 @@ function opensComment(trimmed: string): boolean {
   return open >= 0 && !trimmed.includes('-->', open + 4);
 }
 
-const GRAIN_ALT = LEDGER_GRAINS.join('|');
+const GRAIN_ALT = [...LEDGER_GRAINS, ...RECORDED_ONLY_GRAINS].join('|');
 const STATE_ALT = LEDGER_STATES.join('|');
 /** The id field is any one word here, and must then be a canonical id (`isCanonicalId`). */
 const TARGET_LINE = new RegExp(`^target: (${GRAIN_ALT}) (\\S+) (${STATE_ALT})$`);
@@ -315,7 +330,7 @@ export function parseLedger(text: string): Ledger {
         );
       }
       current.targets.push({
-        grain: m[1] as LedgerGrain,
+        grain: m[1] as LedgerTargetGrain,
         id: m[2]!,
         state: m[3] as LedgerState,
         line,
@@ -478,7 +493,9 @@ function hex(id: string): string {
  *    request is finished or withdrawn by its own procedure first, or the household is not restored
  *    (runbooks.md). A household line naming an extract id that is not the household's has the wrong
  *    grain (the extract holds one household id), so it refuses whatever its state: its `reversed`
- *    was once an override, which only such a wrong-grain line could reach (#995's round 1);
+ *    was once an override, which only such a wrong-grain line could reach (#995's round 1). A
+ *    `member` line that names a membership is never in the extract, so it blocks nothing; one naming
+ *    an extract id has the wrong grain too, and refuses rather than hide that deletion;
  * 3. the source is not an endpoint label, or is not on the household's `reversing` entry.
  */
 export function clearRestore(ledgerText: string, request: RestoreRequest): LedgerClearance {
@@ -536,7 +553,9 @@ export function clearRestore(ledgerText: string, request: RestoreRequest): Ledge
     throw new LedgerRefusal(
       other.target.grain === 'household'
         ? `entry ${other.number}: a household line names an id in the extract that is not the household's`
-        : `entry ${other.number}: ${article(other.target.grain)} ${other.target.grain} line in the extract is ${other.target.state}`,
+        : other.target.grain === 'member'
+          ? `entry ${other.number}: a member line names an id in the extract, which holds no membership`
+          : `entry ${other.number}: ${article(other.target.grain)} ${other.target.grain} line in the extract is ${other.target.state}`,
     );
   }
 
