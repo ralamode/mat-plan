@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { isoDaySchema } from '../date';
-import { hiddenAtSchema } from '../hide';
+import { DAY_FINAL, hiddenAtSchema } from '../hide';
 import { AUDIENCE_STATEMENT_VERSIONS } from '../audience-statement';
 import {
   MOVEMENT_RENAME_CONFLICTS,
@@ -17,7 +17,7 @@ import {
   RENAME_HOUSEHOLD_REFUSALS,
   SETUP_PUBLIC_REFUSALS,
 } from '../setup-shapes';
-import { MASS_UNITS } from '../units';
+import { LENGTH_UNITS, MASS_UNITS } from '../units';
 import {
   CHANGE_DAYS_REFUSALS,
   CHECK_WEIGHTS,
@@ -26,7 +26,13 @@ import {
   TRANSPORT_REFUSALS,
   WEIGHT_OUTCOME,
 } from './actions';
-import { dayExtraSchema, rowRefusalSchema, rowUntickSchema, SETS_WITH_AMOUNT } from './day-shapes';
+import {
+  dayExtraSchema,
+  rowRefusalSchema,
+  rowUntickSchema,
+  SETS_WITH_AMOUNT,
+  UNIT_WITH_AMOUNT,
+} from './day-shapes';
 import {
   athleteWeekdaysSchema,
   keptProgramWeightsSchema,
@@ -65,9 +71,10 @@ import {
  * becomes the entry's `client_id`: a retry answers with the stored entry.
  *
  * `sets` and `amount` come together or not at all: both is "this many sets of this much", neither
- * is a plain ✓. **What `amount` means, by the item's type, is `dayExtraSchema`'s table**; it sends
- * no unit, because the type decides it. The writer checks it against that type, so a `check` item
- * sent an amount, or a `reps` item sent 10.5, answers `bad_value`.
+ * is a plain ✓. **What `amount` means, by the item's type, is `dayExtraSchema`'s table.** `unit` is
+ * the amount's, and only a distance has one to send: the type decides every other. The writer checks
+ * all three against the type (`extraAmountFits`), so a `check` item sent an amount, a `reps` item sent
+ * 10.5 or a unit, or a distance with no unit, answers `bad_value`.
  *
  * Refusals (spec K9's table): an athlete not on a program that day answers `not_scheduled`, which
  * is exactly the day's `onProgram` not being `yes` (a rest day of a program they are on is `yes`,
@@ -81,8 +88,10 @@ export const addExtraSchema = z
     itemPublicId: lowerCaseUuidSchema,
     sets: setNumberSchema.optional(),
     amount: dayExtraSchema.shape.amount.unwrap().optional(),
+    unit: z.enum(LENGTH_UNITS).optional(),
   })
-  .refine(SETS_WITH_AMOUNT.check, { message: SETS_WITH_AMOUNT.message });
+  .refine(SETS_WITH_AMOUNT.check, { message: SETS_WITH_AMOUNT.message })
+  .refine(UNIT_WITH_AMOUNT.check, { message: UNIT_WITH_AMOUNT.message });
 export type AddExtra = z.infer<typeof addExtraSchema>;
 
 /**
@@ -113,7 +122,7 @@ export const extraResultSchema = z.discriminatedUnion('ok', [
   z
     .object(dayExtraSchema.shape)
     .pick({ entryPublicId: true, sets: true, amount: true, unit: true })
-    .extend({ ok: z.literal(true), hiddenAt: hiddenAtSchema.optional() })
+    .extend({ ok: z.literal(true), hiddenAt: hiddenAtSchema.optional(), ...DAY_FINAL })
     .refine(SETS_WITH_AMOUNT.check, { message: SETS_WITH_AMOUNT.message }),
   z.object({ ok: z.literal(false), reason: rowRefusalSchema }),
 ]);

@@ -103,6 +103,7 @@ export function publicSetupRefusal(reason: SetupRefusal): SetupPublicRefusal {
 export const RENAME_HOUSEHOLD_REFUSALS = [
   'invalid',
   'not_found',
+  // `NOT_OWNER`, spelled out: the zod-free guard traces a list to one file. `streak/shapes.test.ts` ties them.
   'not_owner',
   'stale',
   'retry',

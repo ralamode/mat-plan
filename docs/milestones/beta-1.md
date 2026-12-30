@@ -727,7 +727,8 @@ gantt
   Prescribed-weight check - the server's half (2 PRs)  :        pw, after pw10 pwc, 1d
   Chunk 2w - the reads show a move (slice 3)           :done,   w2r, 2026-12-26, 1d
   Chunk 2w - dated weekdays (slice 3)                  :crit, done, w2k, 2026-12-27, 1d
-  Chunk 2w - Move day works (slice 3)                  :        w2d, after w2k w2r, 1d
+  Chunk 2w - Move day works (slice 3)                  :done,   w2d, 2026-12-30, 1d
+  P3 - a missed workout moves from today (slice 3)     :active, w2m, after w2d, 1d
   Chunk 2w - extras, and edited sets marked (slice 4)  :        w2x, after rtn, 2d
   Chunk 1 - migration (e)                              :done,   me, 2026-12-26, 1d
   Chunk 2w - the starter goes live (slice 5)           :        w2s, after me d5, 1d
@@ -736,7 +737,7 @@ gantt
   Chunk 1 - migrations (j) and (k), behind the writers :        m1j, after w2c w2x w2s, 2d
   Chunk 1 - migrations (l) and (m), if adopted         :        mlm, after m1j, 1d
   Lane L - the day page's screens, on the preview (3a) :done,   l3s, 2026-12-10, 3d
-  Lane L - e2e over the live day page (3a)             :        l3, after w2d w2x w2s, 1d
+  Lane L - e2e over the live day page (3a)             :        l3, after w2d w2m w2x w2s, 1d
   Lane P - the programs screens, on the preview (4a)   :done,   p4s, 2026-12-10, 3d
   Lane P - e2e over the live programs pages (4a)       :        p4, after w2c, 1d
   Chunk 6 - the maintainer's household uses G1a for a week :    iw, after w2s w2c mlm l3 p4 o0 o5s hh a13c a13t a13r pw, 7d

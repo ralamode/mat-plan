@@ -19,6 +19,10 @@ owns:
   # Chunk 2w 2w10: copying the starter (K11).
   - packages/db/scripts/verify/starter.ts
   - packages/db/scripts/concurrency/starter.ts
+  # Beta 1 G1 chunk 2w 2w6: Move day's proofs, its races, and the world every race case starts from.
+  - packages/db/scripts/verify/move-workout.ts
+  - packages/db/scripts/concurrency/moves.ts
+  - packages/db/scripts/concurrency/fixture.ts
   - apps/web/app/setup-actions.ts
   - apps/web/app/setup-actions.registry.ts
   - apps/web/app/setup-actions.test.ts
@@ -514,8 +518,11 @@ flowchart TD
     `occurrences`, on the day page the moves too ([day-writers.md](./day-writers.md) invariant 37). So
     the two pages cannot disagree on what may be moved.
     - **One statement however many athletes**, each list a subquery on the athlete's row.
-    - **Moves: the active rows only.** ⚠️ A writer's replay looks up superseded and cleared rows too,
-      so 2w6 owes that read; it must not decide a replay from these facts.
+    - **Moves: the active rows only for a page; every row for a move being made** (`moving`), so a
+      retry finds its own superseded or cleared row.
+    - **Logged days: from the start of the move window**, or from an earlier landing of a move still
+      in it. ⚠️ An older move never widens a page's read; the writer reads the named occurrence's own
+      day however old, because `started` is answered before `out_of_window`.
     - **A hidden program's assignments and moves are in it** (`live: false`): the rules list none of
       them, and its moves still count toward a day's cap.
     - 🔴 **`moved_by` is never selected**, so no read can return who moved a workout.
@@ -525,7 +532,7 @@ flowchart TD
       effect from `changeDaysFrom`'s day, Monday first, and that day; absent when none is in effect.
       Every row is all seven until Change days (2w9), and no screen reads it yet.
     - `db:verify`: `verifyProgramMoves` (the pending program pages, less `days`) and the day lane's
-      `verifyMoveRules`. Mutations 966 to 982.
+      `verifyMoveRules`. Mutations 966 to 982, and 1164 to 1166.
 
 29. 🔴 **A household holds one live copy of the starter, made from the confirmed constant** (Beta 1 G1
     chunk 2w 2w10; spec K11, O2). `copyStarter` writes `DAILY_FIVE` (`@mat-plan/shared/program/starters`)
@@ -552,6 +559,27 @@ flowchart TD
       passes three.
     - `db:verify`: `verifyStarter`. `db:concurrency`: two copies at once, and a create that wins the id
       or the name. Mutations 1080 to 1089.
+
+30. 🔴 **`moveWorkout` decides nothing itself** (Beta 1 G1 chunk 2w 2w6; spec P2, P3, K6, K14). It
+    locks the athlete, reads `scheduleFacts`, asks the contract's `decideMove`, and stores what that
+    says to write. One action serves both pages (`moveWorkoutAction`).
+    - **A move** marks the active row superseded, **then** inserts the new one: the unique index holds
+      one active row an occurrence. **A move home** clears the whole chain and drops every row's
+      `reason` (a CHECK holds it).
+    - 🔴 **Who moved it is never stored**: `moved_by` stays NULL on every path, and no login reaches the
+      writer (the maintainer, 2026-12-28: nothing shows or reads it). A writer that fills it owes the
+      data inventory and the notice first. Mutation 1161 stores a member and must go red.
+    - **Only the athlete's profile row is locked** (`lockAthletes`, `FOR NO KEY UPDATE`), before any
+      schedule is read. So two moves take turns and the cap holds, and a ✓ (`FOR SHARE`) never lands
+      on a day a move is taking away.
+    - **An archived athlete and a hidden workout pass the ownership step**, so a retry still answers its
+      receipt; `decideMove` refuses a new move of either.
+    - **A `clientId` stored for someone else** meets the unique index: `not_found`, nothing written.
+    - **`purgeScheduleHistory` ends every schedule write** (Move day, Put on, Take off; Change days owes
+      its call): that athlete's cleared moves and removed weekday rows older than 48 hours are
+      hard-deleted. A retry after that is a new write. Put on calls it even when it added nobody.
+    - `db:verify`: `scripts/verify/move-workout.ts`; two connections: `scripts/concurrency/moves.ts`.
+      Mutations 1160, 1161, 1167 and 1168.
 
 ## Changing it
 

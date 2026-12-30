@@ -733,7 +733,8 @@ async function verifyPendingOrigins(): Promise<void> {
  * **Moves on a day** (plan § 2w5): every other pending day fixture's world seeded, its weekday
  * periods, moves and archived athletes included, then the resolver deep-equals the fixture, less
  * extras. So `workouts` (the order, the label), `moved`, `movedAway` and `occurrences` are the
- * contract's. No write is replayed on a moved workout: the ✓ learns of moves with their writer (2w6).
+ * contract's. No write is replayed on a moved workout here: `./move-workout.ts` proves the ✓, the
+ * un-tick and Change on one.
  */
 async function verifyMoves(): Promise<void> {
   type Pending = keyof typeof PENDING_DAY_PLAN_FIXTURE_SOURCES;
@@ -800,6 +801,9 @@ async function verifyMoveRules(): Promise<void> {
       'G1 2w5 calibration: Heavy A is moved onto the day',
     );
 
+    const active = (await factsFor(tx))?.moves;
+    assert.equal(active?.length, 1, 'G1 2w5 calibration: the seeded move is the active one');
+
     // ── A superseded row is history: only the active one is read ──
     await inSavepoint(tx, async (sp) => {
       await sp.insert(schema.workoutMoves).values({
@@ -822,9 +826,33 @@ async function verifyMoveRules(): Promise<void> {
         calibration,
         'G1 2w5: a superseded move changes nothing on the active move’s day',
       );
+      // The rules drop a marked row too, so the page can't show that the read left it out.
+      assert.deepEqual(
+        (await factsFor(sp))?.moves,
+        active,
+        'G1 2w5: a page’s facts hold no superseded move',
+      );
     });
 
-    // ── Who moved it is stored, and no read hands it back ──
+    // ── Nor is a cleared one ──
+    await inSavepoint(tx, async (sp) => {
+      await sp.insert(schema.workoutMoves).values({
+        ...row,
+        changeId: newId(),
+        firstDueDay: YESTERDAY,
+        fromDay: YESTERDAY,
+        toDay: addDays(day, 1),
+        clearedAt: new Date(),
+        clearedByClientId: newId(),
+      });
+      assert.deepEqual(
+        (await factsFor(sp))?.moves,
+        active,
+        'G1 2w5: a page’s facts hold no cleared move',
+      );
+    });
+
+    // ── Who moved it, planted by hand (no writer stores it), and no read hands it back ──
     await inSavepoint(tx, async (sp) => {
       const [member] = await sp
         .insert(schema.householdMembers)

@@ -7,7 +7,7 @@ import { assertLocalDbUrl, freePort, startEmbeddedPostgres } from './embedded-pg
 /**
  * Boot a throwaway embedded Postgres, hand `run` an environment that points at it, and delete it
  * after, on Ctrl-C and on a closed terminal too. For a local command that needs a real Postgres and
- * makes its own databases on it (`db:concurrency:local`).
+ * makes its own databases on it (`db:concurrency:local`, `db:timing:local`).
  */
 export async function withThrowawayPostgres(
   { label, context }: { label: string; context: string },
