@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-29. This is a beta."
+            "text": "Last updated: 2026-12-30. This is a beta."
           }
         ]
       }
@@ -2023,7 +2023,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "While you are in the beta. Deleted when it ends or you leave, except the emails about a deletion, kept until its restore point is deleted, or deleted at once, any full copy we emailed included, if the request is cancelled, withdrawn or lapses. If you never set up, the invitation emails and your replies go at the weekly clean-up."
+            "text": "While you are in the beta. Deleted when it ends or you leave, except the emails about a deletion, kept until its restore point is deleted, or deleted at once, any full copy we emailed included, if the request is cancelled, withdrawn or lapses, and the emails about removing an adult from a group, deleted with the record of the removal, or at once if the request is refused or withdrawn. If you never set up, the invitation emails and your replies go at the weekly clean-up."
           }
         ]
       },
@@ -2108,6 +2108,25 @@ export const NOTICE_BLOCKS: readonly Block[] = [
           {
             "k": "text",
             "text": "7 days and 6 hours after it is carried out. No one's name, though a group's record holds an email address for about 14 days (above). Longer only in the cases under \"Deleting your data\"."
+          }
+        ]
+      },
+      {
+        "term": [
+          {
+            "k": "strong",
+            "children": [
+              {
+                "k": "text",
+                "text": "A record that an adult was removed from a group"
+              }
+            ]
+          }
+        ],
+        "desc": [
+          {
+            "k": "text",
+            "text": "7 days and 6 hours after the removal, so that restoring a backup can't let them back in. It holds the date, the internal identifiers of the group and of their membership, whether they, another admin or the maintainer asked, and, if the removal cancelled a deletion they had asked for, which one, until everyone is told. No one's name or email address. If the removal is undone, it is deleted then."
           }
         ]
       },
@@ -4009,6 +4028,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-30:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against removing an adult from a group: a short record of the removal and the emails about it are kept, for the times in \"How long we keep it\". The script that removes an adult is not built yet, and no such record is written until it is.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "Previously re-reviewed 2026-11-03"
           }
         ]
@@ -4062,6 +4094,40 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 30 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "When an adult is removed from a group, we will keep a short record of it"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " for 7 days and 6 hours,\nand the emails about it until that record is deleted. \"How long we keep it\" says what the record holds."
+            }
+          ]
+        }
+      ]
     ]
   },
   {
