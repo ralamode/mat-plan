@@ -430,6 +430,9 @@ const STATES = {
   // Another phone (a second page) logs the set whose field has focus here: the exercise's name has
   // focus and its ring (day-page.md invariant 24). Interaction-only: it needs both pages.
   'day-set-elsewhere': null,
+  // Cancel held down on a Change that could not be saved, after another phone changed the set: the message
+  // and Cancel have not moved. Interaction-only; its failed save logs an error, so pass `--allow-console`.
+  'day-cancel-held': null,
   // Beta 1 L7 (chunk 3a L1-5) — "+ Add set" pressed on the first set card: the added row, and
   // "Remove set n" in the button's place. Interaction-only: an added row is never stored.
   'day-remove-set': null,
@@ -748,6 +751,73 @@ async function setLoggedElsewhere(page: Page) {
     await name.elementHandle(),
   );
   await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+}
+
+/** Set 1 of the first set card: its number, its ✓, and set 2's ✓. */
+function firstSet(page: Page) {
+  const card = setCards(page).first();
+  return {
+    card,
+    load: card.getByRole('textbox', { name: / set 1, in (?!reps$)/ }).first(),
+    tick: card.getByRole('button', { name: /^Log .* set 1$/ }),
+    nextTick: card.getByRole('button', { name: /^Log .* set 2$/ }),
+  };
+}
+
+/** Changes the logged set 1 by `by` on a second page of the same day, as another phone would. */
+async function changeFirstSetElsewhere(page: Page, by: number) {
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  const { card, load, tick } = firstSet(other);
+  await load.fill(String(Number(await load.inputValue()) + by));
+  await tick.click();
+  await card.getByText(/^Changed /).waitFor();
+  await other.close();
+}
+
+/**
+ * Cancel pressed and not released while the page learns of another phone's Change. The page learns of
+ * it from the refresh after its own set 2, whose save is held until Cancel is down. Fails if Cancel or
+ * the message beside it moves. Retry-safe: it starts by un-ticking set 2.
+ */
+async function holdCancelWhileChangedElsewhere(page: Page) {
+  const { card, load, tick, nextTick } = firstSet(page);
+  await saveTick(page, tick);
+  await saveTick(page, nextTick, false);
+  let changeAction: string | undefined;
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/*', async (route) => {
+    const request = route.request();
+    const action = request.method() === 'POST' ? request.headers()['next-action'] : undefined;
+    if (action === undefined) return route.continue();
+    // The first save is set 1's Change: that action never gets through.
+    changeAction ??= action;
+    if (action === changeAction) return route.abort();
+    await gate;
+    return route.continue();
+  });
+  await load.fill(String(Number(await load.inputValue()) + 10));
+  await tick.click();
+  const failed = card.getByText(/^Couldn’t save\. Still /);
+  await failed.waitFor();
+  await changeFirstSetElsewhere(page, 5);
+  await nextTick.click();
+  await failed.waitFor();
+  await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const cancel = card.getByRole('button', { name: /^Cancel / });
+  const before = await cancel.boundingBox();
+  await cancel.hover();
+  await page.mouse.down();
+  release();
+  await page.waitForFunction(
+    (el) => el?.getAttribute('aria-pressed') === 'true' && !el.getAttribute('aria-busy'),
+    await nextTick.elementHandle(),
+  );
+  const after = await cancel.boundingBox();
+  if (!(await failed.isVisible()) || !before || !after || Math.abs(before.y - after.y) > 2) {
+    throw new Error('day-cancel-held: the line under the pressed Cancel moved');
+  }
 }
 
 /**
@@ -1278,6 +1348,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     );
   },
   'day-set-elsewhere': setLoggedElsewhere,
+  'day-cancel-held': holdCancelWhileChangedElsewhere,
   'day-remove-set': async (page) => {
     const addSet = page.getByRole('button', { name: /^Add set to / }).first();
     if ((await addSet.count()) === 0) {

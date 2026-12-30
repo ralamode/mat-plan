@@ -548,6 +548,8 @@ export function useChange(
       let moved = false;
       let lifted: { x: number; y: number } | null = null;
       let pressedAgain = false;
+      /** A new press began after this one's lift: whatever moves the ✕ from here on is not this press's. */
+      let decided = false;
       let grace: ReturnType<typeof setTimeout> | null = null;
       const near = (box: DOMRect, x: number, y: number) =>
         x >= box.left - LIFT_SLOP_PX &&
@@ -566,7 +568,7 @@ export function useChange(
         return moved && (near(start, x, y) || near(box, x, y));
       };
       const callOff = () => {
-        const missed = lifted !== null && missedAt(lifted.x, lifted.y);
+        const missed = !decided && lifted !== null && missedAt(lifted.x, lifted.y);
         stopPressWatch();
         cancelling.current = false;
         const now = latest.current;
@@ -585,8 +587,13 @@ export function useChange(
         missedAt(lifted.x, lifted.y);
         grace = setTimeout(callOff, CANCEL_CLICK_GRACE_MS);
       };
+      // The next press decides a lifted one at once: a cancel that was missed is done before that press
+      // can edit this row, or press the ✕ again and be dragged off.
       const onDown = () => {
         pressedAgain = true;
+        if (lifted === null || decided) return;
+        if (missedAt(lifted.x, lifted.y)) callOff();
+        else decided = true;
       };
       // This press's click on something that moved to where the ✕ was (another set's ✓, say). Not a
       // new press's, and not a key's (`detail` 0).

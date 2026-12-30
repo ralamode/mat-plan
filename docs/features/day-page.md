@@ -228,7 +228,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     The hold ends with the press watch: at the click, on a scroll, or 400 ms after a lift with no click.
     Something outside the line (a message in a row above) can still move the ✕. Then no click comes, or it
     lands on what took its place, such as the next set's ✓; a finger that lifted within 16px of where the ✕
-    was or is still cancels (`missedAt`), and that click is stopped. A scroll is not a move. A ✕ that did not move keeps D43: dragged
+    was or is still cancels (`missedAt`), and that click is stopped. A scroll is not a move. The next press
+    decides a lifted one at once (`onDown`), so nothing it does to the row or the page can change the answer. A ✕ that did not move keeps D43: dragged
     off or held long, the press is called off and the number is sent when focus leaves the row. ⚠️ A move
     just BEFORE the finger lands is not covered. jsdom has no layout, so a change here is checked in a browser.
 16. 🔴 **A number that is not saved never looks logged** (invariant 10's rule for Change). Typed
