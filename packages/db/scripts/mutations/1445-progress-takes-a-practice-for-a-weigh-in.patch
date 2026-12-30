@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/queries/progress/logged-records.ts b/packages/db/src/queries/progress/logged-records.ts
+--- a/packages/db/src/queries/progress/logged-records.ts
++++ b/packages/db/src/queries/progress/logged-records.ts
+@@ -39,7 +39,6 @@
+  */
+ export function isShownWeighIn() {
+   return and(
+-    eq(schema.entries.metricKey, SEED_METRIC_KEYS.bodyweight),
+     eq(schema.entries.status, ENTRY_STATUS.done),
+     isNotNull(schema.entries.valueNum),
+     isNull(schema.entries.valueText),

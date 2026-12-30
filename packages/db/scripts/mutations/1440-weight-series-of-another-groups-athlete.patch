@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/progress/weight-series.ts b/packages/db/src/queries/progress/weight-series.ts
+--- a/packages/db/src/queries/progress/weight-series.ts
++++ b/packages/db/src/queries/progress/weight-series.ts
+@@ -70,7 +70,7 @@
+         .where(and(weighIns(), gt(e.activityDate, toDay), lte(e.activityDate, today)))}`,
+     })
+     .from(p)
+-    .where(isLiveProfile(profilePublicId, args.scope));
++    .where(eq(p.publicId, profilePublicId));
+   if (!athlete) return null;
+ 
+   const rows = await exec

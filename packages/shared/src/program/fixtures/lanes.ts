@@ -108,8 +108,13 @@ export const LANE_BLOCKS = {
   /** Chunk 2w 2w10, copying the starter. */
   // 1080–1089: board, 2026-12-27
   'feat-2w10-starter': { mutations: [[1080, 1089]] },
-  /** The Progress page's reads (Beta 1 gate 2, S4). 1280–1289: board, 2026-12-30. */
-  'g2-progress': { mutations: [[1280, 1289]] },
+  /** The Progress page's reads (Beta 1 gate 2, S4). 1280–1289 and 1440–1449: board, 2026-12-30. */
+  'g2-progress': {
+    mutations: [
+      [1280, 1289],
+      [1440, 1449],
+    ],
+  },
   /** The operator Admit screen's admit core (`docs/plans/beta1-admit-screen.md`, PR 1). */
   'feat-admit-core': {
     mutations: [

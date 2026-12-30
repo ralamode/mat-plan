@@ -155,14 +155,15 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   proof and a patch.
 - **Severity:** low.
 
-### Some conditions of the Progress reads have a proof and no patch (added 2026-12-30, S4 PR 3's review)
+### Three leftovers in the Progress reads (added 2026-12-30, S4 PR 3's review; narrowed by PR 7)
 
-- **What & why it's debt:** 1280 to 1289 are used up. No patch drops the skipped rule, the athlete's group in
-  `movementsLogged`, the group on its cursor's movement, or the athlete on `hasWeighIns`. The hidden
-  session rule in `movementHistory` has no proof either; no writer hides a session. The weigh-in rule is written
-  twice (`last-bodyweight.ts`, `progress/logged-records.ts`).
-- **Impact:** none today. A later edit could drop one of these and only its proof would say so.
-- **Proposed fix:** `last-bodyweight.ts` calls `isShownWeighIn` (patch 61 is cut again); the patches need five numbers.
+- **What & why it's debt:** `movementHistory` treats an entry in a hidden session as in no workout, with no proof
+  and no patch; no writer hides a session. `isShownWeighIn`'s "done" has a proof and no patch; no writer
+  stores another. The weigh-in rule is written twice (`last-bodyweight.ts`,
+  `isShownWeighIn` in `progress/logged-records.ts`).
+- **Impact:** none today. A later edit could drop the first unseen, or change one copy of the rule.
+- **Proposed fix:** a proof and a patch for the first, a patch for the second; `last-bodyweight.ts`
+  calls `isShownWeighIn` (patch 61 is cut again).
 - **Severity:** low.
 
 ### The streak's lists have no page size, and today carries no date (added 2026-12-29, the streak shapes' review)

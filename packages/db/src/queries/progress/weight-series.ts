@@ -18,6 +18,9 @@ import { isShownWeighIn } from './logged-records';
 /** How many days each range holds, its first and its last among them. */
 const RANGE_DAYS = { '3_months': 92, '1_year': 365 } as const satisfies Record<WeightRange, number>;
 
+/** Before this, a day in an address is a bad one: Postgres has no year 0 for a range to start in. */
+const OLDEST_DAY = '1900-01-01';
+
 /**
  * **An athlete's weigh-ins over one range, each name its own series** (spec § Reads, `weightSeries`;
  * HP5). `null` when the group has no such athlete.
@@ -49,7 +52,8 @@ export async function weightSeries(
   const endOf = (day: string) =>
     addDays(today, -length * Math.floor(isoDayDiff(today, day) / length));
   const asked = isoDaySchema.safeParse(args.to);
-  const toDay = asked.success && asked.data <= today ? endOf(asked.data) : today;
+  const toDay =
+    asked.success && asked.data >= OLDEST_DAY && asked.data <= today ? endOf(asked.data) : today;
   const fromDay = addDays(toDay, 1 - length);
 
   const weighIns = () => and(eq(e.profileId, p.id), isShownWeighIn());
@@ -77,9 +81,9 @@ export async function weightSeries(
     )
     .orderBy(asc(e.activityDate));
   // An empty name is the morning's, as the one-a-day index reads it.
-  const named = rows.map(({ name, value, ...row }) => ({
+  const named = rows.map(({ name, day, value, unit }) => ({
     name: name ?? DEFAULT_BODYWEIGHT_CONTEXT,
-    reading: { ...row, value: Number(value) },
+    reading: { day, value: Number(value), unit },
   }));
   const names = new Set<string>([...BODYWEIGHT_CONTEXTS, ...named.map(({ name }) => name)]);
   const series = [...names]

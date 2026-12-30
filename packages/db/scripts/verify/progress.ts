@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 
 import {
+  ACTIVITY_TYPE_KEYS,
   addDays,
   ENTRY_KIND,
   ENTRY_STATUS,
+  METRIC_KEYS,
   newId,
   SEED_ACTIVITY_TYPE_KEYS,
   SEED_METRIC_KEYS,
@@ -38,7 +40,7 @@ import { asDb, asTx, rolledBack, type VerifyTx } from './harness';
  * **Beta 1 gate 2, S4 — what the Progress page reads**
  * ([plan](../../../../docs/plans/beta1-g2-s4-progress.md)), on FAM-1 11b's fixture. Each scope or
  * live-row condition has a row that only it keeps out, with the same movement and the same numbers;
- * mutations 1280–1289 each drop one, all but the weigh-in read's.
+ * mutations 1280–1289 and 1440–1449 each drop one.
  */
 export async function verifyProgress(): Promise<void> {
   await proof('1: a record is a set or a whole extra, each with its own numbers', verifyRecords);
@@ -308,6 +310,7 @@ async function verifyNotYours(f: Fixture, tx: VerifyTx) {
     null,
     'S4 3: another group cannot read this athlete',
   );
+  assert.equal(await f.logged({ scope: f.F_SCOPE }), null, 'S4 3: nor list their movements');
 
   await tx
     .update(schema.entries)
@@ -439,7 +442,6 @@ async function verifyMovementsLogged(f: Fixture) {
     'S4 6: a search matches the name as the picker does',
   );
   assert.equal((await f.logged({ search: 'zzz' }))?.total, 0, 'S4 6: a search that finds nothing');
-  assert.equal(await f.logged({ scope: f.F_SCOPE }), null, 'S4 6: another group reads no list');
 
   // Past one page, with two movements of one name to tie on. "Mid Name" sorts after Apple Picker and the
   // 48 Lifts and before Pull-Ups, so the pair takes places 50 and 51: the tie falls on the page's end.
@@ -498,7 +500,14 @@ async function verifyWeighIns(f: Fixture, tx: VerifyTx) {
   // The same, in the ranges to either side: none of them may make a link.
   await f.weighed({ activityDate: back(100), deletedAt: new Date() });
   await f.weighed({ activityDate: back(100), profileId: f.sibling.id });
-  await f.log({ activityDate: back(5) });
+  // A practice holds a number too, its minutes.
+  await f.weighed({
+    activityDate: back(100),
+    kind: null,
+    metricKey: METRIC_KEYS.practice_minutes,
+    activityTypeId: await activityTypeIdOf(tx, ACTIVITY_TYPE_KEYS.wrestling_practice),
+    unit: 'min',
+  });
   const empty = {
     profilePublicId: f.athlete.publicId,
     range: '3_months',
@@ -511,7 +520,7 @@ async function verifyWeighIns(f: Fixture, tx: VerifyTx) {
   assert.deepEqual(
     await read(),
     empty,
-    'S4 7: a hidden, a sibling’s, a skipped and a later weigh-in are neither shown nor linked to',
+    'S4 7: a hidden, a sibling’s, a skipped and a later weigh-in, and a practice, are neither shown nor linked to',
   );
 
   // Both ends of the range, a change of unit, an empty name beside a morning one, and a note.
@@ -529,7 +538,11 @@ async function verifyWeighIns(f: Fixture, tx: VerifyTx) {
       },
     ],
   };
-  assert.deepEqual(await read(), newest, 'S4 7: one range, oldest first, as typed and no note');
+  assert.deepEqual(
+    await read(),
+    newest,
+    'S4 7: one range, oldest first, as typed, and no note leaves',
+  );
 
   // One day past the range, then one long before: 92 to 183 back, and 368 to 459 back.
   await f.weighed({ activityDate: back(92) });
@@ -568,7 +581,7 @@ async function verifyWeighIns(f: Fixture, tx: VerifyTx) {
   for (const to of [back(1), back(45), back(91)]) {
     assert.equal((await read({ to }))?.toDay, DAY, `S4 7: ${to} is in the newest range`);
   }
-  for (const to of ['', 'yesterday', '2026-02-30', addDays(DAY, 1)]) {
+  for (const to of ['', 'yesterday', '2026-02-30', '0000-06-01', '0001-01-01', addDays(DAY, 1)]) {
     assert.equal(
       (await read({ to }))?.toDay,
       DAY,

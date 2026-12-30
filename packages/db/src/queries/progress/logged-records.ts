@@ -33,7 +33,8 @@ export function isShownSet() {
 
 /**
  * **A weigh-in Progress shows:** live, done and a number, as the day page's "Last time" reads one
- * (`last-bodyweight.ts`). The list's `hasWeighIns` and `weightSeries` share it, so no link opens on nothing.
+ * (`last-bodyweight.ts`). The list's `hasWeighIns` and `weightSeries` share it, so a link opens on nothing
+ * only when every weigh-in is dated after today.
  * ⚠️ It names no athlete: the query must.
  */
 export function isShownWeighIn() {
