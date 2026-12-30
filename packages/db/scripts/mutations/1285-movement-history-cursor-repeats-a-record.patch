@@ -1,7 +1,7 @@
 diff --git a/packages/db/src/queries/progress/movement-history.ts b/packages/db/src/queries/progress/movement-history.ts
 --- a/packages/db/src/queries/progress/movement-history.ts
 +++ b/packages/db/src/queries/progress/movement-history.ts
-@@ -112,7 +112,7 @@ export async function movementHistory(
+@@ -109,7 +109,7 @@ export async function movementHistory(
              lt(r.day, cursor.day),
              and(
                eq(r.day, cursor.day),

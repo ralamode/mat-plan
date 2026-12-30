@@ -7,5 +7,5 @@ diff --git a/packages/db/src/queries/progress/movement-history.ts b/packages/db/
          isLiveProfile(args.profilePublicId, args.scope),
 -        movementIsReadableBy(args.scope),
          // Hidden ones count: "you deleted them all" is not "never logged". One only ever skipped does not.
-         exists(
-           exec
+         // ⚠️ Not `exists`: Postgres answers that by reading every group's entries, whatever the index. This
+         // form it asks of the one athlete (`docs/performance-ledger/movement-history.md`).
