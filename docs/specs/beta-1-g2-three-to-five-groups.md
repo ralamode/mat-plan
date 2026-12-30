@@ -1650,9 +1650,8 @@ this wins.** No outcome ADR 0007 decides changes, so it gains no amendment.
    Demoting or leaving still cancels only the invitations that owner sent. When two owners remove each other, the
    first one wins, as before (GR3); `MEMBER-1`'s hold, for a removal the operator runs, stays its own. § Roles and
    membership, GR7 and GR12 say so.
-   - **The confirm screen's words**, proposed and **not yet approved** by the maintainer: "Every open invite to this
-     group stops working now. Anyone still waiting to join will need a new one." Until they are approved, the line
-     only has to say it; S7 shows the approved words.
+   - **The confirm screen's words** _(maintainer, 2026-12-30)_: "Every open invite to this group stops working now.
+     Anyone still waiting to join will need a new one." S7 shows them.
 4. **An export request lasts 25 hours at most.** The scheduled run deletes requests more than an hour old, each
    day, so one is gone within 25 hours when every run succeeds. A request is dead after 10 minutes. This replaces
    the 24 hours of Delta 1, item 19, and of § Privacy, which no daily run could meet. S4's plan says the same; F0's PR 10
