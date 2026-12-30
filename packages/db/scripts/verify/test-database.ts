@@ -11,6 +11,7 @@ import {
   seedFixtureProgramClientId,
 } from '../../src/writers/program/seed-fixtures';
 
+import { joinAdmissionValues } from './join-admission';
 import { asNodePg, assertPglite, type PgliteDb } from './pglite';
 
 /**
@@ -197,8 +198,8 @@ export type StoredAdmission = {
 
 /**
  * Admit `email` directly, as the admit correction (2w2) will: a live `create` admission (no
- * household), or a `join` one whose household is the seed's (RG48: "seeded directly"). Returns its
- * id, the handle `storedAdmission` reads it by once its email is cleared.
+ * household), or a `join` one whose household is the seed's (RG48: "seeded directly"), sent by a member
+ * it adds to that household. Returns its id, the handle `storedAdmission` reads it by once its email is cleared.
  */
 export async function admitForCase(
   db: PgliteDb,
@@ -206,12 +207,19 @@ export async function admitForCase(
   kind: 'create' | 'join',
 ): Promise<number> {
   assertPglite(db);
-  const result = await db.execute<{ id: number }>(sql`
-    insert into admissions (email, expires_at, household_id)
-    values (${email}, now() + interval '7 days',
-            ${kind === 'join' ? sql`(select id from households where public_id = ${SEED_HOUSEHOLD_PUBLIC_ID})` : sql`null`})
-    returning id::int as id`);
-  return result.rows[0]!.id;
+  const [seedHousehold] = await db
+    .select({ id: schema.households.id })
+    .from(schema.households)
+    .where(eq(schema.households.publicId, SEED_HOUSEHOLD_PUBLIC_ID));
+  const [row] = await db
+    .insert(schema.admissions)
+    .values({
+      email,
+      expiresAt: sql`now() + interval '7 days'`,
+      ...(kind === 'join' ? await joinAdmissionValues(asNodePg(db), seedHousehold!.id) : {}),
+    })
+    .returning({ id: schema.admissions.id });
+  return row!.id;
 }
 
 /** Admission `id` as stored, its household named from `clerkUserId`'s live memberships. */

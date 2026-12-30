@@ -1,0 +1,12 @@
+diff --git a/packages/db/migrations/0040_beta1_join_invites.sql b/packages/db/migrations/0040_beta1_join_invites.sql
+index 2d375ae..63d77ee 100644
+--- a/packages/db/migrations/0040_beta1_join_invites.sql
++++ b/packages/db/migrations/0040_beta1_join_invites.sql
+@@ -53,4 +53,4 @@ CREATE INDEX "idx_admissions_invited_by_member" ON "admissions" USING btree ("in
+ -- Validated in place: the scan reads a handful of rows under a lock already held, and the merge gate
+ -- above (0 unused rows with a household_id, counted on the day) is what makes it pass.
+ -- squawk-ignore constraint-missing-not-valid
+-ALTER TABLE "admissions" ADD CONSTRAINT "admissions_join_shape_check" CHECK (("admissions"."used_at" IS NOT NULL AND "admissions"."invited_by_member_id" IS NULL) OR ("admissions"."used_at" IS NULL AND ("admissions"."household_id" IS NULL) = ("admissions"."public_id" IS NULL) AND ("admissions"."household_id" IS NULL) = ("admissions"."invited_by_member_id" IS NULL)));
+\ No newline at end of file
++ALTER TABLE "admissions" ADD CONSTRAINT "admissions_join_shape_check" CHECK (("admissions"."used_at" IS NOT NULL AND "admissions"."invited_by_member_id" IS NULL) OR ("admissions"."used_at" IS NULL AND ("admissions"."household_id" IS NULL) = ("admissions"."public_id" IS NULL)));
+\ No newline at end of file

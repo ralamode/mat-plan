@@ -2712,8 +2712,8 @@ both.
 | 10b | `movement_muscles`            | `movement_id` ∈ movements of H — **CAT-3 A1; before 11**                                  |
 | 11  | **`movements`**               | `household_id` = H — **TEN-2a; see below**                                                |
 | 12  | `profiles`                    | `household_id` = H                                                                        |
+| 12a | `admissions`                  | `household_id` = H (a create names none) — **BETA1-G1 (d); before 13**                    |
 | 13  | **`household_members`**       | `household_id` = H — **AUTH-1 1b; see below**                                             |
-| 13a | `admissions`                  | `household_id` = H (an unused create admission names none) — **BETA1-G1 (d)**             |
 | 14  | `households`                  | `id` = H                                                                                  |
 
 **Rows 1–7, 7a, 8, 9c, 9d and 12 are also ["Erase one athlete"](#erase-one-athlete-fam-1-step-5)'s
@@ -2721,7 +2721,7 @@ tables** (`ATHLETE_GRAPH`), each scoped there to one athlete. Since `PRIV-3` 3-i
 step table in this file: a new table an athlete's rows reach (as migration (c)'s `workout_moves`, row
 7a, did) gets its row here, and its place in both lists in `graph.ts`.
 
-**Steps 7a, 8a, 9a–9d, 10a, 10b and 13a are lettered, not numbered**, so every "step 11" and "step 14" cited across the
+**Steps 7a, 8a, 9a–9d, 10a, 10b and 12a are lettered, not numbered**, so every "step 11" and "step 14" cited across the
 repo still names the same table. A week slot references its workout through a composite FK, and a
 workout references its block, both `NO ACTION`: out of order, the delete raises `23503` and the
 transaction rolls back (`db:verify` proves both refusals and the order that commits). FAM-1 4b adds
@@ -2732,7 +2732,8 @@ refuses the prescription's delete (a **hidden** quantity too, which is why no st
 adds 9c and 9d: an assignment refuses both its block's delete (10) and its athlete's (12), and its
 weekday rows refuse its own, all `NO ACTION`, hidden rows included (`db:verify` → FAM-1 5). ADR 0007
 A2 §8 lists the assignment tables before `block_day_workouts` and `workouts`; no FK runs between them,
-so 9c/9d after 9b is the same order and keeps every step number already cited.
+so 9c/9d after 9b is the same order and keeps every step number already cited. An unused invite
+names its sender (`admissions.invited_by_member_id`, `NO ACTION`), so 12a precedes 13.
 
 Steps 1 and 2 are redundant with the `ON DELETE CASCADE` on `entry_sets.entry_id` and
 `entry_set_quantities.entry_set_id` — written out anyway, because **the counts are the proof** and a

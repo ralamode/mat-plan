@@ -481,7 +481,9 @@ flowchart TD
       reads the adult's verified primary address from Clerk, outside any transaction; the `User`
       never leaves `projectClerkUser`.
     - **One predicate** (`queries/setup/admission.ts`, D8): the screen resolver and the writer's
-      consuming `UPDATE` both ask `isEligibleCreateAdmission`; a join admission fails it (RG48).
+      consuming `UPDATE` both ask `isEligibleCreateAdmission`; a join admission fails it (RG48). A proof
+      that needs a join builds it with `scripts/verify/join-admission.ts`: the database refuses one with
+      no public id or no sender (`JOIN-1` PR 1).
       `createAdmissionStandingAndEnd` reads an email's standing and its end date in ONE statement: the
       admit core (`src/admit/core.ts`) says until when an admission works, and a setup can consume it
       between two reads.

@@ -520,6 +520,15 @@ because the new checkout names columns the database does not have yet (`42703`).
 after a green `migrate.yml` run that contains PR 1,** since its replay names `public_id` on every
 setup submit.
 
+**As built (2026-12-30, on `main` at `127eba6bc`).** "What is true today" was read again and still
+holds for this PR; the admit core it waited for is on `main` (#1295). Beyond the table:
+`verify/join-admission.ts` is the one helper that makes a valid invite for every fixture;
+`src/admit/core.test.ts` uses it too; the scan test is
+`apps/web/test/admissions-name-their-columns.test.ts`; `runbooks.md` and the erasure guide carry the new
+delete order; patches `1230`–`1237` prove the constraints and the order, and `794` was cut again. The
+live-invite key's `WHERE` is not proved by a patch: a create has no household and a used row no
+address, so neither can collide under a key without it. It states the rule and keeps the index small.
+
 ### PR 2 — `feat(db)`: joining and declining, with no screen
 
 | Path                                                                     | Change | What & why                                                                                                              |

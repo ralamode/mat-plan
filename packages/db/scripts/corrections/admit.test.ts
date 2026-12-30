@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { schema } from '../../src/client';
+import { joinAdmissionValues } from '../verify/join-admission';
 import { asNodePg, createPglite, migratePglite } from '../verify/test-database';
 import {
   ADMIT_DAYS,
@@ -82,7 +83,7 @@ async function admission(email: string, expiresInDays: number, householdId: numb
   await db.insert(schema.admissions).values({
     email,
     expiresAt: sql`now() + make_interval(days => ${expiresInDays})`,
-    householdId,
+    ...(householdId === null ? {} : await joinAdmissionValues(db, householdId)),
   });
 }
 

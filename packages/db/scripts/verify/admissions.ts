@@ -11,6 +11,7 @@ import {
   isPurgeDue,
 } from '../../src/queries/setup/purge';
 import { asTx, rolledBack, type VerifyContext } from './harness';
+import { joinAdmissionValues } from './join-admission';
 
 /**
  * `db:verify` proofs for K13's purge predicate (Beta 1 G1 chunk 2w plan, PR 2w2): which admissions
@@ -45,7 +46,11 @@ export async function verifyAdmissionPurge(_ctx: VerifyContext): Promise<void> {
           email: 'purge-edge-out@example.test',
           expiresAt: daysAgo(ADMISSION_PURGE_AFTER_DAYS - 0.01),
         },
-        { email: 'purge-join@example.test', expiresAt: daysAgo(40), householdId: household!.id },
+        {
+          email: 'purge-join@example.test',
+          expiresAt: daysAgo(40),
+          ...(await joinAdmissionValues(exec, household!.id)),
+        },
         { email: 'purge-live@example.test', expiresAt: daysAgo(-7) },
         {
           email: null,

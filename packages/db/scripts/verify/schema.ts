@@ -76,7 +76,10 @@ import {
 } from '../../src/queries/program-assignments';
 import { programDayRows } from '../../src/queries/program-day';
 import {
+  ADMISSION_JOIN_SHAPE_CHECK,
   ADMISSION_LIVE_CREATE_EMAIL_UNIQUE_INDEX,
+  ADMISSION_LIVE_JOIN_UNIQUE_INDEX,
+  ADMISSION_PUBLIC_ID_UNIQUE_INDEX,
   ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX,
   ASSIGNMENT_OPEN_UNIQUE_INDEX,
   ASSIGNMENT_ORDER_UNIQUE_INDEX,
@@ -123,6 +126,7 @@ import {
   type VerifyContext,
   type VerifyTx,
 } from './harness';
+import { joinAdmissionValues } from './join-admission';
 import { legacyStrengthFixture } from './legacy-strength-fixture';
 
 /**
@@ -161,6 +165,7 @@ export async function verifySchema(ctx: VerifyContext): Promise<void> {
   await verifyStep1();
   await verifyChunk1a(ctx);
   await verifyChunk1d();
+  await verifyJoinInvites();
   await verifyChunk1b(ctx);
   await verifyChunk1c(ctx);
   await verifyA13m();
@@ -3406,7 +3411,10 @@ async function verifyChunk1d(): Promise<void> {
     await assert.doesNotReject(
       tx.transaction(async () => {
         await add({ email: 'invitee@example.test' });
-        await add({ email: 'joiner@example.test', householdId: household.id });
+        await add({
+          email: 'joiner@example.test',
+          ...(await joinAdmissionValues(asTx(tx), household.id)),
+        });
         await add({ ...used, usedClientId: clientId });
         await add({ email: "o'neil.a+b_c-d@sub.example.test" });
         await add({ ...used, usedClientId: newId(), expiresAt: used.usedAt });
@@ -3429,7 +3437,10 @@ async function verifyChunk1d(): Promise<void> {
     );
     await assert.doesNotReject(
       tx.transaction(async () => {
-        await add({ email: 'invitee@example.test', householdId: household.id });
+        await add({
+          email: 'invitee@example.test',
+          ...(await joinAdmissionValues(asTx(tx), household.id)),
+        });
       }),
       'chunk 1 (d): a join admission and a create admission for one email coexist',
     );
@@ -3456,6 +3467,122 @@ async function verifyChunk1d(): Promise<void> {
 
   console.log(
     '✓ chunk 1 (d): admissions has its five columns as specified; each CHECK refuses one bad row per arm by name (an upper-case email, an empty one, an inner space, a trailing tab, no @, a no-break space, a zero-width space; used_at without the client id and the reverse; an unused row with no email; a used row that kept its email or has no household; a row used after it expired), and the FK refuses an unknown household; a create, a join and a used admission are storable, as are an ASCII address with punctuation and a row used as it expires; a second live create admission for one email is refused (an expired one too), a join for it coexists; one used_client_id is refused twice, by a key with no WHERE',
+  );
+}
+
+// ── JOIN-1 PR 1: an invite's public id, its sender, and one live row per address ─────────────────
+
+/**
+ * `docs/plans/beta1-join.md`, J1 and PR 1. Each bad row breaks the shape CHECK alone, and the same row
+ * with that one column put right is stored first, so no refusal can come from anything else. Then the
+ * three keys. That an erasure deletes an invite before its sender is `verify/erasure.ts`'s P2.
+ */
+async function verifyJoinInvites(): Promise<void> {
+  for (const [column, type] of [
+    ['public_id', 'uuid'],
+    ['invited_by_member_id', 'bigint'],
+  ] as const) {
+    assert.deepEqual(
+      await columnCatalogShape('admissions', column),
+      { data_type: type, is_nullable: 'YES', column_default: null },
+      `JOIN-1 1: admissions.${column} is a nullable ${type} with no default`,
+    );
+  }
+
+  await rolledBack(async (tx) => {
+    const exec = asTx(tx);
+    const expiresAt = new Date(Date.now() + 86_400_000);
+    const newHousehold = async (name: string) => {
+      const [row] = await tx
+        .insert(schema.households)
+        .values({ publicId: newId(), name })
+        .returning({ id: schema.households.id });
+      return row.id;
+    };
+    const householdId = await newHousehold('Invites');
+    const join = await joinAdmissionValues(exec, householdId);
+    const add = (v: Partial<typeof schema.admissions.$inferInsert>) =>
+      tx.insert(schema.admissions).values({ expiresAt, ...v });
+    const used = () => ({ usedAt: new Date(), usedClientId: newId(), householdId });
+    const refusesShape = (v: Partial<typeof schema.admissions.$inferInsert>) =>
+      expectRejectedBy(ADMISSION_JOIN_SHAPE_CHECK, () => add(v), tx);
+
+    await assert.doesNotReject(
+      tx.transaction(async () => {
+        await add({ email: 'invite@example.test', ...join });
+        await add({ email: 'create@example.test' });
+        await add(used());
+        await add({ ...used(), publicId: newId() });
+      }),
+      'JOIN-1 1: an invite, a create, a used create and a used invite (its public id kept, its sender cleared) are each storable',
+    );
+
+    // Unused: the three together or none. Every mix of them is refused.
+    const { publicId, invitedByMemberId } = { ...join, publicId: newId() };
+    const email = 'mixed@example.test';
+    await refusesShape({ email, householdId });
+    await refusesShape({ email, publicId });
+    await refusesShape({ email, invitedByMemberId });
+    await refusesShape({ email, householdId, publicId });
+    await refusesShape({ email, householdId, invitedByMemberId });
+    await refusesShape({ email, publicId, invitedByMemberId });
+    // Used: the sender is cleared, with or without a public id.
+    await refusesShape({ ...used(), invitedByMemberId });
+    await refusesShape({ ...used(), publicId, invitedByMemberId });
+
+    // The sender is a membership that exists, and its key does not cascade or clear (NO ACTION).
+    await expectRejectedBy(
+      'admissions_invited_by_member_id_household_members_id_fk',
+      () => add({ email, householdId, publicId, invitedByMemberId: -1 }),
+      tx,
+    );
+    await expectRejectedBy(
+      'admissions_invited_by_member_id_household_members_id_fk',
+      () =>
+        tx
+          .delete(schema.householdMembers)
+          .where(eq(schema.householdMembers.id, join.invitedByMemberId)),
+      tx,
+    );
+
+    // One public id names one row, a used invite's included: a replay reads it after the use.
+    const keptId = newId();
+    await add({ ...used(), publicId: keptId });
+    await expectRejectedBy(
+      ADMISSION_PUBLIC_ID_UNIQUE_INDEX,
+      () => add({ email, ...join, publicId: keptId }),
+      tx,
+    );
+
+    // One unused invite per household and address, an expired one included.
+    await expectRejectedBy(
+      ADMISSION_LIVE_JOIN_UNIQUE_INDEX,
+      () => add({ email: 'invite@example.test', ...join, publicId: newId() }),
+      tx,
+    );
+    await add({
+      email: 'ended@example.test',
+      ...join,
+      publicId: newId(),
+      expiresAt: new Date(Date.now() - 86_400_000),
+    });
+    await expectRejectedBy(
+      ADMISSION_LIVE_JOIN_UNIQUE_INDEX,
+      () => add({ email: 'ended@example.test', ...join, publicId: newId() }),
+      tx,
+    );
+    const other = await joinAdmissionValues(exec, await newHousehold('Invites elsewhere'));
+    await assert.doesNotReject(
+      tx.transaction(async () => {
+        await add({ email: 'invite@example.test', ...other });
+        await add({ email: 'second@example.test', ...join, publicId: newId() });
+      }),
+      'JOIN-1 1: two households may invite one address, and one household two addresses',
+    );
+  });
+
+  console.log(
+    '✓ JOIN-1 1: admissions.public_id and invited_by_member_id are nullable with no default; an unused row holds a household, a public id and a sender together or none of them (each of the six mixes refused), and a used row names no sender; the sender is a real membership, which cannot be deleted while an invite names it; a public id names one row, a used one included; one household has one unused invite per address, an expired one included, and two households may invite one address',
   );
 }
 

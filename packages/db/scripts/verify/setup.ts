@@ -27,6 +27,7 @@ import {
   type VerifyContext,
   type VerifyTx,
 } from './harness';
+import { joinAdmissionValues } from './join-admission';
 
 /**
  * `db:verify` proofs for setting up a household (Beta 1 G1, chunk 2w plan 2w1; spec K13, O1, RG10,
@@ -61,7 +62,9 @@ async function admit(
   await tx.insert(schema.admissions).values({
     email,
     expiresAt: opts.expired ? sql`now() - interval '1 day'` : sql`now() + interval '7 days'`,
-    householdId: opts.joinHouseholdId ?? null,
+    ...(opts.joinHouseholdId === undefined
+      ? {}
+      : await joinAdmissionValues(asTx(tx), opts.joinHouseholdId)),
   });
 }
 

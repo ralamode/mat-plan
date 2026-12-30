@@ -1,0 +1,13 @@
+diff --git a/packages/db/migrations/0040_beta1_join_invites.sql b/packages/db/migrations/0040_beta1_join_invites.sql
+index 2d375ae..79f2710 100644
+--- a/packages/db/migrations/0040_beta1_join_invites.sql
++++ b/packages/db/migrations/0040_beta1_join_invites.sql
+@@ -47,7 +47,7 @@ ALTER TABLE "admissions" ADD CONSTRAINT "admissions_invited_by_member_id_househo
+ -- squawk-ignore require-concurrent-index-creation
+ CREATE UNIQUE INDEX "uq_admissions_public_id" ON "admissions" USING btree ("public_id");--> statement-breakpoint
+ -- squawk-ignore require-concurrent-index-creation
+-CREATE UNIQUE INDEX "uq_admissions_live_join" ON "admissions" USING btree ("household_id","email") WHERE "admissions"."used_at" IS NULL AND "admissions"."household_id" IS NOT NULL;--> statement-breakpoint
++CREATE INDEX "uq_admissions_live_join" ON "admissions" USING btree ("household_id","email") WHERE "admissions"."used_at" IS NULL AND "admissions"."household_id" IS NOT NULL;--> statement-breakpoint
+ -- squawk-ignore require-concurrent-index-creation
+ CREATE INDEX "idx_admissions_invited_by_member" ON "admissions" USING btree ("invited_by_member_id");--> statement-breakpoint
+ -- Validated in place: the scan reads a handful of rows under a lock already held, and the merge gate
