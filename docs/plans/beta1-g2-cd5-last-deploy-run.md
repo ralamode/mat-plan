@@ -131,7 +131,7 @@ The script passes that file to the **base's** `db:verify --last-deploy <file>`.
 migration in the head's journal. Only the files of migrations new in this PR are read. Each entry is printed as a warning
 on the PR's checks page.
 
-**There is always a way forward, and it is never an exception for app code.** Anything else that turns red (an old writer, the race
+**There is a way forward, and it is never an exception for app code.** (One case has none yet: dropping a foreign key the old code declares, § Out of scope.) Anything else that turns red (an old writer, the race
 cases, a Vitest file, a fixture that plants what the migration forbids) is changed on `main` first, and the migration waits
 for that to be in production.
 
@@ -175,6 +175,7 @@ adds the four `accepts`; (g)'s and (h)'s own PRs add the files that name them, a
 | `packages/db/scripts/verify/schema.ts`, `move-facts.ts`, `day-plan.ts` | EDIT   | (g)'s and (h)'s four `accepts`                                                                                                                                                                                                                                               |
 | `packages/db/scripts/last-deploy/README.md`                            | NEW    | When an entry is owed, and what its `why` must answer                                                                                                                                                                                                                        |
 | `.github/scripts/hold-the-bar.mjs`                                     | EDIT   | `packages/db/scripts/last-deploy/*` joins `BAR_PATHSPECS`, as the audit's exceptions do                                                                                                                                                                                      |
+| `apps/web/scripts/concurrency-local.ts`                                | EDIT   | `--last-deploy <worktree>`: the run by hand, on a Postgres of its own                                                                                                                                                                                                        |
 | `AGENTS.md`, `docs/runbooks.md`, `db-migration` and `review-pr` skills | EDIT   | The CI list; the rule that production must serve the base CI tested, in the runbook and both skills; when an exception is owed                                                                                                                                               |
 | `beta1-g2-s3a-`, `s3b-`, `s5-` and `s6-` plans                         | EDIT   | Each says CD5 has no runner, or that the proofs that list tables are left out. They point here, and say what R1, H8b, M1 and M8 owe                                                                                                                                          |
 | `docs/features/erasure.md`, changelog                                  | EDIT   | The guide owns the edited proofs, and gains `verify/last-deploy.ts`                                                                                                                                                                                                          |
@@ -208,6 +209,7 @@ Rollback: revert the PR. Nothing in the app or the database depends on it.
 - **Deploys older than the last.** An open page can call one for as long as Skew Protection keeps it (12 hours). A
   contraction answers that with its own cutover check, as `0039` did with M4.
 - **The by-hand run needs a served commit that has this PR's code.**
+- **A migration that drops or renames a foreign key** the old code declares is always red. None is planned; a tech-debt row holds it.
 - **New reference rows.** The run seeds with the base's seed, so old code never meets rows the head's seed adds. No gate 2
   migration is planned to add any.
 - Production's real rows, and lock times: `td-neon-branch-rehearsal.md`, half 2.
@@ -223,7 +225,7 @@ Rollback: revert the PR. Nothing in the app or the database depends on it.
   live until the migration ran. An `accepts` keeps the proof strict until the migration's own run.
 - **A patch per exception, applied to the base's proofs** (this plan's second draft): one hunk can delete the call that runs a whole module, so
   a check that nothing else went missing is needed on top, and it is a second format beside the mutation patches.
-- **One command that builds the worktree and the Postgres for a run by hand:** the one case left for it is an incident, and the script already
+- **One command that also builds the worktree for a run by hand:** the one case left for it is an incident, and the script already
   takes any installed worktree.
 - **A job of its own:** a second install of both trees for no isolation gained.
 - **Ask GitHub which commit production serves:** a new token permission, and it says nothing at the moment that matters, the merge.
@@ -301,6 +303,8 @@ No P0. Every finding was checked against the code first.
 | Correctness P2-3: nothing tested that the schema's own key names are read                             | holds, P2 | A test names a real one                                                                |
 | Correctness P2-5: the runbook didn't say where to get a Postgres                                      | holds, P2 | `db:concurrency:local --last-deploy` starts one                                        |
 | Architecture P2-4, 6 and 8, and three wordings                                                        | hold, P2  | The helper is exported; S3b, S6 and the `db-migration` skill say what is owed and when |
+| Correctness re-check: `--last-deploy` after another argument ran the wrong thing                      | holds, P2 | Refused unless it is the only option                                                   |
+| Architecture re-check: a migration that drops a foreign key on purpose has no way through             | holds, P2 | Said in § Out of scope and the README; a tech-debt row                                 |
 | Architecture: the journal edit repeats `upgrade-selftest.sh`'s                                        | holds, P2 | A tech-debt row                                                                        |
 
 > Models: high-stakes no · correctness: opus, architecture: opus · external: not run (no row owes one) · second pass: opus · diff: both opus

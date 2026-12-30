@@ -27,8 +27,13 @@ async function main(): Promise<void> {
   // One heavy local run machine-wide (DX-18 D3); `db:mutations` inside reads the slot as held.
   if (runUnderSlot('db:concurrency:local')) return;
   const args = process.argv.slice(2);
-  if (args[0] === '--last-deploy') {
-    if (!args[1]) throw new Error('--last-deploy takes the absolute path of the older checkout');
+  if (args.includes('--last-deploy')) {
+    // Anywhere but first and alone, it would run this checkout's own race cases and be green.
+    if (args[0] !== '--last-deploy' || args.length !== 2) {
+      throw new Error(
+        'usage: --last-deploy <absolute path of the older checkout>, and nothing else',
+      );
+    }
     const script = resolve(__dirname, '../../../.github/scripts/last-deploy-run.sh');
     await withThrowawayPostgres({ label: 'race', context: '--last-deploy' }, (env) =>
       runScript('bash', [script, 'run', args[1]!, '--local'], env),

@@ -9317,6 +9317,6 @@ await verifyHouseholdRename();
 // Beta 1 G1 chunk 2w (2w8): extras and Clear this day, after Restore all's own proofs (B2-0). LAST.
 await verifyExtrasOnAClearedDay();
 
-// Only under `--last-deploy <file>` can this fail: an entry that matched nothing.
+// Only under `--last-deploy` can this fail: a declared key that is gone, or an entry that matched nothing.
 await finishLastDeploy(db);
 console.log('✓ verify passed');

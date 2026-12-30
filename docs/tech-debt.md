@@ -15,6 +15,15 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### A migration that drops a foreign key can't pass the check on the code in production (added 2026-12-29, that check's review)
+
+- **What & why it's debt:** the check is red when a foreign key the old code declares is gone
+  (`packages/db/scripts/verify/last-deploy.ts`, `finish`), so a renamed key can't hide a changed delete rule. A
+  migration that drops one on purpose has no way to say so.
+- **Impact:** none today: no planned migration drops a foreign key. The first one that does is blocked until this is built.
+- **Proposed fix:** a third kind of entry, `gone`, that names the key and is met only when it is absent.
+- **Severity:** low, until such a migration is planned.
+
 ### Two CI scripts each add a planted migration to the journal their own way (added 2026-12-29, the review of the check on the code in production)
 
 - **What & why it's debt:** `.github/scripts/last-deploy-run.sh` and `upgrade-selftest.sh` both refuse a dirty checkout,

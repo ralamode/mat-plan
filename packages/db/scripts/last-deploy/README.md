@@ -39,8 +39,11 @@ on a delete, for the reviewer to judge its `why`. A new table's key that doesn't
 
 ## Anything else that is red
 
-A key the old code declares that is gone or renamed, an old writer, a race case, a test file or a fixture that the migration breaks has no exception. Change the code on `main` first,
+An old writer, a race case, a test file or a fixture that the migration breaks has no exception. Change the code on `main` first,
 let it reach production, then merge the migration. A set-null key into `movements` is one of these: the
 legacy-movements correction refuses to run beside it.
+
+**Not supported yet:** a migration that drops or renames a foreign key the old code declares. It is always red, because the key can't leave
+`schema.ts` before the migration that drops it (`docs/tech-debt.md`). Extend the check in a PR of its own first.
 
 A `.json` file is read only while its migration is new. It can be deleted once production serves that migration.
