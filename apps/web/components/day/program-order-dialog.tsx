@@ -56,7 +56,7 @@ const STALE_REFUSALS: readonly string[] = [PROGRAM_REFUSAL.invalid, PROGRAM_REFU
  * **When nothing stays** (a re-read while it is open: off every program, or every program ends today)
  * one sentence is the whole body: `orderEmpty` or `orderAllEnding`, in place of the explainer and
  * both lists, and over any error line. It describes Done, and is announced when it changes while
- * open, except when that change moved focus to Done (the description already says it).
+ * open, even when that change moved focus to Done (the announcing effect says why).
  */
 export function ProgramOrderDialog({
   plan,
@@ -91,11 +91,6 @@ export function ProgramOrderDialog({
   /** Set by a move or a revert: the next list render puts focus back on the last arrow tapped. */
   const refocus = useRef(false);
   const done = useRef<HTMLButtonElement>(null);
-  /**
-   * Set by the focus effect when it put focus on Done this commit. Done is described by the empty
-   * sentence, so the announce effect (declared after it, so it runs after) skips the status line
-   * rather than have the sentence heard twice.
-   */
   /** The arrow that last had focus: if it goes while the dialog holds focus nowhere, Done takes it. */
   const focusedArrow = useRef<string | null>(null);
   /** The page's latest order, and whether one arrived while a save was in flight. */
@@ -286,11 +281,7 @@ export function ProgramOrderDialog({
           lastTapped.current = key;
           if (!end) move(program, by);
         }}
-        className={cn(
-          'size-11',
-          // An end arrow looks and feels inert: no hover fill, no press nudge.
-          'aria-disabled:text-muted-foreground aria-disabled:opacity-50 aria-disabled:hover:bg-transparent aria-disabled:active:translate-y-0',
-        )}
+        className="size-11"
       >
         <span aria-hidden="true">{by === -1 ? '↑' : '↓'}</span>
       </Button>

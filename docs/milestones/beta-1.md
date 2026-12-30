@@ -631,14 +631,14 @@ _Started 2026-12-01 (maintainer)._ **This chart is Beta 1's canonical progress c
 embeds it in its description per AGENTS.md → "Milestone PRs also embed a progress chart", with its
 own bar marked `active` and `(this PR #NNN)` appended to that bar's label, in the description's copy
 only: a Gantt chart has no `style` line, so the label is the only highlight a reader sees, and this
-file's chart never carries a PR number. **Dates are forecasts, not commitments.** _Redrawn 2026-12-25_ from measured pace:
+file's chart never carries a PR number. **Dates are forecasts, not commitments.** _Redrawn 2026-12-26_ from measured pace:
 
 - all lanes together merged about 16 PRs a day over the last two weeks (227 from Dec 11 to 24);
-- one migration can be unapplied on `main` at a time, and five were applied from Dec 10 to 21.
+- one migration can be unapplied on `main` at a time, and six were applied from Dec 10 to 26.
 
-⚠️ **The migrations are the chart's weakest forecast.** Chunk 1 has seven left (counting (h)–(i) and
-(l)–(m) as one each), chunk 7 has five, and G2's spec counts 15 to 17. The chart puts those 27 to 29
-into about three weeks, against five since Dec 10. If that pace doesn't rise, S1 to S7 and the
+⚠️ **The migrations are the chart's weakest forecast.** Chunk 1 has six left (counting (h)–(i) and
+(l)–(m) as one each), chunk 7 has five, and G2's spec counts 15 to 17. The chart puts those 26 to 28
+into about three weeks, against six since Dec 10. If that pace doesn't rise, S1 to S7 and the
 widening slip.
 
 **Who edits the chart** (so that it is not a file every lane edits, `parallel-work.md` gate 6):
@@ -714,7 +714,7 @@ gantt
   13+ - migration, the tick's version and time         :done,   a13m, 2026-12-21, 1d
   13+ - the setup tick, with the setup screen          :done,   a13t, 2026-12-23, 1d
   Slice 2 - the setup screen goes live                 :done,   s2i, 2026-12-23, 1d
-  JOIN-1 - sign-in returns to Settings, the maintainer's checks :crit, active, rtn, 2026-12-23, 4d
+  JOIN-1 - sign-in returns to Settings, the maintainer's checks :crit, active, rtn, 2026-12-23, 5d
   Chunk 8 - library fixes reach the app, a rehearsal   :crit, active, cat1, 2026-12-23, 6d
   13+ - create-household refuses, after the tick       :active, a13r, after s2i rtn cat1, 1d
   Contract owner - e2e admission seam (lane O's O-7)   :        seam, after rtn, 1d
@@ -725,11 +725,11 @@ gantt
   Prescribed-weight check - putting someone on (P9)    :done,   pw9, 2026-12-25, 1d
   Prescribed-weight check - restoring someone (P10)    :active, pw10, after pw9, 2d
   Prescribed-weight check - the server's half (2 PRs)  :        pw, after pw10 pwc, 1d
-  Chunk 2w - the reads show a move (slice 3)           :active, w2r, 2026-12-25, 2d
-  Chunk 2w - dated weekdays (slice 3)                  :crit,   w2k, after rtn, 1d
+  Chunk 2w - the reads show a move (slice 3)           :done,   w2r, 2026-12-26, 1d
+  Chunk 2w - dated weekdays (slice 3)                  :crit, done, w2k, 2026-12-27, 1d
   Chunk 2w - Move day works (slice 3)                  :        w2d, after w2k w2r, 1d
   Chunk 2w - extras, and edited sets marked (slice 4)  :        w2x, after rtn, 2d
-  Chunk 1 - migration (e)                              :crit, active, me, 2026-12-25, 2d
+  Chunk 1 - migration (e)                              :done,   me, 2026-12-26, 1d
   Chunk 2w - the starter goes live (slice 5)           :        w2s, after me d5, 1d
   Chunk 1 - migrations (f) to (i)                      :crit,   m1f, after w2k me, 3d
   Chunk 2w - Change days (slice 3)                     :crit,   w2c, after m1f w2d w2x, 1d
@@ -760,14 +760,14 @@ gantt
   G2 spec                                              :done,   g2s, 2026-12-23, 1d
   F0 - decision records and each screen's prototype    :active, gfd, after g2s, 5d
   One prototype of all of G2, on a phone               :crit, active, gp, 2026-12-24, 4d
-  The maintainer clicks through it and confirms        :crit,   gok, after gp, 2d
+  The maintainer walks it, gives feedback; it freezes  :crit,   gok, after gp, 2d
   F0 - the shapes and the vectors (5 PRs)              :crit,   gf0, after gok gfd, 2d
   S1 - a streak number on Today (20 PRs)               :crit,   gs1, after gf0 w2c, 4d
-  S2 - excuse, settle, explain (12-14 PRs)             :crit,   gs2, after gs1 stu, 3d
-  S3 - History and corrections (15-20 PRs)             :crit,   gs3, after gs2, 3d
-  S4 - Progress (8-11 PRs)                             :        gs4, after gs2, 2d
-  S5 - Last time and the note (5-7 PRs)                :        gs5, after gs2, 1d
-  S6 - programs (25-31 PRs)                            :crit,   gs6, after gs1, 6d
+  S2 - excuse, settle, explain (11-13 PRs)             :crit,   gs2, after gs1 stu, 3d
+  S3 - History and corrections (27 PRs)                :crit,   gs3, after gs2, 3d
+  S4 - Progress (14-15 PRs)                            :        gs4, after gs2, 2d
+  S5 - Last time and the note (8-9 PRs)                :        gs5, after gs2, 1d
+  S6 - programs (43 PRs)                               :crit,   gs6, after gs1, 6d
   S7 - groups and roles (9-13 PRs)                     :        gs7, after gs2 join del, 2d
   X - drills, measurements, evidence (5-6 PRs)         :crit,   gx, after gs3 gs4 gs5 gs6 gs7, 2d
   Two weeks of use by the maintainer's household       :        use, after w2s w2c mlm l3 p4 o0 o5s hh a13c a13t a13r pw, 14d
@@ -786,9 +786,9 @@ gantt
   names a bar above it. Chunk 0's are its plan's table (§ The PRs), edge for edge.
 - **A `done` bar carries the date its work merged,** so it no longer moves with the bars before it.
 - **The migration queue is one serial queue.** Its order is (a), (d), (b), (c), then the 13+ tick's
-  migration (`a13m`, [plan](../plans/beta1-audience-13-plus-statement.md)), all applied, then (e),
-  then (f) to (m), then chunk 7. (e) was held for the alignment until 2026-12-25, when the maintainer
-  released it; it is being built. (f) to (i) also come after the writer that dates weekdays, and Change days
+  migration (`a13m`, [plan](../plans/beta1-audience-13-plus-statement.md)), then (e),
+  all applied, then (f) to (m), then chunk 7. (e) was held for the alignment until 2026-12-25, when the
+  maintainer released it, and was applied on Dec 26. (f) to (i) also come after the writer that dates weekdays, and Change days
   comes after them, so they are drawn apart from (j) and (k), which wait for every writer. G2's
   migrations join the same queue; the chart can't draw one queue shared by two sections.
 - **"Signing in with an invite creates a household" is slice 2.** The writer, the 13+ tick and the
@@ -806,14 +806,16 @@ gantt
   slice 3 and chunk 6 waits for them. If it does not, they do not exist: the bar is deleted,
   and what named it names (j) and (k).
 - **Two open PRs hold the way to the invite, and each waits for the maintainer.**
-  - `JOIN-1`'s return to Settings after signing in (`rtn`) waits for three sign-in checks. The PR that
+  - `JOIN-1`'s return to Settings after signing in (`rtn`) waits for three sign-in checks, which have no
+    date. `main` was held for migration (e) on Dec 26, so this is drawn a day later than before. The PR that
     dates weekdays, Move day, the extras and the e2e admission seam all edit files it changes, so they start
     after it. So do `create-household` refusing and the join.
   - The library's fixes (`cat1`) wait for a rehearsal against a copy of the database. `create-household` refusing
     waits for that too, and so do the catalog's retype and load classes (chunk 8's 8.3 and 8.4).
 - **The writer bars are drawn at their earliest, by [chunk 2w's plan](../plans/beta1-g1-chunk-2w-writers.md#decisions)'s
   "Waits for" column.** The extras wait for no other writer, so they are no longer drawn behind Move day, and the
-  starter waits only for migration (e). Change days still comes after the extras (the plan's D3). They share one
+  starter waited only for migration (e), which is applied. The reads that show a move are on `main`; nothing shows on screen until
+  Move day stores one. Change days still comes after the extras (the plan's D3). They share one
   builder's queue, so where bars overlap, the later ones slip.
 - **The lane bars are [§ Lanes for Beta 1](#lanes-for-beta-1-vertical-slicing)'s.** L, P and O stay. L's and P's screens
   are built, and each part shows on the live pages once its writer is wired. What is left is each lane's e2e over them. A lane's screens start at the spec's Gate
@@ -830,7 +832,9 @@ gantt
   prescribed weight _(maintainer, 2026-12-23)_. That check asks the adult to confirm a weight far
   above an athlete's usual when a workout is saved, an athlete is put on a program or an archived
   athlete is restored. It needs the contract owner's shapes, which are on `main`, and none of chunk 7's columns. Its
-  screens are three PRs (P8 to P10), and the server's half is two more after them.
+  screens are three PRs (P8 to P10), and the server's half is two more after them. P8 and P9 are on `main`, on
+  the preview only: the live app asks once the server's half ships. P10 is being changed to load its check
+  only when Restore is tapped _(maintainer, 2026-12-26)_.
 - **"From MANUAL-1" is what [`MANUAL-1`](../specs/manual-1-what-is-still-done-by-hand.md) moved into
   Beta 1** _(maintainer, 2026-12-16; spec § Delta 9)_. ⚠️ _Changed 2026-12-24:_ it was drawn after the
   invite and now comes before it. The widening still waits for the Admit screen, `DEL-1` and the
@@ -845,13 +849,14 @@ gantt
   That order is a forecast in [§ Lanes for Beta 1](#g1b-and-g2-on-the-same-surfaces), never a
   dependency here.
 - **G2's bars are the chunks of [its spec](../specs/beta-1-g2-three-to-five-groups.md#chunks-and-order),** approved at 103 to 130 PRs
-  _(maintainer, 2026-12-23)_; S1 is now planned at 20, which makes it 110 to 134.
+  _(maintainer, 2026-12-23)_; S1 is now planned at 20, which makes it 110 to 134, the spec's Delta 2 makes it
+  112 to 138 _(maintainer, 2026-12-27)_, and the plans of S3 to S6 make it 148 to 158, approved _(maintainer, 2026-12-29)_.
   ⚠️ _Changed 2026-12-24 (maintainer):_ the build starts once the maintainer has clicked through one
   prototype of all of G2 and confirmed it. It no longer waits for the two weeks of use, whose
   findings land during the build as new answers or rows. The cost is possible rework on slices
   already built. S1 also needs chunk 2w's move and Change days writers, so those and the migrations
-  before them are on the critical path. ⚠️ _Redrawn 2026-12-25:_ two paths now reach S1 on the
-  same day: the writers', which starts at `JOIN-1`'s sign-in checks, and the prototype's, through F0. S2 needs `JOIN-1`'s recent-sign-in check, and S7 needs the
+  before them are on the critical path. ⚠️ _Redrawn 2026-12-26:_ the critical path to S1 is now the writers', which starts at `JOIN-1`'s
+  sign-in checks. The prototype's, through F0, is one day shorter, so its bars stay marked too. S2 needs `JOIN-1`'s recent-sign-in check, and S7 needs the
   join and `DEL-1`. S4 is drawn whole after S2, which its report needs; the rest of it can start
   sooner. S5 is drawn whole after S2 too, but its note ships only once S3's deleting and permanent
   erasing work in production _(maintainer, 2026-12-24)_. About two thirds of the PRs share the contract owner's queue or the migrations', so where
@@ -870,7 +875,7 @@ The G1 spec, signed off on 2026-11-30, re-cut all of it, so the list is gone;
 - **When:** the chart above.
 
 **Gate 2, 3 to 5 groups, is specified** in [its own spec](../specs/beta-1-g2-three-to-five-groups.md), approved at 103 to 130 PRs
-_(maintainer, 2026-12-23)_, now 110 to 134 with S1 planned at 20, and not built.
+_(maintainer, 2026-12-23)_, now 148 to 158 with S1 and S3 to S6 planned _(approved: maintainer, 2026-12-29)_, and not built.
 ⚠️ _Changed 2026-12-24 (maintainer):_ the two weeks of use are the maintainer's own household's, and they run beside G2's build instead of before it. The maintainer still reads the
 feedback before widening.
 
@@ -1186,7 +1191,7 @@ reason. Sequencing changes nothing but the order book.
 
 #### G2
 
-**[G2's spec](../specs/beta-1-g2-three-to-five-groups.md) is approved as sized, 103 to 130 PRs** _(maintainer, 2026-12-23)_, now 110 to 134 with S1 planned at 20. It holds the
+**[G2's spec](../specs/beta-1-g2-three-to-five-groups.md) is approved as sized, 103 to 130 PRs** _(maintainer, 2026-12-23)_, now 148 to 158 with S1 and S3 to S6 planned _(approved: maintainer, 2026-12-29)_. It holds the
 order ([§ Chunks and order](../specs/beta-1-g2-three-to-five-groups.md#chunks-and-order)), who builds each part
 ([§ Lanes](../specs/beta-1-g2-three-to-five-groups.md#lanes)) and the size ([§ Sizing](../specs/beta-1-g2-three-to-five-groups.md#sizing)), so none of them is
 repeated here. It replaces the provisional order this section held. What matters to the lanes above:

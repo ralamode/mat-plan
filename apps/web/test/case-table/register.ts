@@ -32,8 +32,8 @@ export const CAPABILITIES = {
   'stored-value-origins': 'implemented',
   /** The un-ticked set on the day's read (chunk 2b). */
   'unticked-read': 'implemented',
-  /** `entries.amended` and the `applied: false` replay of an amended ✓ (chunk 2w, owed line P79). */
-  'amended-replay': 'pending',
+  /** `entries.amended` and the `applied: false` replay of an amended ✓ (chunk 2w 2w7, P79). */
+  'amended-replay': 'implemented',
   /** A ✓ that fills empty reps from the set before, stored `copied` (chunk 2c, spec L4). */
   'copied-fill': 'implemented',
   /** `setupHousehold` (chunk 2w 2w1): RG10 and RG48. */

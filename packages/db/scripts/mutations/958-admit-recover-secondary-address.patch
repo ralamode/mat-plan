@@ -1,14 +1,14 @@
-diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index af451d6e..f505ec6e 100644
---- a/packages/db/scripts/corrections/admit.ts
-+++ b/packages/db/scripts/corrections/admit.ts
-@@ -343,8 +343,7 @@ async function admitApply(
+diff --git a/packages/db/src/admit/core.ts b/packages/db/src/admit/core.ts
+index 3efdf566d..fd7943a43 100644
+--- a/packages/db/src/admit/core.ts
++++ b/packages/db/src/admit/core.ts
+@@ -316,8 +316,7 @@ export async function decideAdmit(
      const exact =
        accounts.length === 1 &&
        accounts[0]!.primaryVerified &&
 -      accounts[0]!.primaryEmail !== null &&
 -      normalizeAdmissionEmail(accounts[0]!.primaryEmail) === email;
 +      accounts[0]!.primaryEmail !== null;
-     if (mode !== 'recover') {
-       throw new CorrectionRefusal(
-         `K13: an account already exists for this address (${accounts.length} found); nothing written. ` +
+     if (mode !== 'recover') return { kind: 'account', accounts: accounts.length };
+     if (!exact) return { kind: 'account_not_exact', accounts: accounts.length };
+     // A3: the admission is written and nothing is sent.

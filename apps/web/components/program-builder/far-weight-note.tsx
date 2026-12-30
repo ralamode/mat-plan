@@ -25,7 +25,8 @@ import {
   noHistoryText,
 } from './builder-text';
 import type { EditorCard } from './editor-draft';
-import { holdRepeat, type useSureGrace } from './sure-grace';
+import type { TapPoint } from './tap-rest';
+import { holdRepeat, type useSureGrace } from '@/components/weights-check/sure-grace';
 
 type NamedAthlete = CheckWeight['athletes'][number];
 type FarAthlete = Extract<NamedAthlete, { outcome: typeof WEIGHT_OUTCOME.far }>;
@@ -44,8 +45,9 @@ export type WeightNote = {
   none: readonly NoHistoryAthlete[];
   /**
    * "Fix the number" was pressed (B-20261223-2157): the text stays up, still describing the weight
-   * field, and the buttons and the bar's count go. It is not a Keep: the next Save asks again about
-   * a number left as it was. The first edit of the number or unit removes the note.
+   * field, and the buttons go, and its place in the bar's count while another note is open. It is not
+   * a Keep: the next Save asks again about a number left as it was, so with no note open the bar
+   * counts it. The first edit of the number or unit removes the note.
    */
   fixed: boolean;
 };
@@ -58,6 +60,10 @@ export const weightKey = (w: { card: string; slot: QuantitySlot } | KeptWeight) 
 export const weightNoteId = (card: string, slot: QuantitySlot) => `card-${card}-weight-${slot}`;
 export const weightNoteTextId = (card: string, slot: QuantitySlot) =>
   `${weightNoteId(card, slot)}-text`;
+/** Its two buttons' ids: where they are decides where the page rests after a Keep (`restAfterKeep`). */
+export const weightFixId = (card: string, slot: QuantitySlot) => `${weightNoteId(card, slot)}-fix`;
+export const weightKeepId = (card: string, slot: QuantitySlot) =>
+  `${weightNoteId(card, slot)}-keep`;
 
 /**
  * The notes an answer earns, in card order. An entry earns none when no athlete in it is far (it
@@ -126,7 +132,7 @@ export const keptFrom = (note: WeightNote): KeptWeight => ({
  * the muted surface, never the destructive colour, no `aria-invalid`, no `role="alert"`. The number
  * stays the adult's: the note never suggests, changes or lowers it.
  *
- * - A group that takes focus (`tabIndex={-1}`), named by the card's heading and its text, and
+ * - A group that takes focus until Fix answers it (`tabIndex={-1}`), named by the card's heading and its text, and
  *   described by the save bar's line (`lineId`), which says nothing was saved.
  * - "Fix the number", then "Keep 200 lb": stacked, full width, both outline (a load that reaches a
  *   child is never the filled default). Each name adds the item.
@@ -134,6 +140,8 @@ export const keptFrom = (note: WeightNote): KeptWeight => ({
  *   within it is ignored, so a double tap never answers a note nobody read, this one or the one that
  *   moved under the thumb. It restarts each time a note itself takes focus, and at each answer; a Tab
  *   onto a button is not the note taking focus. A held Enter is held back.
+ * - Its ring shows on any focus, not only the keyboard's: a Keep moves the page to the next note, and
+ *   the ring says which.
  */
 export function FarWeightNote({
   note,
@@ -155,17 +163,20 @@ export function FarWeightNote({
   everyone: boolean;
   /** The editor's one grace, shared by its notes and its Save. */
   grace: ReturnType<typeof useSureGrace>;
-  onFix: () => void;
-  onKeep: () => void;
+  /** With the tap's place in the viewport, `null` when it was a key. */
+  onFix: (at: TapPoint | null) => void;
+  /** With the tap's height in the viewport, `null` when it was a key. */
+  onKeep: (y: number | null) => void;
 }) {
   const textId = weightNoteTextId(note.card, note.slot);
   // The note mounts only after a save answered in this browser, so its today never meets a server's.
   const today = deviceToday();
   /** The taps' own `event.timeStamp`s, as the editor's other double-tap guards (`isSameTap`). */
-  const answer = (act: () => void) => (event: MouseEvent) => {
+  const answer = (act: (at: TapPoint | null) => void) => (event: MouseEvent) => {
     if (grace.within(event.timeStamp)) return;
     grace.restart(event.timeStamp);
-    act();
+    // A key's click has no place on the screen, and says so with `detail` 0.
+    act(event.detail > 0 ? { x: event.clientX, y: event.clientY } : null);
   };
   const keep = keepWeightText(note.value, note.unit);
 
@@ -173,13 +184,16 @@ export function FarWeightNote({
     <div
       id={weightNoteId(note.card, note.slot)}
       role="group"
-      tabIndex={-1}
+      // Answered with Fix, its words rest under the finger (`restAfterFix`): a press on them must not
+      // take the cursor from the weight field.
+      tabIndex={note.fixed ? undefined : -1}
+      onMouseDown={note.fixed ? (event) => event.preventDefault() : undefined}
       aria-labelledby={`${headingId} ${textId}`}
       aria-describedby={lineId}
       onFocus={(event) => {
         if (event.target === event.currentTarget) grace.restart(event.timeStamp);
       }}
-      className="bg-muted focus-visible:ring-ring flex flex-col gap-2 rounded-lg px-3 py-2.5 outline-none focus-visible:ring-3"
+      className="bg-muted focus:ring-ring flex flex-col gap-2 rounded-lg px-3 py-2.5 outline-none focus:ring-3"
     >
       <div id={textId} className="flex flex-col gap-1 text-sm">
         <p>{checkWeightText(note.value, note.unit)}</p>
@@ -198,6 +212,7 @@ export function FarWeightNote({
       {note.fixed ? null : (
         <>
           <Button
+            id={weightFixId(note.card, note.slot)}
             type="button"
             variant="outline"
             className="h-auto min-h-11 w-full whitespace-normal"
@@ -208,12 +223,13 @@ export function FarWeightNote({
             {FAR_WEIGHT_COPY.fixNumber}
           </Button>
           <Button
+            id={weightKeepId(note.card, note.slot)}
             type="button"
             variant="outline"
             className="h-auto min-h-11 w-full whitespace-normal"
             aria-label={forItemLabel(keep, item)}
             onKeyDown={holdRepeat}
-            onClick={answer(onKeep)}
+            onClick={answer((at) => onKeep(at && at.y))}
           >
             {keep}
           </Button>

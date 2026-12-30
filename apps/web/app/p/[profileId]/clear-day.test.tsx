@@ -30,10 +30,11 @@ const PROFILE = '019826b4-0000-7000-8000-000000000001';
 const TODAY = '2026-11-19';
 const SUMMARY: ClearDaySummary = {
   workouts: [{ name: 'Heavy A', count: 3 }],
+  extras: 2,
   weighIns: 1,
   practices: 1,
   other: 0,
-  total: 5,
+  total: 7,
 };
 const TOKEN = '2026-11-19T18:04:05.123456Z';
 const OLDER: ClearEvent = { hiddenAt: '2026-11-19T09:00:00.000000Z', count: 4 };
@@ -111,6 +112,7 @@ describe('ClearDay (V1-9b B2-ii)', () => {
         'Athlete One',
         [
           CLEAR_DAY_COPY.summaryWorkout('Heavy A', 3),
+          CLEAR_DAY_COPY.summaryExtras(2),
           CLEAR_DAY_COPY.summaryWeighIns(1),
           CLEAR_DAY_COPY.summaryPractices(1),
         ],
@@ -121,7 +123,7 @@ describe('ClearDay (V1-9b B2-ii)', () => {
   });
 
   it('warns about a session note when the day holds an older session the page does not show', () => {
-    render(clearIsland({ workouts: [], weighIns: 0, practices: 0, other: 2, total: 2 }));
+    render(clearIsland({ workouts: [], extras: 0, weighIns: 0, practices: 0, other: 2, total: 2 }));
     fireEvent.click(trigger());
     expect(dialog().textContent).toContain(CLEAR_DAY_COPY.sessionStays);
   });
@@ -371,6 +373,48 @@ describe('ClearDayBanner (V1-9b B2-ii)', () => {
     view.rerender(banner([OLDER]));
     expect(outcomeLine().textContent).toContain(text);
     expect(document.activeElement).toBe(document.getElementById(RESTORE_ALL_ID));
+  });
+
+  it('extras past the day’s limit: the line counts them, and the banner that still offers them keeps focus', async () => {
+    restoreClearAction.mockResolvedValueOnce({
+      ok: true,
+      restored: 3,
+      keptHidden: 0,
+      pastLimit: 2,
+    });
+    const view = render(banner([{ hiddenAt: TOKEN, count: 5 }]));
+    const button = screen.getByRole('button', { name: CLEAR_DAY_COPY.restoreAll });
+    button.focus();
+    fireEvent.click(button);
+    const text = CLEAR_DAY_COPY.restoredPastLimit(3, 0, 2, 0);
+    await waitFor(() => expect(outcomeLine().textContent).toContain(text));
+    view.rerender(banner([{ hiddenAt: TOKEN, count: 2 }]));
+    expect(outcomeLine().textContent).toContain(text);
+    expect(document.activeElement).toBe(document.getElementById(RESTORE_ALL_ID));
+  });
+
+  it('with no room for any, focus goes to the line, so a second identical answer is still heard', async () => {
+    restoreClearAction.mockResolvedValueOnce({
+      ok: true,
+      restored: 0,
+      keptHidden: 0,
+      pastLimit: 2,
+    });
+    render(banner([{ hiddenAt: TOKEN, count: 2 }]));
+    fireEvent.click(screen.getByRole('button', { name: CLEAR_DAY_COPY.restoreAll }));
+    await waitFor(() =>
+      expect(outcomeLine().textContent).toContain(CLEAR_DAY_COPY.restoredPastLimit(0, 0, 2, 0)),
+    );
+    expect(document.activeElement).toBe(outcomeLine());
+  });
+
+  it('the line for every mix reads as whole sentences', () => {
+    expect(CLEAR_DAY_COPY.restoredPastLimit(3, 1, 2, 4)).toBe(
+      'Restored 3 entries. 1 wasn’t, because the day already has one in its place. There was no room for 2 extras: a day holds at most 70. Remove some under Extras, then restore again. 4 entries from an earlier clear are still hidden.',
+    );
+    expect(CLEAR_DAY_COPY.restoredPastLimit(0, 0, 1, 0)).toBe(
+      'Nothing was restored. There was no room for 1 extra: a day holds at most 70. Remove some under Extras, then restore again.',
+    );
   });
 
   it('a newer clear clears an old outcome line', async () => {

@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/program/schedule-facts.ts b/packages/db/src/queries/program/schedule-facts.ts
+index 05fa9e318..50ecffe62 100644
+--- a/packages/db/src/queries/program/schedule-facts.ts
++++ b/packages/db/src/queries/program/schedule-facts.ts
+@@ -96,7 +96,7 @@ export async function scheduleFacts(
+       blockId: sql`${b.id}`.as('blockId'),
+       programPublicId: sql`${b.publicId}`.as('programPublicId'),
+       name: sql`${b.name}`.as('name'),
+-      live: sql`${b.deletedAt} is null`.as('live'),
++      live: sql`true`.as('live'),
+     })
+     .from(b)
+     .where(and(blockOfAthlete, inArray(b.id, blockIds)))

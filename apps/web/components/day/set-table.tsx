@@ -36,6 +36,7 @@ import {
   type RowField,
 } from './row-values';
 import { changeRowProps, inRow, useChange } from './use-change';
+import { useEarlyInput } from './use-early-input';
 import { focusName, useControlGone } from './use-name-focus';
 import { useReports } from './use-reports';
 import { rowAccess, rowName, useRow, type ShownReport } from './use-row';
@@ -489,7 +490,8 @@ function SetRow({
   const rowId = useId();
   const change = useChange(r, item, row, rowId, tickRef);
   const name = rowName(item, row);
-  useFocusRefusedField(r, inputs, fields[0]);
+  useFocusRefusedField(r, inputs, fields[0], rowId);
+  useEarlyInput(r, change, inputs, tickRef);
   const controlGone = useControlGone(r, change, name, nameRef);
   const hasMessage = r.error !== null;
   const status = hasRowStatus(r, change);

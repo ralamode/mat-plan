@@ -1307,6 +1307,26 @@ describe('multi-select', () => {
     expect(box('Romanian Deadlift').getAttribute('aria-checked')).toBe('false');
   });
 
+  it('a held Enter is one press on a row, a group and the create button', () => {
+    // jsdom makes no click from a keydown, so the guard shows as the keydown's default prevented;
+    // the flips themselves were seen in Chromium.
+    render(<MultiHarness data={data} />);
+    open();
+    expandBrowse();
+    const controls = {
+      row: box('Romanian Deadlift'),
+      group: screen.getAllByRole('button', { expanded: true })[0]!,
+      create: screen.getByRole('button', { name: '+ New item' }),
+    };
+    for (const [name, control] of Object.entries(controls)) {
+      expect(fireEvent.keyDown(control, { key: 'Enter' }), `${name}: a press`).toBe(true);
+      expect(fireEvent.keyDown(control, { key: 'Enter', repeat: true }), `${name}: held`).toBe(
+        false,
+      );
+      expect(fireEvent.keyDown(control, { key: ' ', repeat: true }), `${name}: Space`).toBe(true);
+    }
+  });
+
   it('Enter selects the one match (never deselects, never creates) and clears the search', () => {
     const onCreate = vi.fn();
     render(<MultiHarness data={data} onCreate={onCreate} />);
@@ -1382,6 +1402,15 @@ describe('multi-select', () => {
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(screen.getByText('the form')).toBeTruthy();
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+  });
+
+  it("a held Escape's repeats leave the caller's form alone; a press closes the sheet", () => {
+    render(<MultiHarness data={data} takeover={{ body: <p>the form</p>, footer: null }} />);
+    open();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', repeat: true });
+    expect(screen.getByText('the form')).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('a similar name is named under the create button, which stays quiet (CAT-3 P5)', () => {
@@ -1828,6 +1857,16 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
     const pick = row('Pull-Up');
     const box = pick.querySelector('[aria-hidden]');
     expect(pick.firstElementChild).toBe(box);
+  });
+
+  it('"How to" holds back a held Enter, also once Hide returns focus to it', async () => {
+    render(<RowHarness multi howTo={vi.fn(async () => STEPS)} />);
+    open();
+    fireEvent.click(howToButton('Pull-Up')!);
+    fireEvent.click(await screen.findByRole('button', { name: COPY.howToHide }));
+    expect(document.activeElement).toBe(howToButton('Pull-Up'));
+    expect(fireEvent.keyDown(howToButton('Pull-Up')!, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(howToButton('Pull-Up')!, { key: 'Enter' })).toBe(true);
   });
 
   it('shows no "How to" without a loader, and only on rows that have instructions with one', () => {

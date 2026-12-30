@@ -440,9 +440,11 @@ insert into `sessions`, `supersets` or `entries`, so all logging; meanwhile roll
 previous deployment (its code works on either schema), then re-run as below. 0025: no request-path
 statement (the only insert into `prescriptions` is the fixtures seed, and nothing reads or writes
 `prescription_quantities`), so the app keeps serving; re-run as below. 0030 (V1-9b B2-0): as 0024,
-EVERY insert into `entries` and every hide and restore, so all logging; roll Vercel back, then re-run. 0031 (lane A's VALIDATE): no request-path statement (it only scans), so the app keeps serving; a `23514` names the constraint and table, never the row (the read in [its plan](./plans/tdebt-validate-name-and-nan-checks.md) finds it), and its correction must repair the value, since a soft delete of that row is refused too; then re-run as below. 0032 (CAT-3 A1): EVERY insert into `movements` (a new item, the seed) fails `42703`; reads are unaffected and nothing reads the new tables. Roll Vercel back (old code runs on either schema) and re-dispatch `migrate.yml` at once: merges are frozen (step 2), so do not wait for a later push to retry it. A failed insert's parameters carry `movements.name`, a household's free text, so keep them out of anything shared. 0033 (Beta 1 G1 chunk 1 (a)): as 0024, EVERY insert into `entries`, `entry_sets` and `entry_set_quantities`, so all logging. It merges behind the promotion gate, so its build is normally not serving yet; if it was promoted, roll Vercel back, then re-dispatch the workflow that failed. Run no `db:correct` or erasure while it is pending: their statements lock these tables in the opposite order. 0035 (Beta 1 G1 chunk 1 (b)): EVERY insert into `program_assignment_weekdays`, so Put on, fails `42703`; reads are unaffected. It merges behind the promotion gate, as 0033. A `55P03` or `57014` is retryable: re-dispatch. **Its row guard is not:** `SQLSTATE P0001` from 0035 is the guard (its only `DO` block; the log prints no message), not a `db:correct` case, and a re-dispatch fails the same way, so freeze the queue and take it to the board ([the chunk 1 plan](./plans/beta1-g1-chunk-1-migrations.md) → § The queue, the permanent case). 0036 (Beta 1 G1 chunk 1 (c)): no request-path statement (a new table, which no writer or read names until chunk 2w's move writer), so the app keeps serving; a `55P03` or `57014` is retryable: re-dispatch.
+EVERY insert into `entries` and every hide and restore, so all logging; roll Vercel back, then re-run. 0031 (lane A's VALIDATE): no request-path statement (it only scans), so the app keeps serving; a `23514` names the constraint and table, never the row (the read in [its plan](./plans/tdebt-validate-name-and-nan-checks.md) finds it), and its correction must repair the value, since a soft delete of that row is refused too; then re-run as below. 0032 (CAT-3 A1): EVERY insert into `movements` (a new item, the seed) fails `42703`; reads are unaffected and nothing reads the new tables. Roll Vercel back (old code runs on either schema) and re-dispatch `migrate.yml` at once: merges are frozen (step 2), so do not wait for a later push to retry it. A failed insert's parameters carry `movements.name`, a household's free text, so keep them out of anything shared. 0033 (Beta 1 G1 chunk 1 (a)): as 0024, EVERY insert into `entries`, `entry_sets` and `entry_set_quantities`, so all logging. It merges behind the promotion gate, so its build is normally not serving yet; if it was promoted, roll Vercel back, then re-dispatch the workflow that failed. Run no `db:correct` or erasure while it is pending: their statements lock these tables in the opposite order. 0035 (Beta 1 G1 chunk 1 (b)): EVERY insert into `program_assignment_weekdays`, so Put on, fails `42703`; reads are unaffected. It merges behind the promotion gate, as 0033. A `55P03` or `57014` is retryable: re-dispatch. **Its row guard is not:** `SQLSTATE P0001` from 0035 is the guard (its only `DO` block; the log prints no message), not a `db:correct` case, and a re-dispatch fails the same way, so freeze the queue and take it to the board ([the chunk 1 plan](./plans/beta1-g1-chunk-1-migrations.md) → § The queue, the permanent case). 0036 (Beta 1 G1 chunk 1 (c)): no request-path statement (a new table, which no writer or read names until chunk 2w's move writer), so the app keeps serving; a `55P03` or `57014` is retryable: re-dispatch. 0039 (Beta 1 G1 chunk 1 (f)): no `42703` window. A `55P03` or `57014` is retryable: re-dispatch. A `23514` on `program_assignment_weekdays_effective_range_check` is a row to correct, then re-dispatch. `P0001` (the same guard as 0035's) and `P0004` (its closing assertion) are not `db:correct` cases: freeze the queue and take it to the board.
 ⚠️ **Once B2 has shipped, never roll Vercel back past B2-0's deploy:** older code un-hides without
-clearing `hide_reason`, which the CHECK refuses (`23514`) on any row Clear this day hid. ⚠️ Once the migration is
+clearing `hide_reason`, which the CHECK refuses (`23514`) on any row Clear this day hid.
+⚠️ **Once 0039 (Beta 1 G1 chunk 1 (f)) has applied, never roll Vercel back past the dated Put on deploy (#1294):** older code inserts weekday rows with no `effective_from`, which the CHECK refuses (`23514`), so every Put on that starts a program fails. Fix forward.
+⚠️ Once the migration is
 observed applied, **promote the latest deployment again**: as Vercel documents it, a rollback stops
 production from following new deployments automatically, so later merges would not go live (unverified
 here; check the Vercel dashboard after a rollback). 🔴 **The window was a privacy condition until `V1-9b` B1-2:** a
@@ -1545,7 +1547,7 @@ be a cross-tenant linkage over minors' health data.
 
 **What fired.** A Sentry event `athlete authority refused`, tagged
 `authority_outcome: owner_only`. A signed-in member of a household asked to **archive** an athlete, or
-(since 2026-11-19) to **download an athlete's export**, in **their own** household, and the server refused because they are not the owner.
+(since 2026-11-19) to **download an athlete's export**, or (since `GROUP-1`) to **rename the group**, in **their own** household, and the server refused because they are not the owner. The message says "athlete" for a rename too: the alert filters on those words, and the `authority_action` tag tells them apart.
 
 🔴 **This is not a cross-household event, and that is why it has its own alert.** The scope-miss
 alert above covers an id reached from the wrong household. This one is _inside_ the caller's own
@@ -1561,7 +1563,7 @@ household, so every tenancy predicate matched and `reportScopeMiss` is silent by
 | Action   | notify the issue's suggested assignees, else the recently active members           |
 | Throttle | none: it notifies on every trigger                                                 |
 
-The event's tags are `authority_outcome: owner_only` and `authority_action: archive_profile` or `export_profile`; the
+The event's tags are `authority_outcome: owner_only` and `authority_action: archive_profile`, `export_profile` or `rename_household`; the
 alert filters on the message, not on them.
 
 🔴 **There was no such alert before 2026-11-17 (UTC)**, for the reason the scope-miss section above
@@ -1575,7 +1577,7 @@ be one issue (Sentry groups by message; check under Issues): the first creates i
 a later one notifies only if Sentry calls the issue escalating or the issue had been resolved.
 **Resolve the issue when triage is done**, or the next refusal is quiet.
 
-⚠️ **How many events to expect.** The app reports this event at most once per account **per act** (archive, export) per
+⚠️ **How many events to expect.** The app reports this event at most once per account **per act** (archive, export, rename the group) per
 server instance, and not at all once the per-principal bound it shares with the unresolved-scope events
 fills (100 keys, held in memory; it emits `report_cap_reached` first). A caller with no user id
 shares one key. And the event carries no account id. So several events mean several accounts or

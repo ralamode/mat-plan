@@ -17,6 +17,7 @@ import { ChangeInput, hasRowStatus, RowStatus } from './change-parts';
 import { DAY_COPY } from './day-copy';
 import { fieldsOf, formatRowValues, unitSuffix, type RowField } from './row-values';
 import { changeRowProps, useChange } from './use-change';
+import { useEarlyInput } from './use-early-input';
 import { useControlGone } from './use-name-focus';
 import { useRow } from './use-row';
 import {
@@ -116,7 +117,8 @@ function SingleItem({
   const status = hasRowStatus(r, change);
   const isCheck = item.trackingType === TRACKING_TYPE.check;
   const previous = row.previous ? slotQuantity(item, row.previous.quantities) : null;
-  useFocusRefusedField(r, fields, fieldsOf(item)[0]);
+  useFocusRefusedField(r, fields, fieldsOf(item)[0], rowId);
+  useEarlyInput(r, change, fields, tickRef);
 
   let left: string | null = null;
   if (r.logged && isCheck) left = DAY_COPY.done;

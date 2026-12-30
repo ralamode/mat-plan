@@ -249,3 +249,36 @@
     outline-offset: var(--forced-focus-offset);
   }
 }
+
+/*
+ * `early-tap`: a day-page ✓ tapped before the page's scripts arrived (`lib/early-tap.ts` sets the
+ * attribute): the dashes of a ✓ being sent, with a dark glyph. Never the `done` fill: nothing is
+ * stored yet.
+ */
+@utility early-tap {
+  &[data-early-tap] {
+    border: 2px dashed var(--foreground);
+    color: var(--foreground);
+  }
+}
+
+/*
+ * `late-note`: a note in the server's HTML that shows itself after ten seconds with no script, for a
+ * page whose scripts are slow or never came (the setup screen's, below Create). Until then it takes no
+ * room, and Tab and screen readers pass over it (text that describes a control is still read with it). It appears at once, with no motion, so it needs no
+ * reduced-motion rule: never put it behind `motion-safe:`, or those readers never see it.
+ */
+@utility late-note {
+  visibility: hidden;
+  height: 0;
+  overflow: hidden;
+  animation: late-note 0s linear 10s forwards;
+}
+
+@keyframes late-note {
+  to {
+    visibility: visible;
+    height: auto;
+    overflow: visible;
+  }
+}

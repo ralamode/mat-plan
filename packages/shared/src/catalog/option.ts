@@ -1,11 +1,21 @@
 import { z } from 'zod';
 
-import { movementNameSchema, type MovementPattern, type TrackingType } from '../movements';
-import type { Unit } from '../units';
+import { uuidSchema } from '../id';
+import {
+  movementNameSchema,
+  movementPatternSchema,
+  trackingTypeSchema,
+  type MovementPattern,
+  type TrackingType,
+} from '../movements';
+import { unitSchema, type Unit } from '../units';
 import { catalogInstructionsSchema, type CatalogMovement } from './entry';
 import {
   EQUIPMENT,
+  equipmentSchema,
+  modalitySchema,
   MUSCLES,
+  muscleSchema,
   supervisionSchema,
   type Equipment,
   type Modality,
@@ -115,6 +125,44 @@ export function catalogOptionOf(entry: CatalogMovement, publicId: string): Catal
     hasInstructions: entry.instructions !== undefined,
   };
 }
+
+/** What every listed item carries, a library row or the household's own. */
+const listedItemFields = {
+  publicId: uuidSchema,
+  // As stored: a name typed before today's rules still lists.
+  name: z.string().min(1),
+  trackingType: trackingTypeSchema,
+  unitDefault: unitSchema.nullable(),
+  isBodyweight: z.boolean(),
+};
+
+/**
+ * **The items a day's "Add an extra" lists**, as `GET /programs/items` answers them (BETA1-G1 2w8):
+ * the item picker's options, each a library row with its whole taxonomy (`CatalogOption`) or the
+ * household's own item. The route builds its answer with it, so a key it does not name (a slug, an
+ * internal id) is dropped there; the client's loader parses with it, so a page left open across a
+ * deploy ignores a field it does not know (ADR 0010 §§ 2, 4).
+ */
+export const listedItemsSchema = z.object({
+  options: z.array(
+    z.discriminatedUnion('owner', [
+      z.object({
+        ...listedItemFields,
+        owner: z.literal('catalog'),
+        aliases: z.array(z.string()),
+        modality: modalitySchema,
+        pattern: movementPatternSchema.nullable(),
+        equipment: z.array(equipmentSchema),
+        primaryMuscle: muscleSchema.nullable(),
+        secondaryMuscles: z.array(muscleSchema),
+        supervision: supervisionSchema.nullable(),
+        hasInstructions: z.boolean(),
+      }),
+      z.object({ ...listedItemFields, owner: z.literal('household') }),
+    ]),
+  ),
+});
+export type ListedItems = z.infer<typeof listedItemsSchema>;
 
 /** What "How to" shows for one movement (P16, K17): the steps, with the label that goes above them. */
 export const catalogHowToSchema = z.strictObject({

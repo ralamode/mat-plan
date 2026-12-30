@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/writers/day/row-steps.ts b/packages/db/src/writers/day/row-steps.ts
+index aa0a37c..65e0cbf 100644
+--- a/packages/db/src/writers/day/row-steps.ts
++++ b/packages/db/src/writers/day/row-steps.ts
+@@ -80,8 +80,7 @@ export async function openProfile(
+     .select({ id: schema.profiles.id, archivedAt: schema.profiles.archivedAt })
+     .from(schema.profiles)
+     .where(isLiveProfile(args.profilePublicId, args.scope))
+-    .limit(1)
+-    .for('share');
++    .limit(1);
+   if (!profile) refuse(ROW_REFUSAL.not_found);
+   return profile;
+ }

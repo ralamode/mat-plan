@@ -61,6 +61,10 @@ describe('the program builder’s sentences (the prototype’s wording)', () => 
     expect(athleteHint({ ...two, since: '2026-11-15', lastDay: null }, '2026-11-14')).toBe(
       'starts Sun,\u00a0Nov\u00a015',
     );
+    // About a year on: the year, after an ordinary space so a long line can wrap there.
+    expect(athleteHint({ ...one!, alsoOn: [] }, '2027-11-15')).toBe(
+      'since Mon,\u00a0Nov\u00a09, 2026',
+    );
   });
 
   it('Take off says what happens, for someone started and someone not', () => {
@@ -77,8 +81,12 @@ describe('the program builder’s sentences (the prototype’s wording)', () => 
       '6 items · Used Mon, Tue, Wed, Thu, Fri, Sat',
     );
     expect(workoutSummary(1, [])).toBe('1 item · Not on any day yet');
-    expect(copiedFromText({ programName: 'Family program', on: '2026-11-14' })).toBe(
+    expect(copiedFromText({ programName: 'Family program', on: '2026-11-14' }, '2026-11-20')).toBe(
       'Copied from Family program · Sat, Nov 14',
+    );
+    // About a year on, the date needs its year: "Sat, Nov 14" would mean the latest one.
+    expect(copiedFromText({ programName: 'Family program', on: '2026-11-14' }, '2027-11-20')).toBe(
+      'Copied from Family program · Sat, Nov 14, 2026',
     );
   });
 

@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { WEEKDAYS } from '@mat-plan/shared';
@@ -73,15 +75,21 @@ vi.mock('next/cache', () => boundaries.nextCache());
 import { auth } from '@clerk/nextjs/server';
 
 import {
+  addExtraAction,
   amendRowAction,
   logRowAction,
+  removeExtraAction,
   reorderProgramsAction,
+  restoreExtraAction,
   retickRowAction,
   untickRowAction,
 } from '@/app/p/[profileId]/row-actions';
 import { PROGRAM_ACTIONS } from '@/app/programs/actions.contract';
+import { renameHouseholdAction } from '@/app/settings/actions';
 import { setupHouseholdAction } from '@/app/setup-actions';
 import { getDayPlan } from '@/lib/dal/day/day';
+import { EXPORT_ATHLETE, EXPORT_OWNER, seedExportAthlete } from '@/lib/csv/export-athlete';
+import { buildExportZip } from '@/lib/dal/export';
 import { MUTATING_ACTIONS } from '@/test/action-registry';
 import { WEB_DIR } from '@/test/source-scan';
 
@@ -123,10 +131,16 @@ const DAY_ACTIONS = {
   retickRow: retickRowAction,
   amendRow: amendRowAction,
   reorderPrograms: reorderProgramsAction,
+  addExtra: addExtraAction,
+  removeExtra: removeExtraAction,
+  restoreExtra: restoreExtraAction,
 };
 
 /** The setup screen's object (chunk 2w 2w1), member for member: its one write. */
 const SETUP_ACTIONS = { setupHousehold: setupHouseholdAction };
+
+/** Group settings' one write (`GROUP-1`). */
+const GROUP_ACTIONS = { renameHousehold: renameHouseholdAction };
 
 let household: Awaited<ReturnType<typeof testDb.seedTestHousehold>>;
 
@@ -177,6 +191,7 @@ function realTransport(c: Case): Transport {
     day: watchedAll(DAY_ACTIONS),
     programs: watchedAll(PROGRAM_ACTIONS),
     setup: watchedAll(SETUP_ACTIONS),
+    group: watchedAll(GROUP_ACTIONS),
     programNamed(name) {
       const program = exactlyOne(
         source.world.programs.filter((p) => p.name === name),
@@ -207,6 +222,7 @@ function realTransport(c: Case): Transport {
       sets: (entryPublicId) => testDb.storedSetsOf(real, entryPublicId),
       counts: () => testDb.storedCounts(real),
       households: () => testDb.storedHouseholds(real),
+      groupName: () => testDb.storedGroupName(real),
       async admission() {
         if (admissionId === null)
           throw new Error(`${c.id}: signed in as ${c.as}, admitted nowhere`);
@@ -411,6 +427,7 @@ describe('coverage, by name, from the registry (E5)', () => {
     DAY_ACTIONS,
     PROGRAM_ACTIONS,
     SETUP_ACTIONS,
+    GROUP_ACTIONS,
   ];
   /** The Server Action behind a member: one function, or the member is ambiguous and fails. */
   const actionOf = (c: Case) => {
@@ -434,7 +451,12 @@ describe('coverage, by name, from the registry (E5)', () => {
     expect(Object.keys(WITHOUT_A_CASE).filter((name) => !registered.includes(name))).toEqual([]);
     const real = [...covered()];
     expect(real.filter((name) => !registered.includes(name))).toEqual([]);
-    expect(real.sort()).toEqual(['logRowAction', 'setupHouseholdAction', 'untickRowAction']);
+    expect(real.sort()).toEqual([
+      'logRowAction',
+      'renameHouseholdAction',
+      'setupHouseholdAction',
+      'untickRowAction',
+    ]);
   });
 });
 
@@ -446,5 +468,63 @@ describe("the runner's day object is the day page's (E6)", () => {
     const onPage = [...body!.matchAll(/(\w+):\s*(\w+),?/g)].map(([, key, value]) => [key, value]);
     expect(onPage.length).toBeGreaterThan(0);
     expect(Object.entries(DAY_ACTIONS).map(([key, action]) => [key, action.name])).toEqual(onPage);
+  });
+});
+
+/**
+ * **Today's export, byte for byte** (Beta 1 gate 2, S4 PR 1, EX1): the real `buildExportZip`, over the
+ * invented athlete in `lib/csv/export-athlete.ts`, against the files in `lib/csv/export-golden/`.
+ *
+ * 🔴 **A red here means a file people already download has changed.** If nobody decided that, fix the
+ * code. If somebody did (a new column, say), re-record in that PR and say why in its description: run
+ * this test with `-u`, read the diff of `export-golden/`, then change `ZIP_SHA256` by hand, which `-u`
+ * does not touch.
+ */
+describe("today's export, byte for byte (S4 PR 1)", () => {
+  const GOLDEN = join(WEB_DIR, 'lib/csv/export-golden');
+  const ZIP_SHA256 = 'd459cefc8ab236b5aa24f5376225a25f071ef22b76fd82ca6d2b9377576020f1';
+
+  /** The zip's files, by its central directory: every file is stored, never compressed. */
+  function filesIn(zip: Uint8Array): Map<string, string> {
+    const bytes = Buffer.from(zip);
+    const files = new Map<string, string>();
+    const end = bytes.length - 22;
+    let at = bytes.readUInt32LE(end + 16);
+    for (let n = bytes.readUInt16LE(end + 10); n > 0; n -= 1) {
+      const size = bytes.readUInt32LE(at + 24);
+      const nameEnd = at + 46 + bytes.readUInt16LE(at + 28);
+      const local = bytes.readUInt32LE(at + 42);
+      const data = local + 30 + bytes.readUInt16LE(local + 26) + bytes.readUInt16LE(local + 28);
+      files.set(
+        bytes.toString('utf8', at + 46, nameEnd),
+        bytes.toString('utf8', data, data + size),
+      );
+      at = nameEnd;
+    }
+    return files;
+  }
+
+  beforeAll(() => seedExportAthlete(real));
+
+  it('every file, and the zip itself, is what it was', async () => {
+    boundaries.signedIn.userId = EXPORT_OWNER;
+    const zip = await buildExportZip(EXPORT_ATHLETE);
+    expect(zip, 'the owner gets an export').not.toBeNull();
+    const files = filesIn(zip!);
+
+    for (const [path, content] of files)
+      await expect(content, path).toMatchFileSnapshot(join(GOLDEN, path));
+    // No golden file is left without its file in the zip.
+    const recorded = await readdir(GOLDEN, { recursive: true, encoding: 'utf8' });
+    expect(recorded.filter((path) => path.endsWith('.csv')).sort()).toEqual(
+      [...files.keys()].sort(),
+    );
+    expect(createHash('sha256').update(zip!).digest('hex')).toBe(ZIP_SHA256);
+  });
+
+  it('holds nothing hidden, and nothing of a teammate', async () => {
+    boundaries.signedIn.userId = EXPORT_OWNER;
+    const all = [...filesIn((await buildExportZip(EXPORT_ATHLETE))!).values()].join('');
+    expect(all).not.toMatch(/HIDDEN|TEAMMATE|HIGHER SET|99/);
   });
 });

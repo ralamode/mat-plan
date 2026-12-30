@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/program/copy-starter.ts b/packages/db/src/writers/program/copy-starter.ts
+index df4024e..09f19ac 100644
+--- a/packages/db/src/writers/program/copy-starter.ts
++++ b/packages/db/src/writers/program/copy-starter.ts
+@@ -152,7 +152,7 @@ async function answer(
+       ),
+     )
+     .limit(1);
+-  return live ? { ok: true, programPublicId: live.publicId, existed: true } : null;
++  return live ? null : null;
+ }
+ 
+ /**

@@ -10,7 +10,10 @@ import { fireEvent } from '@testing-library/react';
  * `fireEvent.click` on the same control never reads as earlier than it.
  */
 export function tapAt(element: Element, timeStamp: number) {
-  const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+  sendAt(element, new MouseEvent('click', { bubbles: true, cancelable: true }), timeStamp);
+}
+
+function sendAt(element: Element, event: Event, timeStamp: number) {
   Object.defineProperty(event, 'timeStamp', { value: timeStamp });
   fireEvent(element, event);
 }
@@ -23,5 +26,18 @@ export function tapClock(start = Date.now()) {
     tap: (element: Element) => tapAt(element, (now += 1000)),
     /** A second tap 100ms after the last: within `DOUBLE_TAP_MS`, so the same tap. */
     again: (element: Element) => tapAt(element, now + 100),
+    /** As `tap`, for a form's submit: jsdom stamps the one a click makes with the real time. */
+    submit: (form: Element) =>
+      sendAt(form, new Event('submit', { bubbles: true, cancelable: true }), (now += 1000)),
+    /** As `again`, for a form's submit. */
+    submitAgain: (form: Element) =>
+      sendAt(form, new Event('submit', { bubbles: true, cancelable: true }), now + 100),
+    /** As `tap`, for Enter in a field. */
+    enter: (field: Element) =>
+      sendAt(
+        field,
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        (now += 1000),
+      ),
   };
 }

@@ -34,7 +34,7 @@ import { LOADING_LABEL } from '@/lib/constants';
  * athletes on the same day the person hears "Loading…" and then nothing. No "Loaded" line here: it
  * would double Next's announcement on every route whose title does change. The landing cue is focus
  * on the switched-to athlete, which the rail and the phone's switcher row restore after a KEYBOARD
- * switch (`nav-rail-memory.tsx`). A touch screen reader's switch is not shown to get it
+ * switch (`nav-rail-memory.tsx`), unless the person moved to another name while it loaded. A touch screen reader's switch is not shown to get it
  * (`docs/tech-debt.md` → "A switch made with a touch screen reader or switch control may land with no cue…").
  *
  * ## Not on a full page load

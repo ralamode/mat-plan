@@ -428,3 +428,58 @@ export async function stageHideDuringInsert(tx: VerifyTx) {
     disarm,
   };
 }
+
+/**
+ * **A rival write staged around a writer's first `UPDATE`**, on one connection (PGlite has one): the
+ * handle `target`, wrapped so that the first `update(…)` builder it hands out runs `rival` just before
+ * the statement is sent, and `after` (if given) just after it answers. Later updates pass through.
+ * Used by the stale-rename proofs: an athlete's (`verify.ts`) and a group's (`./household.ts`).
+ *
+ * `rival` and `after` must issue their statements on a handle that is not waiting: inside
+ * `rolledBack`, the same `tx` the writer is given, never the module-level `db`.
+ *
+ * Moved here from `verify.ts` unchanged but for the handle and the `after` hook (`GROUP-1` PR 1).
+ */
+export function rivalBeforeUpdate<T extends object>(
+  target: T,
+  rival: () => Promise<unknown>,
+  after?: () => Promise<unknown>,
+): T {
+  let fired = false;
+  const builder = (b: object): object =>
+    new Proxy(b, {
+      get(inner, prop, receiver) {
+        const v = Reflect.get(inner, prop, receiver) as unknown;
+        if (prop === 'then') {
+          const then = (v as (ok: unknown, err: unknown) => unknown).bind(inner);
+          return (ok: unknown, err: unknown) => {
+            if (fired) return then(ok, err);
+            fired = true;
+            return rival()
+              .then(() => new Promise((resolve, reject) => then(resolve, reject)))
+              .then(async (answer) => {
+                if (after) await after();
+                return answer;
+              })
+              .then(ok as never, err as never);
+          };
+        }
+        return typeof v === 'function'
+          ? (...args: unknown[]) => {
+              const out = (v as (...a: unknown[]) => unknown).apply(inner, args);
+              return out && typeof out === 'object' ? builder(out) : out;
+            }
+          : v;
+      },
+    });
+  return new Proxy(target, {
+    get(outer, prop, receiver) {
+      const v = Reflect.get(outer, prop, receiver) as unknown;
+      if (prop === 'update') {
+        return (...args: unknown[]) =>
+          builder((v as (...a: unknown[]) => object).apply(outer, args));
+      }
+      return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(outer) : v;
+    },
+  });
+}

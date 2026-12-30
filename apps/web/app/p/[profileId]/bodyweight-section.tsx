@@ -146,6 +146,7 @@ export function BodyweightSection({
                 <BodyweightAmend
                   key={`amend-${logged[0]!.entryId}`}
                   profileId={profileId}
+                  day={day}
                   logged={logged[0]!}
                   canClear={writable}
                   describedBy={change?.id}

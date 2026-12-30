@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ACTIVITY_TYPE_KEYS } from './catalog-activity-types';
 import { METRIC_DEFINITION_SEED_ROWS, METRIC_KEYS } from './catalog-metrics';
 import { keyBySelf } from './enums';
+import { DAY_FINAL } from './hide';
 import { uuidSchema } from './id';
 import { TRANSPORT_REFUSALS } from './program/actions';
 import { isBlankEntry } from './text';
@@ -147,7 +148,7 @@ export const PRACTICE_AMEND_REFUSAL = keyBySelf(PRACTICE_AMEND_REFUSALS);
 export const practiceAmendRefusalSchema = z.enum(PRACTICE_AMEND_REFUSALS);
 
 export const practiceAmendResultSchema = z.discriminatedUnion('ok', [
-  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(true), ...DAY_FINAL }),
   z.object({ ok: z.literal(false), reason: practiceAmendRefusalSchema }),
 ]);
 

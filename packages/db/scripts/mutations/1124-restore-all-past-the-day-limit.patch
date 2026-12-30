@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
+--- a/packages/db/src/writers/hide.ts
++++ b/packages/db/src/writers/hide.ts
+@@ -708,7 +708,7 @@
+     if (cleared.length === 0) return { notFound: true };
+ 
+     const extras = cleared.filter((r) => r.isExtra);
+-    const fits = extras.slice(0, await roomForExtras(tx, athlete.id, args.day));
++    const fits = extras.slice(0, (await roomForExtras(tx, athlete.id, args.day)) + extras.length);
+     const ids = [...cleared.filter((r) => !r.isExtra), ...fits].map((r) => r.publicId);
+     return {
+       items: await restoreHidden(tx, { ...args, entryPublicIds: ids }),

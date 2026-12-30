@@ -1,13 +1,13 @@
 diff --git a/packages/db/src/writers/program/assign.ts b/packages/db/src/writers/program/assign.ts
-index 240dbb23..f041f990 100644
+index 0e1855234..ce9487931 100644
 --- a/packages/db/src/writers/program/assign.ts
 +++ b/packages/db/src/writers/program/assign.ts
-@@ -238,7 +238,7 @@ export async function putOn(
-         .returning({ id: a.id });
-       await tx
-         .insert(schema.programAssignmentWeekdays)
--        .values(WEEKDAYS.map((weekday) => ({ assignmentId: made!.id, weekday })));
-+        .values(WEEKDAYS.slice(1).map((weekday) => ({ assignmentId: made!.id, weekday })));
-       await placeAssignments(tx, athlete.id, [...order.slice(0, at), block.id, ...order.slice(at)]);
-     }
- 
+@@ -242,7 +242,7 @@ export async function putOn(
+       // Dated from the start day (Beta 1 chunk 2w 2w4): each row is in effect from `from`, open-ended,
+       // so migration (f)'s NOT NULL finds no new undated row (chunk 1 plan, the positive cutover).
+       await tx.insert(schema.programAssignmentWeekdays).values(
+-        WEEKDAYS.map((weekday) => ({
++        WEEKDAYS.slice(1).map((weekday) => ({
+           assignmentId: made!.id,
+           weekday,
+           effectiveFrom: draft.from,

@@ -152,7 +152,7 @@ export default async function ProfilePickerPage() {
       wants no rail on `/p`. The no-household branch was already excluded for the adjacent reason —
       a rail pointing at the page you are on.
     */
-    <AppShell nav={false}>
+    <AppShell nav={false} privacyInNewTab={setup}>
       {/* No rail here, but the rail's MEMORY is written (`nav-rail-memory.tsx`): a sign-in
           lands on this page by default, so a switch after it draws this household's athletes.
           (A deep link skips it; the sign-in page's `ForgetRail` is what covers that.) All three states write, `[]` included. Renders nothing. */}

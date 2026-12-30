@@ -19,7 +19,7 @@ import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { defaultBase } from './default-base.mjs';
-import { readLanes } from './read-lanes.mjs';
+import { concurrentSpecs, readLanes } from './read-lanes.mjs';
 
 const GUIDE_DIR = 'docs/features';
 const SKIP_LABEL = 'docs-skip-feature-map';
@@ -101,9 +101,10 @@ function owingGuides(file, guides) {
 
 // ── Lanes (DX-14 item 8; .claude/skills/write-spec/SKILL.md → Lanes) ────────────────────────────────
 // A milestone or spec declares the lanes that run CONCURRENTLY as flat `lane-<name>:` frontmatter
-// lists, in the same entry syntax as `owns:`. Two lanes of one document must not collide on a path,
-// nor reach one feature guide: guides:check forces a PR touching an owned file to edit its guide, so
-// two lanes under one guide still serialise. That is parallel-work.md gate 1, made mechanical.
+// lists, in the same entry syntax as `owns:`. Two lanes of one document, or of the two specs
+// concurrentSpecs (read-lanes.mjs) names, must not collide on a path, nor reach one feature
+// guide: guides:check forces a PR touching an owned file to edit its guide, so two lanes under one
+// guide still serialise. That is parallel-work.md gate 1, made mechanical.
 // Whole-tree, not diff-based, so it runs before the "no changed files" exit below.
 const LANE_DOC_DIRS = ['docs/milestones', 'docs/specs'];
 /** Two normalised paths collide when equal or when one is a path-SEGMENT prefix of the other:
@@ -140,6 +141,24 @@ function guidesReached(entry, guides) {
   return [...new Set([...reached, ...covering])];
 }
 
+/** How two lanes, each `[name, entries]`, collide: on a path, or on a guide both reach. */
+function laneCollisions(where, [an, ae], [bn, be], guides) {
+  const found = [];
+  for (const a of ae) {
+    for (const b of be) {
+      if (segmentsCollide(a, b)) found.push(`${where}: ${an} '${a}' and ${bn} '${b}' overlap`);
+    }
+  }
+  const reachedBy = (entries) =>
+    new Map(entries.flatMap((e) => guidesReached(e, guides).map((g) => [g.path, e])));
+  const ag = reachedBy(ae);
+  for (const [guide, b] of reachedBy(be)) {
+    if (ag.has(guide))
+      found.push(`${where}: ${an} '${ag.get(guide)}' and ${bn} '${b}' both reach ${guide}`);
+  }
+  return found;
+}
+
 function checkLanes(guides) {
   const docs = LANE_DOC_DIRS.filter((d) => existsSync(d))
     .flatMap((d) =>
@@ -158,6 +177,26 @@ function checkLanes(guides) {
       errors.push(`${byName.get(name)} and ${d.path} both declare lanes; keep one`);
     else byName.set(name, d.path);
   }
+  // The gate specs are found by path, so a rename, or a list that lost its lanes, would drop the
+  // comparison and say nothing. One without the other is refused; neither is a tree without Beta 1.
+  const concurrent = docs.filter((d) => concurrentSpecs.includes(d.path));
+  if (concurrent.length > 0) {
+    for (const path of concurrentSpecs) {
+      if (!concurrent.some((d) => d.path === path))
+        errors.push(
+          `${path} is missing or declares no lanes. If it moved or its lanes ended, change ` +
+            'concurrentSpecs in .github/scripts/read-lanes.mjs, in a PR of its own first',
+        );
+    }
+  }
+  const declaredIn = new Map();
+  for (const { path, lanes } of concurrent) {
+    for (const lane of lanes.keys()) {
+      if (declaredIn.has(lane))
+        errors.push(`${declaredIn.get(lane)} and ${path} both declare ${lane}; keep one`);
+      else declaredIn.set(lane, path);
+    }
+  }
   if (errors.length > 0) {
     console.error('\nLanes guard: malformed lanes (exit 2):\n');
     for (const e of errors) console.error(`  • ${e}`);
@@ -167,31 +206,19 @@ function checkLanes(guides) {
   const collisions = [];
   for (const { path, lanes } of docs) {
     const list = [...lanes];
-    for (let i = 0; i < list.length; i++) {
-      for (let j = i + 1; j < list.length; j++) {
-        const [an, ae] = list[i];
-        const [bn, be] = list[j];
-        for (const a of ae) {
-          for (const b of be) {
-            if (segmentsCollide(a, b))
-              collisions.push(`${path}: ${an} '${a}' and ${bn} '${b}' overlap`);
-          }
-        }
-        const reachedBy = (entries) =>
-          new Map(entries.flatMap((e) => guidesReached(e, guides).map((g) => [g.path, e])));
-        const ag = reachedBy(ae);
-        for (const [guide, b] of reachedBy(be)) {
-          if (ag.has(guide)) {
-            collisions.push(
-              `${path}: ${an} '${ag.get(guide)}' and ${bn} '${b}' both reach ${guide}`,
-            );
-          }
-        }
-      }
-    }
+    list.forEach((a, i) => {
+      for (const b of list.slice(i + 1)) collisions.push(...laneCollisions(path, a, b, guides));
+    });
   }
+  concurrent.forEach((x, i) => {
+    for (const y of concurrent.slice(i + 1)) {
+      const where = `${x.path} and ${y.path}`;
+      for (const a of x.lanes)
+        for (const b of y.lanes) collisions.push(...laneCollisions(where, a, b, guides));
+    }
+  });
   if (collisions.length > 0) {
-    console.error('\nLanes guard failed: two lanes of one document would serialise.\n');
+    console.error('\nLanes guard failed: two lanes that run at the same time would serialise.\n');
     for (const c of collisions) console.error(`  • ${c}`);
     console.error(
       '\nSplit the path or the guide, or give it to integration (which is not a declared lane):\n' +

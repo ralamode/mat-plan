@@ -48,6 +48,9 @@ describe('the program tables stay dark (FAM-1 4a-i, 4b, 5)', () => {
     // `assignmentOnDay`. Both merge only after 0027 is applied (11b's plan M7), and no request path
     // calls the row writer or the resolver until 12b, so neither read can race the deploy window.
     'packages/db/src/queries/day/scheduled.ts',
+    // Beta 1 chunk 2w's one read of where workouts are due, for the day and program pages. The tables
+    // it names (`workout_moves`, migration 0036, included) are applied.
+    'packages/db/src/queries/program/schedule-facts.ts',
     // PRIV-3's household graph names every program table as a value (`{ table: schema.workouts }`),
     // which is no query and runs on no request path: nothing re-exports `src/erasure/` from the barrel
     // and no `apps/web` file imports it (both held by `test/program-imports.test.ts`), so it cannot

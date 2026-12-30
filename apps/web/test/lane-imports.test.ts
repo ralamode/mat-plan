@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-import { readLanes } from '../../../.github/scripts/read-lanes.mjs';
+import { concurrentSpecs, readLanes } from '../../../.github/scripts/read-lanes.mjs';
 import {
   blindSpots,
   CODE_EXT,
@@ -16,8 +16,9 @@ import {
 
 /**
  * 🔴 **No lane's file imports another lane's** (BETA1-G1 chunk 0 PR 13, P76). The lanes that run at
- * once after the freeze are the spec's `lane-*:` frontmatter lists, read with the parser
- * `guides:check` uses (`.github/scripts/read-lanes.mjs`). A file in one lane that imports a file in
+ * once are the two gate specs' `lane-*:` frontmatter lists, taken together and read with the parser
+ * `guides:check` uses (`.github/scripts/read-lanes.mjs`, which also names the specs).
+ * A file in one lane that imports a file in
  * another makes the importing lane wait on, or edit, the other's file: the gate 1 failure
  * (`docs/parallel-work.md`) the freeze's dry run found by hand. Shared words, paths and parts belong
  * to the contract owner (`lib/`, `components/ui/`, `@mat-plan/shared`), which no lane list holds.
@@ -29,9 +30,13 @@ import {
  * `import(p)`, an unresolved first-party path, a `vi.mock` of a variable) is a failure, not a pass,
  * as `blindSpots` makes it for the import-pins guard.
  */
-const SPEC = 'docs/specs/beta-1-g1-first-invited-family.md';
-/** The lanes the spec declares (L, P, O). A fourth, or one gone, is a change to this guard too. */
-const LANE_COUNT = 3;
+/** The lanes the specs declare (L, P, O; H, R). One more, or one gone, is a change to this guard too. */
+const LANE_COUNT = 5;
+/**
+ * Lanes whose folders do not exist yet, so the walk below has nothing of theirs to read. Take a name
+ * off in the PR that adds its lane's first code file: `emptyLaneProblems` fails until then.
+ */
+const EMPTY_LANES = ['lane-h-history', 'lane-r-progress'];
 
 const VI_MODULE_CALLS = new Set([
   'mock',
@@ -112,15 +117,20 @@ const ownerOf = (lanes: Map<string, string[]>, path: string): string | null => {
 
 /**
  * Each import from a file in one lane to a file in another (`file:line → target (lane)`), and each
- * specifier in a lane's file the walk cannot follow (`file:line cannot be followed`).
+ * specifier in a lane's file the walk cannot follow (`file:line cannot be followed`). `from` picks
+ * the lanes whose files are read (all of them by default); every lane in `lanes` still owns its
+ * files as a target. A name in `from` that `lanes` does not declare throws: it would read nothing.
  */
 export function crossings(
   lanes: Map<string, string[]>,
   filesOf: (entries: string[]) => string[],
   refs: (file: string) => LaneRef[],
+  from: readonly string[] = [...lanes.keys()],
 ): string[] {
   const out: string[] = [];
-  for (const [lane, entries] of lanes)
+  for (const lane of from) {
+    const entries = lanes.get(lane);
+    if (!entries) throw new Error(`${lane} is not a declared lane`);
     for (const file of filesOf(entries).filter((f) => CODE_EXT.test(f)))
       for (const ref of refs(file)) {
         if (ref.blind) {
@@ -131,29 +141,65 @@ export function crossings(
         if (owner && owner !== lane)
           out.push(`${file}:${ref.line} (${lane}) → ${ref.resolved} (${owner}): ${ref.text}`);
       }
+  }
+  return out;
+}
+
+/**
+ * Non-vacuity, both ways: a lane the walk reads no code of must be in `named`, and a name in `named`
+ * must be a declared lane that still holds none, so an exemption cannot outlive its reason.
+ */
+export function emptyLaneProblems(
+  lanes: Map<string, string[]>,
+  filesOf: (entries: string[]) => string[],
+  named: readonly string[],
+): string[] {
+  const out = named.filter((n) => !lanes.has(n)).map((n) => `${n} is named empty, not declared`);
+  for (const [lane, entries] of lanes) {
+    const code = filesOf(entries).filter((f) => CODE_EXT.test(f)).length;
+    if (code === 0 && !named.includes(lane)) out.push(`${lane} holds no code`);
+    if (code > 0 && named.includes(lane))
+      out.push(`${lane} holds code now: take it off EMPTY_LANES`);
+  }
   return out;
 }
 
 describe('no lane’s file imports another lane’s (BETA1-G1 P76)', () => {
-  const read = readLanes(join(REPO_DIR, SPEC));
+  const reads = concurrentSpecs.map((spec) => ({ spec, read: readLanes(join(REPO_DIR, spec)) }));
+  const declared = reads.flatMap(({ read }) => [...(read?.lanes ?? [])]);
+  const lanes = new Map(declared);
+  // One `git ls-files` per lane, shared by the empty-lane check and the walks.
+  const listed = new Map<string[], string[]>();
+  const tracked = (entries: string[]) => {
+    let files = listed.get(entries);
+    if (!files) listed.set(entries, (files = trackedAll(...entries)));
+    return files;
+  };
 
-  it(`the spec declares exactly ${LANE_COUNT} non-empty lanes, read without errors`, () => {
+  it(`the specs declare exactly ${LANE_COUNT} non-empty lanes, read without errors`, () => {
     // A renamed key, a CRLF spec or a BOM would read as no lanes and pass every check below empty.
-    expect(read, `${SPEC} declares no lanes`).not.toBeNull();
-    expect(read!.errors).toEqual([]);
-    expect(read!.lanes.size).toBe(LANE_COUNT);
-    for (const [lane, entries] of read!.lanes) expect(entries.length, lane).toBeGreaterThan(0);
+    for (const { spec, read } of reads) {
+      expect(read, `${spec} declares no lanes`).not.toBeNull();
+      expect(read!.errors).toEqual([]);
+    }
+    expect(declared).toHaveLength(LANE_COUNT);
+    // A name in both specs would leave one of its two lists unread.
+    expect(lanes.size, 'a lane is declared in both specs').toBe(LANE_COUNT);
+    for (const [lane, entries] of lanes) expect(entries.length, lane).toBeGreaterThan(0);
   });
 
-  it('the tree: no import crosses a lane', () => {
-    const files = (entries: string[]) => trackedAll(...entries);
-    // Non-vacuity: each lane holds code the walk reads.
-    for (const [lane, entries] of read!.lanes)
-      expect(
-        files(entries).filter((f) => CODE_EXT.test(f)).length,
-        `${lane} holds no code`,
-      ).toBeGreaterThan(0);
-    expect(crossings(read!.lanes, files, (f) => refsOf(f))).toEqual([]);
+  it('the tree: every lane but the ones named empty holds code', () => {
+    expect(emptyLaneProblems(lanes, tracked, EMPTY_LANES)).toEqual([]);
+  });
+
+  // One test per lane, not one for the tree. The walk parses every lane file with the compiler (about
+  // 2.4 MB today, each file once); under `--coverage` (metrics.yml) the parse alone measured 7 to 10
+  // times slower locally, and the whole tree in one test timed out at vitest's 5 s limit on CI
+  // (2026-12-27). The work is the same, split: the largest lane holds about half of it, so this
+  // roughly doubles the margin and does not remove the limit. Each lane's walk is its own unit of
+  // work, and a failure names the lane it is in.
+  it.each([...lanes.keys()])('the tree: no import from a file in %s crosses a lane', (lane) => {
+    expect(crossings(lanes, tracked, (f) => refsOf(f), [lane])).toEqual([]);
   });
 
   describe('controls', () => {
@@ -169,6 +215,18 @@ describe('no lane’s file imports another lane’s (BETA1-G1 P76)', () => {
     it('a file that imports nothing of another lane passes', () => {
       const text = "import { PROGRAMS_LABEL } from '@/lib/constants';\n";
       expect(crossings(LANES, files, (f) => refsOf(f, text))).toEqual([]);
+    });
+
+    it('`from` reads only the named lanes’ files, and every lane still owns its targets', () => {
+      const text = "import { BUILDER_COPY } from '@/components/program-builder/builder-text';\n";
+      const refs = (f: string) => refsOf(f, text);
+      expect(crossings(LANES, files, refs, ['lane-b'])).toEqual([]);
+      expect(() => crossings(LANES, files, refs, ['lane-gone'])).toThrow(
+        'lane-gone is not a declared lane',
+      );
+      expect(crossings(LANES, files, refs, ['lane-a'])).toEqual([
+        `${FILE}:1 (lane-a) → apps/web/components/program-builder/builder-text.ts (lane-b): ${text.trim()}`,
+      ]);
     });
 
     // Each form names lane B's `builder-text.ts`; each must be caught on its own.
@@ -202,6 +260,48 @@ describe('no lane’s file imports another lane’s (BETA1-G1 P76)', () => {
       const found = crossings(LANES, files, (f) => refsOf(f, `${text}\n`));
       expect(found).toHaveLength(1);
       expect(found[0]).toContain('apps/web/components/program-builder/builder-text.ts (lane-b)');
+    });
+
+    // The specs' own lanes, a file planted in one spec's lane that imports the other's.
+    it.each([
+      [
+        'lane-h-history',
+        'apps/web/components/history/__lane-fixture__.ts',
+        "import { x } from '@/components/day/day-copy';",
+        'apps/web/components/day/day-copy.ts (lane-l-logging-ui)',
+      ],
+      [
+        'lane-r-progress',
+        'apps/web/components/progress/__lane-fixture__.ts',
+        "import { x } from '@/components/program-builder/builder-text';",
+        'apps/web/components/program-builder/builder-text.ts (lane-p-programs-ui)',
+      ],
+    ])('a file in %s that imports the other spec’s lane fails', (lane, file, text, target) => {
+      const planted = (entries: string[]) =>
+        entries.some((e) => file.startsWith(`${e}/`)) ? [file] : [];
+      const found = crossings(lanes, planted, (f) => refsOf(f, `${text}\n`));
+      expect(found).toEqual([`${file}:1 (${lane}) → ${target}: ${text}`]);
+    });
+
+    describe('empty lanes', () => {
+      const oneFile = (entries: string[]) =>
+        entries.includes('apps/web/components/day') ? [FILE] : [];
+      it.each([
+        ['an empty lane that is named passes', ['lane-b'], []],
+        ['an empty lane that is not named fails', [], ['lane-b holds no code']],
+        [
+          'a named lane that holds code fails',
+          ['lane-a', 'lane-b'],
+          ['lane-a holds code now: take it off EMPTY_LANES'],
+        ],
+        [
+          'a name no spec declares fails',
+          ['lane-b', 'lane-gone'],
+          ['lane-gone is named empty, not declared'],
+        ],
+      ])('%s', (_case, named, problems) => {
+        expect(emptyLaneProblems(LANES, oneFile, named)).toEqual(problems);
+      });
     });
 
     // Fails closed: what the walk cannot follow is a failure in a lane's file, never a pass.

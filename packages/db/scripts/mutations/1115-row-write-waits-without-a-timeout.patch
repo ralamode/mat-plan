@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/day/row-steps.ts b/packages/db/src/writers/day/row-steps.ts
+index aa0a37c..8452c95 100644
+--- a/packages/db/src/writers/day/row-steps.ts
++++ b/packages/db/src/writers/day/row-steps.ts
+@@ -75,7 +75,6 @@ export async function openProfile(
+   exec: Executor,
+   args: { scope: HouseholdScope; profilePublicId: string },
+ ): Promise<{ id: number; archivedAt: Date | null }> {
+-  await setLocalLockTimeout(exec);
+   const [profile] = await exec
+     .select({ id: schema.profiles.id, archivedAt: schema.profiles.archivedAt })
+     .from(schema.profiles)

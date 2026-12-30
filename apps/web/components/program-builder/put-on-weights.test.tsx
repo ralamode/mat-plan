@@ -99,8 +99,14 @@ function page(
     putOn,
     ...more,
   };
-  const { unmount } = render(<ProgramScreen program={program} actions={actions} />);
-  return { putOn, unmount, sent: (n: number) => putOn.mock.calls[n]![0] };
+  const { unmount, rerender } = render(<ProgramScreen program={program} actions={actions} />);
+  return {
+    putOn,
+    unmount,
+    sent: (n: number) => putOn.mock.calls[n]![0],
+    /** The page's data after someone was put on, under whatever is open. */
+    refreshed: (next: ProgramView) => rerender(<ProgramScreen program={next} actions={actions} />),
+  };
 }
 const dialog = () => screen.getByRole('dialog');
 const openDialog = () => fireEvent.click(screen.getByRole('button', { name: PUT_ON_COPY.open }));
@@ -359,6 +365,88 @@ describe('the double tap', () => {
     expect(held(start())).toBe(false);
     expect(fireEvent.keyDown(start(), { key: 'Enter' })).toBe(true);
   });
+
+  it('a held Escape goes back one step, and never closes the sheet', async () => {
+    page([CHECK]);
+    await askedFor(adult.name);
+    fireEvent.keyDown(title(), { key: 'Escape', repeat: true });
+    expect(onCheck()).toBe(true);
+    fireEvent.keyDown(title(), { key: 'Escape' });
+    expect(onCheck()).toBe(false);
+    fireEvent.keyDown(start(), { key: 'Escape', repeat: true });
+    expect(ticked(adult.name)).toBe(true);
+    // Let go and pressed again: the form closes, as before.
+    fireEvent.keyDown(start(), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+/** `program` once these athletes are on it. */
+const withOn = (program: ProgramView, ...ids: string[]): ProgramView => ({
+  ...program,
+  candidates: program.candidates.map((c) =>
+    ids.includes(c.profilePublicId) ? { ...c, on: true } : c,
+  ),
+});
+
+describe('someone who started meanwhile is done with', () => {
+  it('🔴 a Start that lands late, then the refresh: they are not counted or sent again', async () => {
+    let settle!: (r: PutOnResult) => void;
+    const { sent, refreshed } = page(
+      [CHECK, new Promise<PutOnResult>((r) => (settle = r)), { ok: true }],
+      two,
+    );
+    await askedFor(adult.name);
+    confirm();
+    fireEvent.click(startWith());
+    fireEvent.click(button('Close'));
+    openDialog();
+    expect(ticked(adult.name)).toBe(true);
+    await act(async () => settle({ ok: true }));
+    refreshed(withOn(two, adult.profilePublicId));
+    expect(start(0).getAttribute('aria-disabled')).toBe('true');
+    tick(other.name);
+    fireEvent.click(start(1));
+    expect(sent(2).profilePublicIds).toEqual([other.profilePublicId]);
+  });
+
+  it('one of two being checked: the list and its tick stay, and only the other is sent', async () => {
+    const { sent, refreshed } = page([CHECK, { ok: true }], two);
+    await askedFor(adult.name, other.name);
+    confirm();
+    refreshed(withOn(two, adult.profilePublicId));
+    expect(within(dialog()).getByText(notStartedText([other.name]))).toBeTruthy();
+    expect(box().checked).toBe(true);
+    fireEvent.click(startWith());
+    expect(sent(1).profilePublicIds).toEqual([other.profilePublicId]);
+  });
+
+  it('the only new one started, someone back on is left: it never says nobody started', async () => {
+    const back = familyProgramAfterTakeOff.athletes.find((a) => a.lastDay)!;
+    const { refreshed } = page([CHECK], familyProgramAfterTakeOff);
+    openDialog();
+    tick(back.name);
+    tick(adult.name);
+    fireEvent.click(start());
+    await waitFor(() => expect(onCheck()).toBe(true));
+    refreshed(withOn(familyProgramAfterTakeOff, adult.profilePublicId));
+    expect(onCheck()).toBe(true);
+    expect(dialog().textContent).not.toContain(notStartedText([]));
+  });
+
+  it('everyone being checked: it never says nobody started, and Start goes back to the form', async () => {
+    const { putOn, refreshed } = page([CHECK], two);
+    await askedFor(adult.name);
+    confirm();
+    refreshed(withOn(two, adult.profilePublicId));
+    expect(onCheck()).toBe(true);
+    expect(dialog().textContent).not.toContain(notStartedText([]));
+    fireEvent.click(startWith());
+    expect(onCheck()).toBe(false);
+    expect(putOn).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(start(0));
+    expect(within(dialog()).queryByText(PUT_ON_COPY.pickSomeone)).toBeNull();
+  });
 });
 
 describe('🔴 a slow second tap: Start does nothing until this list is ticked', () => {
@@ -424,6 +512,19 @@ describe('🔴 a slow second tap: Start does nothing until this list is ticked',
     fireEvent.click(startWith());
     expect(box().getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(box());
+    expect(box().checked).toBe(true);
+  });
+
+  it('a tap on the words made inside the grace does not tick, even when a busy phone handles it late', async () => {
+    page([CHECK]);
+    await askedFor(adult.name);
+    const words = within(dialog()).getByText(WEIGHTS_CHECK_COPY.confirm);
+    const made = new MouseEvent('click', { bubbles: true, cancelable: true });
+    pass();
+    fireEvent(words, made);
+    expect(box().checked).toBe(false);
+    // The same tap made after the grace ticks.
+    fireEvent.click(words);
     expect(box().checked).toBe(true);
   });
 });
@@ -555,6 +656,55 @@ describe('the picks outlive a check, so changing a weight costs none of them', (
     fireEvent.click(button('Close'));
     await act(async () => settle({ ok: true }));
     openDialog();
+    expect(ticked(adult.name)).toBe(false);
+    // Done with: later picks are forgotten on closing again, as before any check.
+    tick(other.name);
+    fireEvent.click(button('Cancel'));
+    openDialog();
+    expect(ticked(other.name)).toBe(false);
+  });
+
+  it.each([
+    ['closed', false],
+    ['closed and the page left', true],
+  ])('🔴 a Start that lands after the sheet was %s forgets only who it sent', async (_, leave) => {
+    let settle!: (r: PutOnResult) => void;
+    const first = page([CHECK, new Promise<PutOnResult>((r) => (settle = r))], two);
+    await askedFor(adult.name);
+    confirm();
+    fireEvent.click(startWith());
+    fireEvent.click(button('Close'));
+    if (leave) {
+      first.unmount();
+      page([], two);
+    }
+    openDialog();
+    tick(other.name);
+    await act(async () => settle({ ok: true }));
+    fireEvent.click(button('Cancel'));
+    openDialog();
+    expect(ticked(other.name)).toBe(true);
+    // Before the page's refresh: only what was remembered can untick them.
+    expect(ticked(adult.name)).toBe(false);
+    // Ticked again by hand, they are remembered as anyone is.
+    tick(adult.name);
+    fireEvent.click(button('Cancel'));
+    openDialog();
+    expect(ticked(adult.name)).toBe(true);
+  });
+
+  it('a Start that lands late leaves the picks of a newer check', async () => {
+    let settle!: (r: PutOnResult) => void;
+    page([new Promise<PutOnResult>((r) => (settle = r)), CHECK], two);
+    openDialog();
+    tick(adult.name);
+    fireEvent.click(start());
+    fireEvent.click(button('Cancel'));
+    await askedFor(other.name);
+    fireEvent.click(button('Close'));
+    await act(async () => settle({ ok: true }));
+    openDialog();
+    expect(ticked(other.name)).toBe(true);
     expect(ticked(adult.name)).toBe(false);
   });
 

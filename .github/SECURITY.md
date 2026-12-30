@@ -249,11 +249,11 @@ what _reaches_ a sink, never whether the string appears.
 
 **CSRF — no tokens, deliberately. Three layers cover the current surface:**
 
-| Shape                                     | Protected by                                                                                                                                                                                                                                                                        |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Server Actions** (every mutation today) | Next's built-in **Origin-vs-Host** check. `experimental.serverActions.allowedOrigins` is **unset**; adding an origin is a finding.                                                                                                                                                  |
-| **Route Handlers**                        | 🔴 **Nothing** — Next's check does not extend to them. Two today, both `GET`: the export (`app/p/[profileId]/export/route.ts`), which moves a rate-limit counter, safely because the count comes after its profile check, and a how-to (`app/programs/how-to/[optionId]/route.ts`). |
-| **Cookies**                               | 🔴 **Two layers and a vendor default, not three — see below.** This app sets exactly one cookie now (`tz`), and it is Clerk's cookies that carry the session.                                                                                                                       |
+| Shape                                     | Protected by                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Server Actions** (every mutation today) | Next's built-in **Origin-vs-Host** check. `experimental.serverActions.allowedOrigins` is **unset**; adding an origin is a finding.                                                                                                                                                                                                                                                   |
+| **Route Handlers**                        | 🔴 **Nothing** — Next's check does not extend to them. Three today, all `GET`: the export (`app/p/[profileId]/export/route.ts`), which moves a rate-limit counter, safely because the count comes after its profile check, a how-to (`app/programs/how-to/[optionId]/route.ts`), and the items a day's extra is picked from (`app/programs/items/route.ts`). The last two only read. |
+| **Cookies**                               | 🔴 **Two layers and a vendor default, not three — see below.** This app sets exactly one cookie now (`tz`), and it is Clerk's cookies that carry the session.                                                                                                                                                                                                                        |
 
 🔴 **The cookie row, honestly, after AUTH-1 1d.** The row used to read
 `SameSite=Lax + httpOnly + secure in prod (app/gate/actions.ts)` and claim three layers. All of that
@@ -310,7 +310,8 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   resolves its own principal and never widens that function ([ADR 0010](../docs/decisions/0010-api-transports.md) §3).
 - Secrets live in Vercel env; only the DAL reads `process.env`; no secret gets a `NEXT_PUBLIC_` prefix.
 - **The admit correction holds the Clerk secret key on the operator's machine only**
-  (`packages/db/scripts/corrections/admit.ts`, chunk 2w 2w2). It is read from the environment for one
+  (`packages/db/scripts/corrections/admit.ts`, chunk 2w 2w2; its decision and its Clerk port live in
+  `packages/db/src/admit/` since the operator Admit screen's PR 1, which no app file imports yet). It is read from the environment for one
   run, never typed on a command line, never stored in CI or the repo, and never printed: a Clerk
   failure reaches the output as its HTTP status and Clerk's error code only. It is **paired to its
   target** before any call, and the target is `DATABASE_URL_UNPOOLED` alone (no fallback to the pooled

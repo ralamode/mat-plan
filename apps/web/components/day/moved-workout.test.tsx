@@ -8,7 +8,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createFakeDayActions } from '@/app/design/program/fakes';
-import { formatDayShort } from '@/lib/date';
+import { formatDayShort, unbrokenDay } from '@/lib/date';
 
 import { DAY_COPY } from './day-copy';
 import { dayHref } from './day-href';
@@ -59,7 +59,8 @@ describe('the old day: "moved to" (P4)', () => {
     show(plan, 'move-source');
     const to = formatDayShort(move!.toDay);
     expect(screen.getByText(DAY_COPY.movedTo('Heavy A', to))).toBeTruthy();
-    const link = screen.getByRole('link', { name: DAY_COPY.goTo(to) });
+    // The link's date has no ordinary space (`dayOnPage`'s `unbroken`): its name is spelled so.
+    const link = screen.getByRole('link', { name: DAY_COPY.goTo(unbrokenDay(move!.toDay)) });
     expect(link.getAttribute('href')).toBe(dayHref(plan.profilePublicId, move!.toDay, plan.today));
     // The moved workout is not a card here, and its program is not called resting.
     expect(screen.queryByRole('region', { name: 'Heavy A' })).toBeNull();
@@ -78,6 +79,35 @@ describe('the old day: "moved to" (P4)', () => {
     expect(screen.getByText(DAY_COPY.movedTo('Heavy A', to, undefined, first!.name))).toBeTruthy();
   });
 
+  // The heading says the year from 300 days back (`pastDayShort`); the page's other days follow it.
+  it('on a day about a year back, says the year as the heading does; the link keeps it unbroken', () => {
+    const plan = fixture('move-source');
+    const [move] = plan.movedAway!;
+    plan.today = addDays(plan.day, 300);
+    show(plan, 'move-source');
+    const year = move!.toDay.slice(0, 4);
+    const to = `${formatDayShort(move!.toDay)}, ${year}`;
+    expect(screen.getByText(DAY_COPY.movedTo('Heavy A', to))).toBeTruthy();
+    // No ordinary space inside the date: at 360px and 200% text the link breaks before it, never
+    // before the year.
+    expect(
+      screen.getByRole('link', { name: DAY_COPY.goTo(to.replace(/ /g, '\u00a0')) }),
+    ).toBeTruthy();
+  });
+
+  it('a page short of a year back says no year, even for a day just past it', () => {
+    const plan = fixture('move-source');
+    const [move] = plan.movedAway!;
+    plan.today = addDays(plan.day, 299);
+    move!.toDay = addDays(plan.day, -1);
+    show(plan, 'move-source');
+    const to = formatDayShort(move!.toDay);
+    expect(screen.getByText(DAY_COPY.movedTo('Heavy A', to))).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: DAY_COPY.goTo(unbrokenDay(move!.toDay)) }),
+    ).toBeTruthy();
+  });
+
   it('shows nothing without `movedAway` (a read before chunk 2w) or with it empty', () => {
     for (const away of [undefined, []]) {
       const plan = fixture('move-source');
@@ -94,14 +124,27 @@ describe('the new day: "Moved here from" (P4)', () => {
   it('describes the moved-in card, outside its heading, and no other card', () => {
     const plan = fixture('move-destination');
     const heavy = plan.workouts.find((w) => w.name === 'Heavy A')!;
+    // A chained move (D → T1 → here): the line names D, its own day, never T1, which lists nothing.
+    heavy.moved!.fromDay = addDays(heavy.moved!.firstDueDay, 1);
     show(plan, 'move-destination');
-    const said = DAY_COPY.movedHere(formatDayShort(heavy.moved!.fromDay));
+    const said = DAY_COPY.movedHere(formatDayShort(heavy.moved!.firstDueDay));
     expect(description(workout('Heavy A'))).toBe(said);
     // The heading's own name is unchanged: the line is not inside it.
     expect(within(workout('Heavy A')).getByRole('heading', { level: 3 }).textContent).not.toContain(
       said,
     );
     expect(description(workout('Morning habits'))).toBeNull();
+  });
+
+  it('on a day about a year back, names its own day with the year, as the heading does', () => {
+    const plan = fixture('move-destination');
+    const heavy = plan.workouts.find((w) => w.name === 'Heavy A')!;
+    plan.today = addDays(plan.day, 300);
+    show(plan, 'move-destination');
+    const first = heavy.moved!.firstDueDay;
+    expect(description(workout('Heavy A'))).toBe(
+      DAY_COPY.movedHere(`${formatDayShort(first)}, ${first.slice(0, 4)}`),
+    );
   });
 
   it('shows nothing without `moved`', () => {

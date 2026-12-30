@@ -21,7 +21,15 @@ import { restoreClearAction } from './clear-day-actions';
 import { clearDayKey, onClearOutcome } from './clear-day-outcome';
 
 /** What Restore all's answer says, in "hidden" words (B1-2 requirement 1). */
-function restoredText(restored: number, keptHidden: number, older: number): string {
+function restoredText(
+  restored: number,
+  keptHidden: number,
+  pastLimit: number,
+  older: number,
+): string {
+  if (pastLimit > 0) {
+    return CLEAR_DAY_COPY.restoredPastLimit(restored, keptHidden, pastLimit, older);
+  }
   if (restored === 0 && keptHidden === 0) return CLEAR_DAY_COPY.nothingToRestore;
   if (restored === 0) return CLEAR_DAY_COPY.restoredNone;
   if (keptHidden > 0) {
@@ -95,7 +103,7 @@ export function ClearDayBanner({
     pinDayBeforeWrite({ day, today });
     setPending(true);
     let text: string;
-    let olderLeft = false;
+    let buttonStays = false;
     try {
       const result = await restoreClearAction({
         profilePublicId: profileId,
@@ -103,8 +111,11 @@ export function ClearDayBanner({
         hiddenAt: event.hiddenAt,
       });
       if (result.ok) {
-        text = restoredText(result.restored, result.keptHidden, older);
-        olderLeft = older > 0;
+        const pastLimit = result.pastLimit ?? 0;
+        text = restoredText(result.restored, result.keptHidden, pastLimit, older);
+        // Extras past the day's limit keep this banner. With nothing restored focus still goes to the
+        // line: the same answer twice would change nothing for the announcer to say.
+        buttonStays = pastLimit > 0 ? result.restored > 0 : older > 0;
       } else {
         text = CLEAR_DAY_COPY.refused[result.reason];
       }
@@ -116,7 +127,7 @@ export function ClearDayBanner({
     // B1-2 requirement 4. An older clear left: its Restore all is this same button, which keeps focus.
     // Otherwise the outcome line, focused directly: it is in this island and always mounted, so no
     // hand-off is needed (a claim would be dropped while the tapped button holds focus).
-    if (!olderLeft) outcomeLine.current?.focus();
+    if (!buttonStays) outcomeLine.current?.focus();
   }
 
   const showBanner = writable && newest !== undefined && deadline !== null;
@@ -139,7 +150,8 @@ export function ClearDayBanner({
             ref={(node) => take(key, node)}
             type="button"
             variant="outline"
-            className="h-auto min-h-11 shrink-0 whitespace-normal"
+            // The notice's muted text, dimmed while restoring, would be about 2.4:1.
+            className="text-foreground h-auto min-h-11 shrink-0 whitespace-normal"
             aria-describedby={`${CLEAR_DAY_OUTCOME_ID}-banner`}
             aria-disabled={pending || undefined}
             onClick={() => void restore(newest)}

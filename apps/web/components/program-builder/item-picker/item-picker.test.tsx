@@ -739,6 +739,22 @@ describe('the item picker (FAM-1 9)', () => {
       expect(all.newItem).not.toHaveBeenCalled();
     });
 
+    it('a held Enter opens the form and stays in the name; in the type and on Create it does nothing', () => {
+      const all = editor();
+      openForm();
+      const name = within(sheet()).getByLabelText(ITEM_PICKER_COPY.name);
+      const type = within(sheet()).getByLabelText(ITEM_PICKER_COPY.tracks);
+      name.focus();
+      for (const control of [name, type, create()]) {
+        expect(fireEvent.keyDown(control, { key: 'Enter', repeat: true })).toBe(false);
+        expect(document.activeElement).toBe(name);
+      }
+      // One press still submits from the type and presses Create.
+      expect(fireEvent.keyDown(type, { key: 'Enter' })).toBe(true);
+      expect(fireEvent.keyDown(create(), { key: 'Enter' })).toBe(true);
+      expect(all.newItem).not.toHaveBeenCalled();
+    });
+
     it('Cancel goes back to the list with the ticks', () => {
       editor();
       openPicker();

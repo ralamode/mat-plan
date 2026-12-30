@@ -275,6 +275,7 @@ describe('the constants the lanes build against (contract pins)', () => {
       'bad_value',
       'slot_taken',
       'own_hidden',
+      'limit_reached',
       'not_found',
       'retry',
     ]);
