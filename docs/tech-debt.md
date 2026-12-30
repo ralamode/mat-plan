@@ -1976,7 +1976,8 @@ success.` Harmless there — nothing referenced the files yet.
   not saved (`seenValues` in `amendRow`; [plan](./plans/td-stale-change.md)).
 - **Proposed fix:** at **v1.5** (offline + TanStack Query + the sync outbox), take the client `updated_at`
   in the row-amend schema, thread it into the writer, and add `.where(incoming >= stored)` to the UPDATE
-  (the same LWW guard the sync path applies to every mutable row).
+  (the same LWW guard the sync path applies to every mutable row). A write judged by that timestamp
+  carries no `seenValues` ([ADR 0010](./decisions/0010-api-transports.md) → Delta 2026-12-30).
 - **Severity:** low (deferred with the rest of the offline/LWW work).
 
 ## `profiles.routine_config` is JSONB — a knowing exception to the typed-columns rule (V1-18)

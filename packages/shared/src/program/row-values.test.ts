@@ -454,6 +454,7 @@ describe('sameRowValues: whether two rows hold the same numbers', () => {
     ['the value', { reps: 8, quantities: [{ ...load, value: 35 }, distance] }],
     ['the unit', { reps: 8, quantities: [{ ...load, unit: 'kg' }, distance] }],
     ['a quantity fewer', { reps: 8, quantities: [load] }],
+    ['the slot', { reps: 8, quantities: [{ ...load, slot: QUANTITY_SLOT.distance }, distance] }],
   ])('not the same when they differ in %s', (_, other) => {
     expect(sameRowValues(row, other)).toBe(false);
     expect(sameRowValues(other, row)).toBe(false);

@@ -180,28 +180,28 @@ export function useChange(
   // meant). A field really typed stays. Same entry only: a new one already dropped the draft above.
   // (12c-iii follow-up; the phantom predates the fold, #462.)
   const values = entry?.values ?? null;
-  const [seenValues, setSeenValues] = useState(values);
+  const [lastValues, setLastValues] = useState(values);
   // What another phone's change does to a row this one was changing, said by the page's announcer
   // (never by the line: it is not a live region). Set here, during render; said by the effect below.
   const [elsewhere, setElsewhere] = useState<{ text: string } | null>(null);
   // This phone's own write, from the call until its draft is cleared: the answer lands (the row's
   // values move) one render before `setDraft(null)`, and is never another phone's change.
   const [saving, setSaving] = useState(false);
-  if (values !== seenValues) {
-    setSeenValues(values);
+  if (values !== lastValues) {
+    setLastValues(values);
     if (
       entryId === seenEntry &&
       draft !== null &&
-      seenValues &&
+      lastValues &&
       values &&
-      !sameRowValues(values, seenValues)
+      !sameRowValues(values, lastValues)
     ) {
       // A failed save's "Couldn’t save. Still 27.5 lb" names what is no longer stored: it gives way
       // to the draft's own "Not saved yet. Was 35 lb". Only a failed save (`counts`): a Reload notice
       // leaves no draft, and a failed Undo's draft (typed back) is no edit, so it is dropped below
       // and the line block clears its message.
       if (r.error?.write === 'amend' && r.error.counts) r.clearError();
-      const was = textOf(item, seenValues);
+      const was = textOf(item, lastValues);
       const drafted = Object.keys(draft) as RowField[];
       const typed = drafted.filter((f) => draft[f] !== was[f]);
       // Said only for a row that showed "Not saved yet" or "Couldn’t save" (a draft typed back is

@@ -647,12 +647,12 @@ export type RowRetick = z.infer<typeof rowRetickSchema>;
  * tracking type, and this input names an entry, not an item: only the writer, which reads the
  * entry, knows the type. The schema checks that each number given is a number in range.
  *
- * **`seenValues` is the row as the screen showed it when this was sent** (Undo included), all of its
- * numbers, for the same reason `values` holds them all. When the stored row is neither that nor
+ * **`seenValues` is the row as the screen showed it when this was sent** (Undo included): every
+ * number the read returned for the row, exactly as read. When the stored row is neither that nor
  * `values` already, someone else changed it: nothing is written, and the answer is `applied: false`
  * with the row as stored. A guard only: never stored and never logged. Optional for good, as a page
- * loaded before it shipped sends none and its Change is written as it always was (ADR 0010, § Delta
- * 2026-12-30).
+ * loaded before it shipped sends none and its Change is written as it always was, and the sync route
+ * sends none (ADR 0010, § Delta 2026-12-30).
  */
 export const rowAmendSchema = z.object({
   profilePublicId: lowerCaseUuidSchema,

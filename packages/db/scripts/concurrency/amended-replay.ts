@@ -15,6 +15,9 @@ import { householdWith, loggableItem, race } from './movement-rename';
  *
  * And **a ✓ retried while a new ✓ of the un-ticked set is being saved**: the new one takes the entry
  * over, so the retry is `slot_taken`, never `ok` with the new ✓'s numbers.
+ *
+ * And **two Changes sent from the same numbers** (`seenValues`): `amendRow` locks the entry before it
+ * reads the row, so the second waits, finds the first's numbers and answers them, `applied: false`.
  */
 
 const CHANGED: RowValues = { reps: 7, quantities: [] };

@@ -1585,7 +1585,13 @@ describe('a Change or Undo from an out-of-date screen is not saved', () => {
     JSON.stringify([a.reps, a.quantities]) === JSON.stringify([b.reps, b.quantities]);
   /** The server's rule over one stored row. `lose`: the next save lands and its answer does not. */
   function serve() {
-    const store = { values: at(27.5), lose: false, sent: [] as RowAmend[] };
+    const store = {
+      values: at(27.5),
+      lose: false,
+      sent: [] as RowAmend[],
+      /** What the page does with a refusal's refresh, which rides its answer. */
+      refused: () => {},
+    };
     const control = mount(yesterdayHalfDone, {
       change: true,
       wrap: () => ({
@@ -1593,7 +1599,9 @@ describe('a Change or Undo from an out-of-date screen is not saved', () => {
           const { entryPublicId, values, seenValues } = input;
           store.sent.push(input);
           if (seenValues && !same(seenValues, store.values) && !same(values, store.values)) {
-            return { ok: true, entryPublicId, values: store.values, applied: false };
+            const { values: stored } = store;
+            store.refused();
+            return { ok: true, entryPublicId, values: stored, applied: false };
           }
           store.values = values;
           if (!store.lose) return { ok: true, entryPublicId, values };
@@ -1605,6 +1613,13 @@ describe('a Change or Undo from an out-of-date screen is not saved', () => {
     return { store, control };
   }
   const line = (text: string) => within(bench()).queryByText(text);
+  /** The page's data as fetched again, with set 1 at `value`. */
+  function withStored(plan: DayPlan, value: number): DayPlan {
+    const next = structuredClone(plan);
+    const items = next.workouts.flatMap((w) => w.items);
+    items.find((i) => i.name === 'DB bench press')!.rows[0]!.logged!.values = at(value);
+    return next;
+  }
   const STALE_35 = DAY_COPY.change.stale('35 lb × 8');
   const said35 = DAY_COPY.announce.changedElsewhere(setLabel(1), `35 ${SPOKEN.lb}, 8 reps`);
   const undoButton = () => within(bench()).queryByRole('button', { name: DAY_COPY.change.undo });
@@ -1686,11 +1701,7 @@ describe('a Change or Undo from an out-of-date screen is not saved', () => {
     store.values = at(35);
     type(load(), '30');
     await leave(load());
-    const next: DayPlan = structuredClone(control.plan);
-    const row = next.workouts.flatMap((w) => w.items).find((i) => i.name === 'DB bench press')!
-      .rows[0]!;
-    row.logged!.values = at(40);
-    await act(async () => control.setPlan(next));
+    await act(async () => control.setPlan(withStored(control.plan, 40)));
     expect(load().value).toBe('40');
     expect(line(STALE_35)).toBeNull();
   });
@@ -1719,6 +1730,47 @@ describe('a Change or Undo from an out-of-date screen is not saved', () => {
       [at(35), at(32)],
     ]);
     expect(line(DAY_COPY.change.changed('27.5 lb', '35 lb'))).toBeTruthy();
+  });
+
+  it('🔴 …and its message and Undo stay when the refused try’s refresh shows the first save', async () => {
+    const { store, control } = serve();
+    store.lose = true;
+    store.refused = () => act(() => control.setPlan(withStored(control.plan, 32)));
+    type(load(), '32');
+    await leave(load());
+    type(load(), '35');
+    await leave(load());
+    expect(store.values).toEqual(at(35));
+    expect(load().value).toBe('35');
+    expect(line(DAY_COPY.change.changed('27.5 lb', '35 lb'))).toBeTruthy();
+    expect(undoButton()).toBeTruthy();
+  });
+
+  it('🔴 a lost answer is forgotten once the row has moved on: a later equal number is not ours', async () => {
+    const { store, control } = serve();
+    store.lose = true;
+    type(load(), '32');
+    await leave(load());
+    await act(async () => control.setPlan(withStored(control.plan, 32)));
+    await act(async () => control.setPlan(withStored(control.plan, 40)));
+    // Another phone goes back to 32, which this page has not fetched.
+    store.values = at(32);
+    type(load(), '35');
+    await leave(load());
+    expect(store.values).toEqual(at(32));
+    expect(line(DAY_COPY.change.stale('32 lb × 8'))).toBeTruthy();
+  });
+
+  it('the refresh that rides a refusal keeps the line and says nothing twice', async () => {
+    const { store, control } = serve();
+    store.values = at(35);
+    type(load(), '30');
+    await leave(load());
+    const said = status();
+    await act(async () => control.setPlan(withStored(control.plan, 35)));
+    expect(load().value).toBe('35');
+    expect(line(STALE_35)).toBeTruthy();
+    expect(status()).toBe(said);
   });
 
   it('a lost answer, then another phone’s number: the correction is not saved', async () => {

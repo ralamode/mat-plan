@@ -291,9 +291,14 @@ export function useRow(
   const changeLanded = useRef(Number.NEGATIVE_INFINITY);
   /**
    * The numbers this row sent for its entry and got no answer for (`retry`): any of them may be what
-   * is stored. Until a Change is answered, finding one stored is this phone's own save, not another's.
+   * is stored, and finding one there is this phone's own save, not another's. Only while the row still
+   * shows what it showed then (`shown`): once it has moved on, a later match is another phone's.
    */
-  const unanswered = useRef<{ entryPublicId: string; values: RowValues[] } | null>(null);
+  const unanswered = useRef<{
+    entryPublicId: string;
+    shown: RowValues;
+    values: RowValues[];
+  } | null>(null);
 
   const fromPlan = row.logged;
   // When the page's data changes this row (a reload, another phone), an old message no longer
@@ -556,16 +561,24 @@ export function useRow(
       settle(() =>
         write({ profilePublicId: day.profilePublicId, entryPublicId, values, seenValues }),
       );
+    const before = unanswered.current;
     const lost =
-      unanswered.current?.entryPublicId === entryPublicId ? unanswered.current.values : [];
-    let result = await send(target.values);
+      before?.entryPublicId === entryPublicId && sameRowValues(before.shown, target.values)
+        ? before.values
+        : [];
+    // What the store was seen to hold: what the row shows, then what a refusal says.
+    let shown = target.values;
+    let result = await send(shown);
     if (result.ok && result.applied === false) {
       const { values: stored } = result;
-      if (lost.some((sent) => sameRowValues(sent, stored))) result = await send(stored);
+      if (lost.some((sent) => sameRowValues(sent, stored))) {
+        shown = stored;
+        result = await send(shown);
+      }
     }
     if (result.ok) unanswered.current = null;
     else if (result.reason === ROW_REFUSAL.retry) {
-      unanswered.current = { entryPublicId, values: [...lost, values] };
+      unanswered.current = { entryPublicId, shown, values: [...lost, values] };
     }
     setPending(null);
     if (result.ok) {
@@ -578,6 +591,8 @@ export function useRow(
         lagging: [
           ...(fromPlan ? [fromPlan.values] : []),
           target.values,
+          // The refusal refreshed the page to these before the second send replaced them.
+          shown,
           ...(override?.kind === 'amended' ? override.lagging : []),
         ],
         planShown: fromPlan?.entryPublicId === target.entryPublicId,
