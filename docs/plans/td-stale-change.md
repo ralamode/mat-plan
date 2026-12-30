@@ -215,3 +215,10 @@ external read, held at P2.
 | A10    | architecture              | The action's comment, the race file's header, this plan's file table                               | P2       | Holds. Corrected                                             |
 | A11    | architecture              | `seenValues` was also a local's name in `use-change.ts`                                            | P2       | Holds. Renamed `lastValues`                                  |
 | A12    | architecture              | No diagram of Change                                                                               | P2       | Holds. Added to architecture.md §2i                          |
+
+The fixes were re-checked by correctness (fable) at `d87275a43`: each closes its finding. Two new P2s:
+
+| #   | Finding                                                                                                     | Severity | Verdict                   |
+| --- | ----------------------------------------------------------------------------------------------------------- | -------- | ------------------------- |
+| C11 | Nothing tests what is remembered when the second try's answer is lost too                                   | P2       | Holds. Test added         |
+| C12 | After that, the row says "Still 27.5 lb" though the first refusal said otherwise; the next save corrects it | P2       | Holds. Filed as tech debt |

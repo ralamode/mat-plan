@@ -1746,6 +1746,26 @@ describe('a Change or Undo from an out-of-date screen is not saved', () => {
     expect(undoButton()).toBeTruthy();
   });
 
+  it('🔴 …and when the second try’s answer is lost too, the next correction is still saved', async () => {
+    const { store, control } = serve();
+    store.lose = true;
+    // The refusal's refresh shows the first save, and then the second try's answer is lost as well.
+    store.refused = () => {
+      store.lose = true;
+      act(() => control.setPlan(withStored(control.plan, 32)));
+    };
+    type(load(), '32');
+    await leave(load());
+    type(load(), '35');
+    await leave(load());
+    expect(store.values).toEqual(at(35));
+    store.refused = () => {};
+    type(load(), '37');
+    await leave(load());
+    expect(store.values).toEqual(at(37));
+    expect(line(STALE_35)).toBeNull();
+  });
+
   it('🔴 a lost answer is forgotten once the row has moved on: a later equal number is not ours', async () => {
     const { store, control } = serve();
     store.lose = true;
