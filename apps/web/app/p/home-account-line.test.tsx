@@ -195,6 +195,21 @@ describe('Home shows household setup only to an invited adult with no group', ()
     expect(notice().hasAttribute('target')).toBe(false);
   });
 
+  it('on setup the footer has no link that leaves the page; elsewhere it links the app’s name', async () => {
+    const footerLinks = () =>
+      within(screen.getByRole('contentinfo'))
+        .getAllByRole('link')
+        .map((link) => [link.getAttribute('href'), link.getAttribute('target')]);
+    await home({ address: LIVE_ADDRESS, eligible: true });
+    expect(footerLinks()).toEqual([[PRIVACY_PATH, '_blank']]);
+    cleanup();
+    await home({ address: LIVE_ADDRESS, eligible: false });
+    expect(footerLinks()).toEqual([
+      ['/', null],
+      [PRIVACY_PATH, null],
+    ]);
+  });
+
   it('Create sends the page’s own clientId, the name and the ticked 13+ statement to the real action', async () => {
     setupHouseholdAction.mockResolvedValueOnce({ ok: true, existed: false });
     await home({ address: LIVE_ADDRESS, eligible: true });

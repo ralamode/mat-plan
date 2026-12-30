@@ -2,6 +2,7 @@ import {
   addDays,
   localWeekday,
   MAX_MOVED_ONTO_DAY,
+  MISSED_MOVE_WINDOW_DAYS,
   MOVE_REASON_LABELS,
   type MoveReason,
   type MoveWorkoutRefusal,
@@ -20,7 +21,7 @@ import {
 } from '@/lib/date';
 import { formatList } from '@/lib/i18n/plural';
 
-import { startingNamesText } from './builder-text';
+import { startingNamesText } from './starting-text';
 
 /**
  * **The program page's words for moving a workout and for an athlete's days** (BETA1-G1 chunk 0
@@ -111,10 +112,15 @@ export const MOVE_SHEET_COPY = {
   move: 'Move',
   moving: 'Moving…',
   needWhich: 'Pick which day to move.',
+  missedIntro: `A workout from the last ${MISSED_MOVE_WINDOW_DAYS} days that wasn’t logged can move to today or later.`,
+  missedWhich: 'Which workout',
+  missedNeedWhich: 'Pick which workout to move.',
+  dueAgain: 'due again today',
+  lastDay: 'last day it can move',
   needTo: 'Pick a day to move it to.',
   noDayLeft: 'No day this week or next can take it now.',
   failed: 'Couldn’t save the move. Check the connection and try again.',
-  pastDay: 'The day has changed since this page opened. It now shows today; nothing was moved.',
+  pastDay: 'The day has changed since this page opened. Nothing was moved.',
   movedHome: `It’s already back on its own day. ${NOTHING_CHANGED}`,
   reasonNotSaved: 'The reason wasn’t saved.',
   target: {
@@ -128,6 +134,15 @@ export const MOVE_SHEET_COPY = {
 export const moveSheetTitle = (from: { name: string } | { workout: string }) =>
   'name' in from ? `Move one of ${from.name}’s days` : `Move ${from.workout}`;
 
+/** The missed list's title: named for the athlete, since the sheet covers the page's own heading. */
+export const missedSheetTitle = (name: string) => `Move one of ${name}’s missed workouts`;
+/** The missed list emptied while the sheet was open. */
+export const noMissedLeftText = (name: string) =>
+  `${name} has nothing left to move from the last ${MISSED_MOVE_WINDOW_DAYS} days.`;
+/** A picked one that today has too: moving it is allowed, and seldom what is wanted. */
+export const dueAgainText = (workout: string) =>
+  `${workout} is due again today. Usually you leave this one unlogged and do today’s.`;
+
 /** The occurrences are not on the read yet (absent is "not known", never "nothing coming"). */
 export const notListedYetText = (name: string) => `${name}’s coming workouts can’t be listed yet.`;
 
@@ -136,6 +151,10 @@ export const nothingToMoveText = (name: string, anyListed: boolean) =>
   anyListed
     ? `${name} has nothing else coming up on this program this week or next.`
     : `${name} has nothing coming up on this program this week or next.`;
+
+/** A day card's one workout is no longer on the list: moved, logged or taken off somewhere else. */
+export const notHereToMoveText = (workout: string | undefined) =>
+  `${workout ?? 'This workout'} can’t be moved from here any more. Close this to see the latest.`;
 
 /** A "Which day" radio's name: "Today, Sat, Nov 14, Heavy B". */
 export const whichLabel = (day: string, today: string, workout: string) =>
@@ -196,6 +215,7 @@ export const lostDayGoneText = (label: string, more: boolean) =>
 export const lostWorkoutText = (
   why: { kind: 'started' | 'too_old'; workout: string } | { kind: 'gone' },
   more: boolean,
+  needWhich: string = MOVE_SHEET_COPY.needWhich,
 ) =>
   [
     why.kind === 'started'
@@ -203,7 +223,7 @@ export const lostWorkoutText = (
       : why.kind === 'too_old'
         ? `${why.workout} is now too long ago to move.`
         : 'The workout you picked isn’t on the list any more.',
-    more ? MOVE_SHEET_COPY.needWhich : null,
+    more ? needWhich : null,
   ]
     .filter(Boolean)
     .join(' ');

@@ -376,7 +376,7 @@ export const SIGN_IN_COPY = {
 } as const;
 
 /**
- * The site footer's two items (PRIV-2). `/privacy` is the SECOND room a stranger can walk into —
+ * The site footer's two items (PRIV-2; household setup shows only the notice). `/privacy` is the SECOND room a stranger can walk into —
  * someone arriving from a consent screen with no idea what this app is — and the deleted gate page's
  * way-back link recorded the same rule: the one room a stranger can walk into needs an exit. One
  * `<footer>` in the root layout, so a family inside the app can reach the notice too.
@@ -1082,6 +1082,17 @@ export const DAY_NAV_LABEL = 'Change day';
  * technical; keep it plain.
  */
 export const CLOSED_DAY_NOTICE = 'Past days are locked. Today and yesterday stay open.';
+/**
+ * Today's page's way to a workout missed on an earlier day (P3), as spoken inside a sentence; the
+ * button adds its ellipsis (`MISSED_WORKOUT_BUTTON`). The notice below names it.
+ */
+export const MISSED_WORKOUT_NAME = 'Move a missed workout';
+export const MISSED_WORKOUT_BUTTON = `${MISSED_WORKOUT_NAME}…`;
+/**
+ * Its second line while the day is in a missed workout's window. It does not say one was missed, nor
+ * that the button is there: a workout due every day has no day to move to, and is not offered.
+ */
+export const MISSED_ON_TODAY_NOTICE = `Some missed workouts can still be moved: look for “${MISSED_WORKOUT_BUTTON}” on today’s page.`;
 
 /** The pending label on every Save button (amend islands and the routine editor). */
 export const SAVING_LABEL = 'Saving…';

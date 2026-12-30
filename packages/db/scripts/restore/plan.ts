@@ -30,7 +30,7 @@ export const RESTORE_PLAN = {
   ramp_targets: 'copy',
   prescription_targets: 'copy',
   workout_moves: {
-    skip: "No writer yet (chunk 2w), so the table is empty; a restore loses nothing today. The move writer's PR decides whether moves are restored (copied with moved_by NULL, since members are never restored).",
+    skip: 'Not restored yet: the copy for this table is its own PR (it must store moved_by as NULL, since members are never restored, should a writer ever fill it). So a restored household loses its moves: a workout is due on its own day again, and sets logged on a day it was moved to stay but cannot be changed. The copy that keeps moves, with moved_by NULL, is owed (chunk 2w 2w6).',
   },
   prescription_quantities: 'copy',
   prescriptions: 'copy',

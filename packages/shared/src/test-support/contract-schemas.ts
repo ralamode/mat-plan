@@ -433,8 +433,9 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
       profilePublicId: A_PROFILE,
       day: A_DAY,
       itemPublicId: AN_ITEM,
-      sets: 3,
-      amount: 10,
+      sets: 1,
+      amount: 2.5,
+      unit: 'mi',
     },
   },
   {

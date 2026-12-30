@@ -1,0 +1,1484 @@
+[
+  {
+    "n": 1,
+    "situation": "Every commitment done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 1, "setsConfirmed": [], "optional": true, "withdrawn": false }
+          ],
+          "replacement": null
+        },
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "earned", "because": "all_done" },
+      "daily_activity": { "outcome": "earned", "because": "all_done" }
+    }
+  },
+  {
+    "n": 2,
+    "situation": "Required work left",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "missed", "because": "work_left" },
+      "daily_activity": { "outcome": "missed", "because": "work_left" }
+    }
+  },
+  {
+    "n": 3,
+    "situation": "Recognized rest, no activity",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": true,
+      "excused": false,
+      "occurrences": [],
+      "activity": [{ "type": "weigh_in", "workoutCounts": null }]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "neutral", "because": "rest" },
+      "daily_activity": { "outcome": "missed", "because": "nothing_done" }
+    }
+  },
+  {
+    "n": 4,
+    "situation": "Recognized rest, with activity",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": true,
+      "excused": false,
+      "occurrences": [],
+      "activity": [{ "type": "wrestling_practice", "workoutCounts": null }]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "earned", "because": "activity" },
+      "daily_activity": { "outcome": "earned", "because": "activity" }
+    }
+  },
+  {
+    "n": 5,
+    "situation": "On no program, with activity",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [],
+      "activity": [{ "type": "conditioning", "workoutCounts": null }]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "earned", "because": "activity" },
+      "daily_activity": { "outcome": "earned", "because": "activity" }
+    }
+  },
+  {
+    "n": 6,
+    "situation": "On no program, no activity",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [],
+      "activity": [{ "type": "weigh_in", "workoutCounts": null }]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "missed", "because": "nothing_done" },
+      "daily_activity": { "outcome": "missed", "because": "nothing_done" }
+    }
+  },
+  {
+    "n": 7,
+    "situation": "Everything moved away, no activity",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "moved_away",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "neutral", "because": "moved_away" },
+      "daily_activity": { "outcome": "missed", "because": "nothing_done" }
+    }
+  },
+  {
+    "n": 8,
+    "situation": "Everything moved away, with activity",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "moved_away",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [{ "type": "wrestling_practice", "workoutCounts": null }]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "earned", "because": "activity" },
+      "daily_activity": { "outcome": "earned", "because": "activity" }
+    }
+  },
+  {
+    "n": 9,
+    "situation": "One of several moved, another left undone",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "moved_away",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        },
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "missed", "because": "work_left" },
+      "daily_activity": { "outcome": "missed", "because": "work_left" }
+    }
+  },
+  {
+    "n": 10,
+    "situation": "On programs with no counting workout on any day, none done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": false,
+          "place": "moved_away",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        },
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": false,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "missed", "because": "nothing_done" },
+      "daily_activity": { "outcome": "missed", "because": "nothing_done" }
+    }
+  },
+  {
+    "n": 11,
+    "situation": "Excused, work left undone",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": true,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "excused", "because": "excused" },
+      "daily_activity": { "outcome": "excused", "because": "excused" }
+    }
+  },
+  {
+    "n": 12,
+    "situation": "Excused, work done anyway",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": true,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "earned", "because": "all_done" },
+      "daily_activity": { "outcome": "earned", "because": "all_done" }
+    }
+  },
+  {
+    "n": 13,
+    "situation": "The only commitment withdrawn, no activity",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [{ "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": true }],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "neutral", "because": "safety_withdrawal" },
+      "daily_activity": { "outcome": "neutral", "because": "safety_withdrawal" }
+    }
+  },
+  {
+    "n": 14,
+    "situation": "Before tracking started",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": false,
+      "stage": "today",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "untracked", "because": "not_tracked" },
+      "daily_activity": { "outcome": "untracked", "because": "not_tracked" }
+    }
+  },
+  {
+    "n": 15,
+    "situation": "Rest, with an optional stretch due and skipped",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": true,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000003",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [{ "sets": 1, "setsConfirmed": [], "optional": true, "withdrawn": false }],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "neutral", "because": "rest" },
+      "daily_activity": { "outcome": "missed", "because": "nothing_done" }
+    }
+  },
+  {
+    "n": 16,
+    "situation": "A workout with only optional rows, on a rest day, done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": true,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000003",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [{ "sets": 1, "setsConfirmed": [1], "optional": true, "withdrawn": false }],
+          "replacement": null
+        }
+      ],
+      "activity": [{ "type": "workout_item", "workoutCounts": true }]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "earned", "because": "activity" },
+      "daily_activity": { "outcome": "earned", "because": "activity" }
+    }
+  },
+  {
+    "n": 17,
+    "situation": "One row withdrawn, the others done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": true }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "earned", "because": "all_done" },
+      "daily_activity": { "outcome": "earned", "because": "all_done" }
+    }
+  },
+  {
+    "n": 18,
+    "situation": "One commitment withdrawn, another open",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [{ "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": true }],
+          "replacement": null
+        },
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "missed", "because": "work_left" },
+      "daily_activity": { "outcome": "missed", "because": "work_left" }
+    }
+  },
+  {
+    "n": 19,
+    "situation": "Excused, unrelated activity, a commitment open",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": true,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [{ "type": "wrestling_practice", "workoutCounts": null }]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "excused", "because": "excused" },
+      "daily_activity": { "outcome": "excused", "because": "excused" }
+    }
+  },
+  {
+    "n": 20,
+    "situation": "Two commitments on one day, one done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        },
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "missed", "because": "work_left" },
+      "daily_activity": { "outcome": "missed", "because": "work_left" }
+    }
+  },
+  {
+    "n": 21,
+    "situation": "A workout moved onto a rest day, not done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": true,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "missed", "because": "work_left" },
+      "daily_activity": { "outcome": "missed", "because": "work_left" }
+    }
+  },
+  {
+    "n": 22,
+    "situation": "A replacement with no required rows, nothing confirmed",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": {
+            "kind": "workout",
+            "rows": [{ "sets": 1, "setsConfirmed": [], "optional": true, "withdrawn": false }]
+          }
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "missed", "because": "work_left" },
+      "daily_activity": { "outcome": "missed", "because": "work_left" }
+    }
+  },
+  {
+    "n": 23,
+    "situation": "One set of a required row missing",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [1, 2, 4], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "missed", "because": "work_left" },
+      "daily_activity": { "outcome": "missed", "because": "work_left" }
+    }
+  },
+  {
+    "n": 24,
+    "situation": "Between an athlete's archive and restore",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": false,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "untracked", "because": "not_tracked" },
+      "daily_activity": { "outcome": "untracked", "because": "not_tracked" }
+    }
+  },
+  {
+    "n": 25,
+    "situation": "Today, everything done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "today",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "pending", "because": "still_open", "soFar": "earned" },
+      "daily_activity": { "outcome": "pending", "because": "still_open", "soFar": "earned" }
+    }
+  },
+  {
+    "n": 26,
+    "situation": "Yesterday, work left undone",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "yesterday",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "pending", "because": "still_open", "soFar": "missed" },
+      "daily_activity": { "outcome": "pending", "because": "still_open", "soFar": "missed" }
+    }
+  },
+  {
+    "n": 27,
+    "situation": "Today, work left undone",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "today",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "pending", "because": "still_open" },
+      "daily_activity": { "outcome": "pending", "because": "still_open" }
+    }
+  },
+  {
+    "n": 28,
+    "situation": "A replacement done, the original not",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": {
+            "kind": "workout",
+            "rows": [
+              { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+              { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+            ]
+          }
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "earned", "because": "all_done" },
+      "daily_activity": { "outcome": "earned", "because": "all_done" }
+    }
+  },
+  {
+    "n": 29,
+    "situation": "A practice standing in, ticked completed",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": { "kind": "practice", "state": "completed" }
+        }
+      ],
+      "activity": [{ "type": "wrestling_practice", "workoutCounts": true }]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "earned", "because": "all_done" },
+      "daily_activity": { "outcome": "earned", "because": "all_done" }
+    }
+  },
+  {
+    "n": 30,
+    "situation": "A practice standing in, minutes without the tick",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": { "kind": "practice", "state": "logged" }
+        }
+      ],
+      "activity": [{ "type": "wrestling_practice", "workoutCounts": true }]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "missed", "because": "work_left" },
+      "daily_activity": { "outcome": "missed", "because": "work_left" }
+    }
+  },
+  {
+    "n": 31,
+    "situation": "A done replacement taken off, the original not done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": null },
+        { "type": "workout_item", "workoutCounts": null },
+        { "type": "workout_item", "workoutCounts": null },
+        { "type": "workout_item", "workoutCounts": null },
+        { "type": "workout_item", "workoutCounts": null },
+        { "type": "workout_item", "workoutCounts": null }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "missed", "because": "work_left" },
+      "daily_activity": { "outcome": "missed", "because": "work_left" }
+    }
+  },
+  {
+    "n": 32,
+    "situation": "One workout in two matching versions, done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        },
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "earned", "because": "all_done" },
+      "daily_activity": { "outcome": "earned", "because": "all_done" }
+    }
+  },
+  {
+    "n": 33,
+    "situation": "One workout in two different versions, the picked one done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        },
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 2,
+          "picked": true,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "earned", "because": "all_done" },
+      "daily_activity": { "outcome": "earned", "because": "all_done" }
+    }
+  },
+  {
+    "n": 34,
+    "situation": "One workout in two different versions, neither done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [{ "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }],
+          "replacement": null
+        },
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 2,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "missed", "because": "work_left" },
+      "daily_activity": { "outcome": "missed", "because": "work_left" }
+    }
+  },
+  {
+    "n": 35,
+    "situation": "Rest, a workout whose counting switch is off done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": true,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": false,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "neutral", "because": "rest" },
+      "daily_activity": { "outcome": "missed", "because": "nothing_done" }
+    }
+  },
+  {
+    "n": 36,
+    "situation": "Rest, that workout's replacement done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": true,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": false,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": {
+            "kind": "workout",
+            "rows": [
+              { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+              { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+            ]
+          }
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "neutral", "because": "rest" },
+      "daily_activity": { "outcome": "missed", "because": "nothing_done" }
+    }
+  },
+  {
+    "n": 37,
+    "situation": "A day a moved workout passed through, nothing else due",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": true,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "moved_away",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "neutral", "because": "moved_away" },
+      "daily_activity": { "outcome": "missed", "because": "nothing_done" }
+    }
+  },
+  {
+    "n": 38,
+    "situation": "Standing in and due in its own right, done once",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": {
+            "kind": "workout",
+            "rows": [
+              { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+              { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+            ]
+          }
+        },
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "missed", "because": "work_left" },
+      "daily_activity": { "outcome": "missed", "because": "work_left" }
+    }
+  },
+  {
+    "n": 39,
+    "situation": "Two different versions, only the one not picked done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": true,
+          "rows": [{ "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }],
+          "replacement": null
+        },
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 2,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true },
+        { "type": "workout_item", "workoutCounts": true }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "missed", "because": "work_left" },
+      "daily_activity": { "outcome": "missed", "because": "work_left" }
+    }
+  },
+  {
+    "n": 40,
+    "situation": "A replacement with only optional rows, one set confirmed",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": {
+            "kind": "workout",
+            "rows": [{ "sets": 3, "setsConfirmed": [1], "optional": true, "withdrawn": false }]
+          }
+        }
+      ],
+      "activity": [{ "type": "workout_item", "workoutCounts": true }]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "earned", "because": "all_done" },
+      "daily_activity": { "outcome": "earned", "because": "all_done" }
+    }
+  },
+  {
+    "n": 41,
+    "situation": "Excused, nothing due, with activity",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": true,
+      "excused": true,
+      "occurrences": [],
+      "activity": [{ "type": "wrestling_practice", "workoutCounts": null }]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "earned", "because": "activity" },
+      "daily_activity": { "outcome": "earned", "because": "activity" }
+    }
+  },
+  {
+    "n": 42,
+    "situation": "One commitment withdrawn, another moved away, no activity",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000001",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [{ "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": true }],
+          "replacement": null
+        },
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "moved_away",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": null
+        }
+      ],
+      "activity": []
+    },
+    "expected": {
+      "schedule_based": { "outcome": "neutral", "because": "safety_withdrawal" },
+      "daily_activity": { "outcome": "neutral", "because": "safety_withdrawal" }
+    }
+  },
+  {
+    "n": 43,
+    "situation": "A switched-off stand-in for a counting workout, done",
+    "facts": {
+      "day": "2026-11-09",
+      "tracked": true,
+      "stage": "closed",
+      "recognizedRest": false,
+      "excused": false,
+      "occurrences": [
+        {
+          "workoutPublicId": "00000000-0000-7000-8000-000300000002",
+          "counts": true,
+          "place": "due",
+          "version": 1,
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }
+          ],
+          "replacement": {
+            "kind": "workout",
+            "rows": [
+              { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+              { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+            ]
+          }
+        }
+      ],
+      "activity": [
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false },
+        { "type": "workout_item", "workoutCounts": false }
+      ]
+    },
+    "expected": {
+      "schedule_based": { "outcome": "earned", "because": "all_done" },
+      "daily_activity": { "outcome": "earned", "because": "all_done" }
+    }
+  }
+]

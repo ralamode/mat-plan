@@ -483,6 +483,10 @@ The shapes those lanes agree on, the fakes and the preview route are
    - **`ScopeMissEvent.actor` is `'clerk_session'` from 1c-3b** — a constant, never the id. The
      requester's Clerk id in a third-party store is the same cross-tenant linkage the owning
      household id is forbidden for, and a new personal-data flow besides.
+   - **`requireSession(path)` brings the person back to that page after they sign in** (JOIN-1). The
+     path is a constant on `SIGN_IN_RETURN_PATHS` (`lib/sign-in-return.ts`): static pages only, never
+     an id or anything from the request. Build the address with `signInPathReturningTo()`; never write
+     `redirect_url` by hand. Arriving back does not prove it is the same person.
    - 🔴 **`getCurrentUser()` can return a principal Clerk never issued** (`AUTH-1` 1c-3a), and
      anything reasoning about the principal has to know it. `lib/dal/session.ts` reads
      `sessionBypassUserId()` **before** `clerkIsConfigured()`, so in a local harness every request
@@ -871,8 +875,8 @@ flowchart is [architecture.md §4](../architecture.md)). What a change to it mus
   item and have different slugs, so the unique index lets both through. Only `lockHouseholdItems` makes
   the second writer check after the first has written (mutation 1046; three race cases in
   `db:concurrency`). A new writer of an item's name takes it too, as `PRIV-3` 3c-iii's `rename-item` will.
-  The race file's `race`, `householdWith` and `loggableItem` are shared: a replayed ✓'s race
-  (`concurrency/amended-replay.ts`, 2w7) uses them, and each `newTick()` keeps one `clientId`.
+  `race`, `householdWith` and `loggableItem` are shared, in `concurrency/fixture.ts`, by the
+  races of a replayed ✓, an extra and a move, and each `newTick()` keeps one `clientId`.
 - **The order:** household lock, item `FOR UPDATE`, stale check, name check, write. `logRow` reads the
   item `FOR KEY SHARE` ([day-writers.md](./day-writers.md) invariant 34), so a ✓ in flight lands first
   (mutation 1055, a race case). Keep the `FOR UPDATE`: the slug's unique index is partial, so the

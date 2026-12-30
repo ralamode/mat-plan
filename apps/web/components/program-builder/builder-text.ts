@@ -44,6 +44,7 @@ import { formatValueUnit } from '@/lib/entries/format-value-unit';
 import { APP_LOCALE } from '@/lib/i18n/locale';
 import { formatList, plural, quote } from '@/lib/i18n/plural';
 import { unbrokenQuantity } from '@/components/weights-check/weights-check-text';
+import { STARTING } from './starting-text';
 
 /**
  * The program builder's words, and the small rules that pick between them (FAM-1 lane B). Pure, so
@@ -662,7 +663,7 @@ export const PUT_ON_COPY = {
   everyoneOn: 'Everyone in the group is on it.',
   who: 'Who',
   intro: 'This adds a program; their other programs stay.',
-  starting: 'Starting',
+  starting: STARTING,
   onIt: 'on it',
   noProgramYet: 'no program yet',
   /** The Starting fieldset when everyone ticked was taken off today: putting them on reopens it. */
@@ -700,9 +701,7 @@ export const startLabel = (count: number, program: string) =>
   count ? `${PUT_ON_COPY.start} ${count} on ${program}` : PUT_ON_COPY.start;
 /** The action when everyone ticked was taken off today: nobody starts, they are kept on. */
 export const keepLabel = (count: number, program: string) => `Keep ${count} on ${program}`;
-/** Above the footer: who is about to start, by name, so the dialog confirms what it will do. */
-export const startingNamesText = (names: readonly string[]) =>
-  `${PUT_ON_COPY.starting}: ${formatList(names)}`;
+export { startingNamesText } from './starting-text';
 /** Mixed ticks: the ones taken off today are kept on, whatever day the others start. */
 export const stayOnEitherWayText = (names: readonly string[]) =>
   `${formatList(names)} ${names.length > 1 ? 'stay' : 'stays'} on from today either way.`;

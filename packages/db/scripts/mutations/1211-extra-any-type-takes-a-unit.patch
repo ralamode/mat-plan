@@ -1,0 +1,12 @@
+diff --git a/packages/shared/src/program/day-shapes.ts b/packages/shared/src/program/day-shapes.ts
+--- a/packages/shared/src/program/day-shapes.ts
++++ b/packages/shared/src/program/day-shapes.ts
+@@ -240,7 +240,7 @@
+   sent: { sets: number; amount: number; unit?: LengthUnit },
+ ): boolean {
+   const { sets, amount } = sent;
+-  if (!(amount > 0) || (sent.unit !== undefined) !== extraTakesUnit(type)) return false;
++  if (!(amount > 0)) return false;
+   const unit = extraUnit(type, sent.unit);
+   switch (type) {
+     case TRACKING_TYPE.check:

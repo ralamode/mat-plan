@@ -1,16 +1,15 @@
 diff --git a/packages/db/src/writers/program/take-off.ts b/packages/db/src/writers/program/take-off.ts
-index ea4474a9..74cfb0d3 100644
 --- a/packages/db/src/writers/program/take-off.ts
 +++ b/packages/db/src/writers/program/take-off.ts
-@@ -95,7 +95,6 @@ export async function takeOff(
-         .where(eq(a.id, row.id));
+@@ -104,7 +104,6 @@
+       await purgeScheduleHistory(tx, [athlete.id]);
        return { ok: true as const, lastDay: null };
      };
 -    if (row.activeFrom > today) return remove();
      if (row.activeFrom === today) {
        const [logged] = await tx
          .select({ id: schema.entries.id })
-@@ -113,7 +112,6 @@ export async function takeOff(
+@@ -128,7 +127,6 @@
            ),
          )
          .limit(1);
