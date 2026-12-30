@@ -1821,8 +1821,8 @@ and what an order's `stale` carries.
 _Roadmap alignment (2026-12-30): advances `MOT-1` and `TGT-1`; gates nothing._
 
 The maintainer's answers to the two open questions, and one case of Delta 5, item 6 found while planning S6. The text
-above now says each, and points here. Delta 4, item 1 and item 3 also gain the words the maintainer approved for the
-switch's hint and the confirm screen. **Where the rest and this disagree, this wins.** No vector row changes: the
+above now says each, and points here. Delta 4, item 1 also gains the words the maintainer approved for the switch's
+hint. **Where the rest and this disagree, this wins.** No vector row changes: the
 verdict reads activity as a fact, and `QUALIFIES` decides it before the verdict runs.
 
 1. **Rice bucket and Brush teeth count as activity** _(maintainer, 2026-12-30)_. On a day with no workout due, a Rice
