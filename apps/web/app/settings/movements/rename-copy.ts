@@ -53,7 +53,7 @@ export const RENAME_COPY = {
 
   // The line above the list.
   saved: (from: string, to: string) => `Changed ${quote(from)} to ${quote(to)}.`,
-  undoFor: (from: string) => `Undo renaming ${from}`,
+  undoFor: (old: string) => `Undo renaming ${old}`,
   undone: (name: string) => `Changed back to ${quote(name)}.`,
   notFound: 'That exercise isn’t in your group’s list any more. Nothing was saved.',
   /** The same, where an earlier answer was lost or a save landed: something may have been saved. */

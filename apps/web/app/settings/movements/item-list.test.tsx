@@ -267,7 +267,8 @@ describe('what a save answers', () => {
 
   it('saved with nothing changed (a retry whose first try never landed): no line', async () => {
     await start(ok('Porch Jump', 'Porch Jump'));
-    expect(screen.queryByText(COPY.saved('Porch Jump', 'Porch Jump'))).toBeNull();
+    // No saved line at all, whichever names it would carry.
+    expect(screen.queryByText(/^Changed "/)).toBeNull();
     expect(document.activeElement).toBe(renameOf('Porch Jump'));
   });
 
@@ -574,6 +575,17 @@ describe('Undo', () => {
     expect(document.activeElement).toBe(undoOf('Porch Jumpz'));
     speak();
     expect(region()).toBe(COPY.undoLost('Porch Jump', 'Porch Jumpz'));
+  });
+
+  it('lost Undo, then that form’s Save is refused with retry: a plain failure, Cancel still loads', async () => {
+    const { answer } = await undoThen('lost');
+    open('Porch Jump');
+    save();
+    // This Save is answered: it wrote nothing. The Undo's doubt stays with Cancel and the line.
+    await answer(no('retry'));
+    expect(screen.getByRole('alert').textContent).toBe(COPY.retry);
+    cancelForm();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('🔴 lost: Undo can be tried again with that card’s form open, and only Undo', async () => {
