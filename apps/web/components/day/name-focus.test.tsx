@@ -696,6 +696,73 @@ describe('focus when a button on a set’s status line goes', () => {
       expect(sent).toHaveBeenCalledTimes(1);
     });
 
+    it('🔴 a long press, then a scroll: called off, so the number is sent (D43)', async () => {
+      const { rect, lift, sent } = await pressed();
+      lift(320, 120);
+      vi.spyOn(window, 'scrollY', 'get').mockReturnValue(80);
+      rect.mockReturnValue(at(20));
+      await grace();
+      expect(status()).not.toContain(cancelled);
+      expect(sent).toHaveBeenCalledTimes(2);
+    });
+
+    it('the ✕ moved, then the press became a scroll: called off, so the number is sent (D43)', async () => {
+      const { rect, sent } = await pressed();
+      rect.mockReturnValue(at(180));
+      await act(
+        async () =>
+          void fireEvent.pointerCancel(window, { pointerId: 1, clientX: 320, clientY: 120 }),
+      );
+      expect(status()).not.toContain(cancelled);
+      expect(sent).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['a new tap', true, 1],
+      ['a keyboard press', false, 0],
+    ])('%s on another set’s ✓ after a missed lift goes through', async (_, tap, detail) => {
+      const { control, rect, lift } = await pressed();
+      const other = within(bench()).getByRole('button', {
+        name: DAY_COPY.logLabel(DAY_COPY.setLabel(BENCH, 3)),
+      });
+      rect.mockReturnValue(at(180));
+      lift(320, 120);
+      if (tap) act(() => void fireEvent.pointerDown(other, { pointerId: 2 }));
+      await act(async () => void fireEvent.click(other, { detail, clientX: 320, clientY: 120 }));
+      expect(control.actions.logRow).toHaveBeenCalledTimes(1);
+    });
+
+    it('a right-click on the ✕ holds nothing', async () => {
+      const control = mount(yesterdayHalfDone, { change: true });
+      type('40');
+      act(() => void fireEvent.pointerDown(cancel(), { pointerId: 1, button: 2 }));
+      await act(async () => control.setPlan(changedTo(control.plan, 40)));
+      expect(cancel()).toBeNull();
+    });
+
+    it.each([
+      [
+        'un-ticked the set',
+        (p: DayPlan) => readWith(p, HEAVY, BENCH, 1, null),
+        DAY_COPY.announce.unticked(NAME),
+      ],
+      ['saved the same number', (p: DayPlan) => changedTo(p, 40), savedAs(40)],
+    ])('🔴 the ✕ focused, another phone %s mid-press: said once', async (_, read, said) => {
+      const announced: string[] = [];
+      const { control, x, lift } = await pressed();
+      act(() => x.focus());
+      const live = document.querySelector('[role="status"]')!;
+      const seen = new MutationObserver(() => announced.push(live.textContent ?? ''));
+      seen.observe(live, { childList: true, characterData: true, subtree: true });
+      await act(async () => control.setPlan(read(control.plan)));
+      lift(320, 120);
+      await act(async () => void (x.isConnected && fireEvent.click(x)));
+      await grace();
+      seen.disconnect();
+      expect(announced.filter((text) => text.includes(said))).toHaveLength(1);
+      onName();
+    });
+
     it('focus already in another set stays there when the missed tap cancels', async () => {
       const { rect, lift } = await pressed();
       rect.mockReturnValue(at(180));

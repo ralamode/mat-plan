@@ -517,6 +517,8 @@ export function useChange(
      * clearing `cancelling` (plan `fam-1-change-escape-and-drag-off.md`).
      */
     noteCancel(event: React.PointerEvent<HTMLElement>) {
+      // A press that opens a menu is no cancel, and its release may never reach the page.
+      if (event.button !== 0 || event.ctrlKey) return;
       cancelling.current = true;
       stopPressWatch();
       // A second press inside the first one's grace keeps what is on screen. While a save is in
@@ -525,6 +527,7 @@ export function useChange(
       const pointerId = event.pointerId;
       const button = event.currentTarget;
       const start = button.getBoundingClientRect();
+      const scrolled = { x: window.scrollX, y: window.scrollY };
       let moved = false;
       let lifted: { x: number; y: number } | null = null;
       let pressedAgain = false;
@@ -534,11 +537,15 @@ export function useChange(
         x <= box.right + LIFT_SLOP_PX &&
         y >= box.top - LIFT_SLOP_PX &&
         y <= box.bottom + LIFT_SLOP_PX;
+      /** Moved on the screen and on the page: a scroll changes only the first. */
+      const shifted = (byScreen: number, byScroll: number) =>
+        Math.abs(byScreen) > MOVED_PX && Math.abs(byScreen + byScroll) > MOVED_PX;
       /** Whether the ✕ moved during this press, and the point is where it was or where it is. */
       const missedAt = (x: number, y: number) => {
         const box = button.getBoundingClientRect();
         moved ||=
-          Math.abs(box.left - start.left) > MOVED_PX || Math.abs(box.top - start.top) > MOVED_PX;
+          shifted(box.left - start.left, window.scrollX - scrolled.x) ||
+          shifted(box.top - start.top, window.scrollY - scrolled.y);
         return moved && (near(start, x, y) || near(box, x, y));
       };
       const callOff = () => {
