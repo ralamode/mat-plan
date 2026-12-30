@@ -1868,7 +1868,8 @@ success.` Harmless there — nothing referenced the files yet.
   tech-debt item "CodeQL never runs on a pull request, e2e and the mutation proof are not required
   checks…"; part (b), `e2e` and `mutations-total` as required checks, is the maintainer's ruleset change,
   and part (c), an e2e set for two devices, forced colours and 200% text, waits for the day page's Beta 1
-  screens. The repo is public, so code scanning needs no licence. One live caveat:
+  screens. The repo is public, so code scanning needs no licence. It skips `docs/prototypes/**`, the
+  design mock-ups, which the app neither builds nor serves. One live caveat:
   - **No `pnpm install` before extraction**, so cross-package `@mat-plan/*` imports are not resolved and
     dataflow does not reach across workspace boundaries. Deliberate: it keeps a minute and a lockfile-drift
     failure mode out of a weekly job, for reach a 3-user app does not need. Revisit if a finding is ever
