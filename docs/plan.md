@@ -2931,7 +2931,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   row, built before inviting is turned on.)_ Today no correction removes a membership (`MANUAL-1` row
   A4). Run by hand, dry run first, when an admin asks for another adult to be removed or an adult asks
   to leave. **Plan:** [member-1-remove-an-adult.md](./plans/member-1-remove-an-adult.md), from
-  [the join plan](./plans/beta1-join.md) § J9.
+  [the join plan](./plans/beta1-join.md) § J9. Its PR 5, erasing the hidden membership when that adult
+  asks, has [its own](./plans/member-1-pr5-erase-a-membership.md).
   - **Acceptance:** the adult loses access at once; every invite they sent ends, here and at Clerk; a
     deletion request they made is cancelled; the group's data stays; there is a written rule for two
     admins who each ask to remove the other.
