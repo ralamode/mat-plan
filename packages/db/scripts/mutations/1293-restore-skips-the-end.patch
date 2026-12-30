@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
+index 01d74f889..e1ba9c109 100644
+--- a/packages/db/src/writers/hide.ts
++++ b/packages/db/src/writers/hide.ts
+@@ -518,7 +518,6 @@ async function restoreOne(
+ 
+   // 3 · Its 30 days are over, judged by the delete it is under NOW: so a newer delete that has itself
+   //     run out answers `expired`, not `changed`, and the purge cannot change an answer.
+-  if (item.over) return answer(RESTORE_REASON.expired);
+   //     Hidden, but under a different event. Something happened between the read and the tap, so the
+   //     holder is NOT touched.
+   if (item.hiddenAt !== args.hiddenAt) return answer(RESTORE_REASON.changed);

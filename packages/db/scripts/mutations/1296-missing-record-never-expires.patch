@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
+index 01d74f889..cf3fe17c8 100644
+--- a/packages/db/src/writers/hide.ts
++++ b/packages/db/src/writers/hide.ts
+@@ -510,7 +510,7 @@ async function restoreOne(
+     } = await exec.execute<{ over: boolean }>(
+       sql`select ${keptDaysOverSql(sql`${args.hiddenAt}::timestamptz`)} as over`,
+     );
+-    return answer(token.over ? RESTORE_REASON.expired : RESTORE_REASON.not_found);
++    return answer(token.over ? RESTORE_REASON.not_found : RESTORE_REASON.not_found);
+   }
+ 
+   // 2 · Already live. A replay: one effect, identical response.
