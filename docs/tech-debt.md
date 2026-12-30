@@ -72,6 +72,8 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   `apps/web/test/client-routes-are-zod-free.test.ts` checks them only once a guarded route imports them. The
   sign-in id scan in `streak/shapes.test.ts` reads the fixture modules it names. The proof of
   `OWNER_ACTIONS` sits in the streak's test, and `DAY_FINAL` in `hide.ts`, though other groups use both.
+  The fixture-id walk in `fixtures.test.ts` does not read `streak/fixtures`, so its excusal rule has no id to
+  check yet; and the root-barrel check lets through a schema that a module already in the barrel also exports.
 - **Impact:** a later group's fixtures could go unscanned, or zod could enter a words module, with no test failing.
 - **Proposed fix:** name the two words modules in the guard, find fixture modules by walking the
   folder, and move the two shared pieces beside `result-of.ts` when the next group needs them.
