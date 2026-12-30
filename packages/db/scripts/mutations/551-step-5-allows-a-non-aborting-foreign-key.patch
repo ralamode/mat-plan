@@ -1,12 +1,13 @@
 diff --git a/packages/db/scripts/corrections/movement-gates.ts b/packages/db/scripts/corrections/movement-gates.ts
+index c064ecd60..4f303aeae 100644
 --- a/packages/db/scripts/corrections/movement-gates.ts
 +++ b/packages/db/scripts/corrections/movement-gates.ts
-@@ -148,7 +148,7 @@
+@@ -153,7 +153,7 @@ export function legacyMovementDeletionIssue({
        'one column onto movements.id, so its references cannot be counted; nothing deleted'
      );
    }
--  const nonAborting = foreignKeys.filter((fk) => !abortsOrIsCounted(fk));
-+  const nonAborting = foreignKeys.filter((fk) => !abortsOrIsCounted(fk) && false);
+-  const nonAborting = foreignKeys.filter((fk) => !abortsOrIsCounted(fk, references));
++  const nonAborting = foreignKeys.filter((fk) => !abortsOrIsCounted(fk, references) && false);
    if (nonAborting.length > 0) {
      return (
        `the foreign key from ${nonAborting.map(movementFkTable).join(', ')} into movements does not ` +
