@@ -371,7 +371,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " is an exercise you add to today that is not in the athlete's program. The app stores the movement and,\nif you enter them, how many sets and the reps, time or count, and no weight. The app also records\nthat the reps, time or count was typed."
+              "text": " is an exercise you add to today that is not in the athlete's program. The app stores the movement and,\nif you enter them, how many sets and the reps, time, distance or count, and no weight. A distance is stored with the\nunit you pick. The app also records that the reps, time, distance or count was typed."
             }
           ]
         }
@@ -4041,6 +4041,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-30:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " an extra can now record a distance, with the unit you pick.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "Previously re-reviewed 2026-11-03"
           }
         ]
@@ -4124,6 +4137,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": " for 7 days and 6 hours,\nand the emails about it until that record is deleted. \"How long we keep it\" says what the record holds."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "An extra can now record a distance."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " It is stored with the unit you pick, and it goes out in the\nexport."
             }
           ]
         }
