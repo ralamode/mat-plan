@@ -20,14 +20,14 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Schema } from '../../client';
 import { schema } from '../../client';
 import { rowDayOpen } from '../../queries/day/day-window';
-import { type ExtraRow, extraSetRows, readExtras } from '../../queries/day/extras';
+import { type ExtraRow, extraSetRows, readExtras, roomForExtras } from '../../queries/day/extras';
 import { dayAssignments } from '../../queries/day/scheduled';
 import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../executor';
 import { hideEntries, restoreHidden } from '../hide';
 import { movementIsAvailableTo } from '../ownership';
 import { insertEntrySetRows } from '../session-rows';
-import { openProfile, refuse, RowRefused } from './row-steps';
+import { openProfile, openProfileExclusive, refuse, RowRefused } from './row-steps';
 
 /**
  * Beta 1 G1 chunk 2w, **2w8 — extras are saved** (spec K9, L11;
@@ -97,8 +97,11 @@ async function extraNamed(exec: Executor, profileId: number, day: string, entryP
  * 6. the athlete on a program that day (the day's `onProgram` is `yes`: the resolver's own
  *    `dayAssignments`, so the page and the write agree; a rest day of a program they are on is on
  *    it) → else `not_scheduled`;
- * 7. the entry and its sets. Two attempts with one `clientId` meet `uq_entries_client_id`: the
- *    insert skips (`ON CONFLICT DO NOTHING`) and the later one answers as a replay.
+ * 7. room for one more: the day has fewer than `MAX_DAY_EXTRAS` listed → else `limit_reached`. Counted
+ *    under the athlete's exclusive lock (`openProfileExclusive`), so two phones cannot both be the 70th;
+ * 8. the entry and its sets. Two attempts with one `clientId` for one athlete meet at step 1's lock, and
+ *    the later one answers at step 3. For two athletes they meet `uq_entries_client_id` here: the insert
+ *    skips (`ON CONFLICT DO NOTHING`), and the later one answers `not_found`, as step 3 would.
  */
 export async function addExtra(
   db: NodePgDatabase<Schema>,
@@ -107,7 +110,10 @@ export async function addExtra(
   const { scope, today, input } = args;
   return extraTransaction(db, async (tx) => {
     // 1 · 2
-    const profile = await openProfile(tx, { scope, profilePublicId: input.profilePublicId });
+    const profile = await openProfileExclusive(tx, {
+      scope,
+      profilePublicId: input.profilePublicId,
+    });
     if (profile.archivedAt !== null || input.day !== today) refuse(ROW_REFUSAL.closed_day);
 
     // 3 — a replay, pinned to an extra of this athlete on this day.
@@ -139,7 +145,10 @@ export async function addExtra(
     const assignments = await dayAssignments(tx, scope, profile.id, { day: input.day, today });
     if (!assignments.some((a) => a.onDay)) refuse(ROW_REFUSAL.not_scheduled);
 
-    // 7 — the entry, then its sets (each number `typed`: the person sent it, chunk 2w plan D6).
+    // 7 — room for one more.
+    if ((await roomForExtras(tx, profile.id, input.day)) === 0) refuse(ROW_REFUSAL.limit_reached);
+
+    // 8 — the entry, then its sets (each number `typed`: the person sent it, chunk 2w plan D6).
     const [entry] = await tx
       .insert(schema.entries)
       .values({
@@ -213,21 +222,23 @@ async function heldBy(
  * Steps 1–3 of Remove and Undo, the fake's `extraWindow` then its lookup: the athlete in the scope
  * (`not_found`); archived or outside the writable window, today and yesterday (`rowDayOpen`, the
  * row writers' rule) → `closed_day`, before any entry is looked up; then the extra by its id, an
- * extra of this athlete on this day, live or hidden → else `not_found`.
+ * extra of this athlete on this day, live or hidden → else `not_found`. `open` is the athlete's lock:
+ * shared for Remove, exclusive for Undo, which counts.
  */
 async function openExtra(
   exec: Executor,
+  open: typeof openProfile,
   args: { scope: HouseholdScope; today: string; input: RemoveExtra | RestoreExtra },
-): Promise<ExtraRow> {
+): Promise<{ profileId: number; extra: ExtraRow }> {
   const { input } = args;
-  const profile = await openProfile(exec, {
+  const profile = await open(exec, {
     scope: args.scope,
     profilePublicId: input.profilePublicId,
   });
   if (!rowDayOpen(input.day, args.today, profile.archivedAt)) refuse(ROW_REFUSAL.closed_day);
   const extra = await extraNamed(exec, profile.id, input.day, input.entryPublicId);
   if (!extra) refuse(ROW_REFUSAL.not_found);
-  return extra;
+  return { profileId: profile.id, extra };
 }
 
 /**
@@ -241,7 +252,7 @@ export async function removeExtra(
 ): Promise<ExtraResult> {
   const { scope, input } = args;
   return extraTransaction(db, async (tx) => {
-    const extra = await openExtra(tx, args);
+    const { extra } = await openExtra(tx, openProfile, args);
     // Cleared with its day by another phone: its Undo would be refused (`restoreExtra`), so no token.
     if (extra.clearedWithDay) refuse(ROW_REFUSAL.not_found);
     if (extra.hiddenAt !== null) return answer(extra);
@@ -276,6 +287,9 @@ const RESTORE_REFUSAL: Record<RestoreReason, RowRefusal | null> = {
  * **An extra cleared with its day is not this Undo's** (`not_found`): one phone removes it, another
  * puts it back and clears the day, and the first phone's old Undo must not undo part of the clear.
  * Clear this day has its own Undo, which brings all of it back.
+ *
+ * **A full day refuses it** (`limit_reached`), and the extra stays removed: remove-and-restore would
+ * otherwise pass `MAX_DAY_EXTRAS`. Asked again once there is room, it restores.
  */
 export async function restoreExtra(
   db: NodePgDatabase<Schema>,
@@ -283,9 +297,10 @@ export async function restoreExtra(
 ): Promise<ExtraResult> {
   const { scope, input } = args;
   return extraTransaction(db, async (tx) => {
-    const extra = await openExtra(tx, args);
+    const { profileId, extra } = await openExtra(tx, openProfileExclusive, args);
     if (extra.hiddenAt === null) return answer(extra);
     if (extra.clearedWithDay) refuse(ROW_REFUSAL.not_found);
+    if ((await roomForExtras(tx, profileId, input.day)) === 0) refuse(ROW_REFUSAL.limit_reached);
     const [restored] = await restoreHidden(tx, {
       profilePublicId: input.profilePublicId,
       scope,

@@ -621,6 +621,11 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       `setTimeout(0)` after the close: for that tick the new extra is listed beside the old Undo,
       under the closing sheet. A test waits for focus on the new card, never for the list
       ([lessons](../lessons.md) → Vitest / RTL).
+    - **On a full day (`MAX_DAY_EXTRAS` listed) Add stays**, described by the line under it that says so:
+      hiding it would close an open sheet when another phone adds the last one. A tap says the line and
+      reads the day again. Refused in the sheet or on an Undo (`limit_reached`), the words come with no
+      Reload, because the action has already re-read the day, and the Undo keeps its button: there may be room
+      later. An Undo's words name adding it again only where Add is offered.
     - **Yesterday's limit is said at the button:** where `whyYesterday` shows, each Remove is
       described by it (Q8; panel U3-S1').
 
@@ -736,6 +741,37 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       `row-values.test.ts` "the copy from the set before"; on the live page, with the writer's copy
       and a reload, `e2e/day-page.spec.ts` "Copied reps and held numbers on real data" (chunk 3a
       L1-e, slice 1), which also walks L5's held number across a reload.
+
+33. 🔴 **What a person does before the page's scripts arrive is kept** (`lib/early-tap.ts`,
+    `use-early-input.ts`). The served page shows every ✓ and field before React can answer them:
+    about 1.7 s on a slow network with the scripts not cached, as after a release.
+    - **A ✓:** an inline script in the root layout (nonced; it runs before any chunk) marks an
+      un-ticked ✓ with `data-early-tap`, which draws a pending ✓'s dashes, **never the `done`
+      fill**. The row takes the mark over in its first layout effect and sends an ordinary
+      `pressEarly`, so refusals are the usual ones. More early taps on that ✓ change nothing, and a
+      logged row's ✓ is never marked: an early tap cannot un-tick.
+    - 🔴 **A tap made before the row took over, but delivered after, is ignored by its stamp**
+      (`holdEarly`): hydration can hold the browser up for a second, and a repeat tap would un-tick
+      the set just logged. The tap that itself made React hydrate the row is one of these, so it is
+      sent in page order with the rest.
+    - 🔴 **Typing in the row after its early ✓ calls the ✓ off**, since hydration can land after the
+      "3" of "35". The number stays, and the person taps ✓ again.
+    - 🔴 **A number:** React leaves typed text in the field when it hydrates, but the row's state
+      starts from its defaults, so the next render would wipe it and the next ✓ log the
+      prescription's load. Each row copies its fields in at mount, tapped or not, **before** any
+      kept ✓ is sent.
+    - **Sent one row at a time, each from a new task**, after the row before has rendered: an empty
+      reps field copies that row (invariant 32). Not a microtask, which could run between React's two
+      click listeners for the tap that hydrated the row; `holdEarly` guards that case too.
+    - **Known limit:** a tap on another set made while the page is starting, and delivered before the
+      kept ✓s are sent, goes before them, so an empty reps field may take the prescription's reps,
+      not an earlier kept set's. Never a load.
+    - **After ten seconds with no scripts the mark goes**, so a page that never finishes loading
+      does not look as if it is sending. That tap is not sent later.
+    - A kept ✓ never moves focus, and a refused number takes it only from the page or its own row.
+    - Tests: `early-tap.test.tsx` (the server's HTML, the real script, then `hydrateRoot`); the real
+      nonce, chunks held back, and a reload: `e2e/day-page.spec.ts` "a ✓ tapped before the page’s
+      scripts arrive waits, then saves".
 
 ## Recorded differences from the prototype (v12)
 

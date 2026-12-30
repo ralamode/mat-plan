@@ -68,7 +68,7 @@ export {
 // a number is spelled, how old a last weight is, the entry that keeps one, how many one request takes, and
 // the grace after they show.
 export { keptProgramWeight, keptWeight, WEIGHT_OUTCOME } from './program/kept-weights';
-export { MAX_KEPT_PROGRAM_PAIRS, MAX_KEPT_PROGRAM_WEIGHTS } from './program/limits';
+export { MAX_DAY_EXTRAS, MAX_KEPT_PROGRAM_PAIRS, MAX_KEPT_PROGRAM_WEIGHTS } from './program/limits';
 export { quantityText } from './program/quantity-text';
 export { isoDayDiff } from './iso-day-diff';
 export { SURE_GRACE_MS } from './soft-notes';
