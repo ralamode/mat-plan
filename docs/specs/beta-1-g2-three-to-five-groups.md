@@ -195,7 +195,9 @@ facts they read, with golden vectors in JSON.
   walking. `QUALIFIES`, a `Record<ActivityTypeKey, boolean>`, holds the list, so a new type does not
   compile until it is placed. Weigh-ins, notes, moves, picked replacements and excusals are not
   activity, and nor are the rows of a workout whose counting switch is off, and of anything that
-  replaces it (Delta 2, item 12). A practice or other activity logged on its own still is.
+  replaces it (Delta 2, item 12). A practice or other activity logged on its own still is. A switched-off
+  workout done in place of a counting one is still not activity, but it completes that commitment, so
+  line 3 earns the day (Delta 4, item 1).
 
 ### The verdict
 
@@ -222,10 +224,12 @@ on the day twice, any excusal, and any qualifying activity. It takes the first l
   "done", and it never says "missed".
 - **Done** means every required row has all of its prescribed sets confirmed. Lighter loads or fewer
   reps still count; a missing set does not. A replacement stands in for the original: it is done when
-  its own required rows are, or, if it has none, when it has at least one confirmed set. A practice
+  its own required rows are, or, if it has none, when it has at least one confirmed set, whether or not
+  its own counting switch is on (Delta 4, item 1). A practice
   standing in is done only with its "this was completed" tick, given today or yesterday; minutes
   alone leave the original owed (Delta 2, item 4).
-- **One workout on a day twice.** Two matching versions are one commitment. Two different versions
+- **One workout on a day twice.** Two matching versions are one commitment, and a set logged in that
+  workout on that day counts for both, so the facts give each the same confirmed sets (Delta 4, item 2). Two different versions
   are one commitment too: it is done when the version the athlete picked is done, and the one not
   picked is never missed (Delta 2, item 8). A workout that stands in for another, and is also due in
   its own right, is two commitments: done once, it counts for the one it replaced (Delta 2, item 11).
@@ -654,11 +658,15 @@ it.
   existing member's role untouched; joining never creates a household; at most 5 pending invitations a
   group and one send per address in 10 minutes; always as Member once roles ship.
 - **The role is read from the database inside the write's transaction,** by the signed-in login, `FOR SHARE`, on the row that removal and demotion update. **A membership write is the exception:** it locks the household first, then the membership rows it will update, its own caller's included, `FOR NO KEY UPDATE` in id order, and only then reads the role. So two owners demoting each other, or one leave sent twice, wait instead of deadlocking. The two owner actions on `main` move to the same check.
-- **When an owner is removed, is demoted or leaves, the invitations they sent are cancelled,** those that nobody has accepted.
+- **When an adult is removed, every invitation of the group that nobody has accepted is cancelled,** whoever sent it,
+  so one that another owner sent to the removed adult's own address can't let them back in. An owner may have to send
+  an open invitation again (Delta 4, item 3). **When an owner is demoted or leaves, the invitations they sent are
+  cancelled,** those that nobody has accepted.
 - **Removal and leaving** end the membership, not the login or any athlete's history. Before
   confirming, the screen says who loses access and when, that every athlete's history stays and who can
   still see it, how an adult asks for a copy or an erasure of their own data **before** they go, and
-  that coming back takes a new invitation. Afterwards that person sees that they are no longer in the
+  that coming back takes a new invitation. Before a removal it also says that every open invitation of
+  the group stops working. Afterwards that person sees that they are no longer in the
   group, not that they may have used the wrong account.
 - **What stays about them:** the ended membership with its login id and 13+ statement, until the group
   is deleted or they delete their account; their audit rows for the audit's own 90 days, two weeks of them as the line the group sees, with no name; and a link to that membership on a record they deleted, until
@@ -786,17 +794,17 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 
 ### Last time and the note (LT)
 
-| Id  | Criterion                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LT1 | Last time **shall** show the latest earlier date with that movement, through a rename, a program change and unplanned work, with same-day sessions kept apart                                                                                                                                                                                                                                                                                         |
-| LT2 | The value offered for reuse **shall** skip hidden, unknown, no-copy and incomparable values, and opening the sheet **shall** write nothing                                                                                                                                                                                                                                                                                                            |
-| LT3 | The day page **shall** make the same number of queries for one item as for twelve                                                                                                                                                                                                                                                                                                                                                                     |
-| LT4 | The sheet **shall** link to that day's page                                                                                                                                                                                                                                                                                                                                                                                                           |
-| LT5 | The note **shall** be reachable from More, never required and never pre-filled. Beside the field, before typing and without a tap, it **shall** say, and the field **shall** be described by: "Everyone in your group can read, change or remove this, including people who join later. Not for injuries or illness."                                                                                                                                 |
-| LT6 | With a unique string saved as a note and an excusal made, neither the string nor the excusal's reason column **shall** appear in any Progress response, the report, an audit row or an error payload, a failed or `stale` save included, for the stored note and for the words typed                                                                                                                                                                  |
-| LT7 | A removed note **shall** be erased at once and restorable by nobody, one hidden with its session included. **When** a session's last live record is deleted, un-ticked or cleared, its notes **shall** leave every read and export, come back with the first record restored, and be erased by the same purge; the clear and delete dialogs **shall** say so                                                                                          |
-| LT8 | **If** the note there now is not the one a person's page showed, or that one is gone when they save, **then** the save or removal **shall** answer `stale` and write nothing, and the screen **shall** show the newer note or say it was removed, keep what was typed and ask first. On two connections, two saves from one version **shall** store exactly one. A repeat of a save that succeeded, with nothing changed since, **shall** answer `ok` |
-| LT9 | **When** the session Last time shows has a note on that exercise, the sheet **shall** show it under that session's sets, as "Note that day" and its words, and the button that opens the sheet **shall** read "Last time, with a note", through a program change too. The day read **shall** say only that there is one, never its words. With no note, neither **shall** appear. A hidden session's note **shall** give neither (Delta 3, item 1)    |
+| Id  | Criterion                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| LT1 | Last time **shall** show the latest earlier date with that movement, through a rename, a program change and unplanned work, with same-day sessions kept apart                                                                                                                                                                                                                                                                                                                                                                                                |
+| LT2 | The value offered for reuse **shall** skip hidden, unknown, no-copy and incomparable values, and opening the sheet **shall** write nothing                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| LT3 | The day page **shall** make the same number of queries for one item as for twelve                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| LT4 | The sheet **shall** link to that day's page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| LT5 | The note **shall** be reachable from More, never required and never pre-filled. Beside the field, before typing and without a tap, it **shall** say, and the field **shall** be described by: "Everyone in your group can read, change or remove this, including people who join later. Not for injuries or illness."                                                                                                                                                                                                                                        |
+| LT6 | With a unique string saved as a note and an excusal made, neither the string nor the excusal's reason column **shall** appear in any Progress response, the report, an audit row or an error payload, a failed or `stale` save included, for the stored note and for the words typed                                                                                                                                                                                                                                                                         |
+| LT7 | A removed note **shall** be erased at once and restorable by nobody, one hidden with its session included. **When** a session's last live record is deleted, un-ticked or cleared, its notes **shall** leave every read and export, come back with the first record restored, and be erased by the same purge; the clear and delete dialogs **shall** say so                                                                                                                                                                                                 |
+| LT8 | **If** the note there now is not the one a person's page showed, or that one is gone when they save, **then** the save or removal **shall** answer `stale` and write nothing, and the screen **shall** show the newer note or say it was removed, keep what was typed and ask first. On two connections, two saves from one version **shall** store exactly one. A repeat of a save that succeeded, with nothing changed since, **shall** answer `ok`; a first save sent again after the note it made was removed **shall** answer `stale` and write nothing |
+| LT9 | **When** the session Last time shows has a note on that exercise, the sheet **shall** show it under that session's sets, as "Note that day" and its words, and the button that opens the sheet **shall** read "Last time, with a note", through a program change too. The day read **shall** say only that there is one, never its words. With no note, neither **shall** appear. A hidden session's note **shall** give neither (Delta 3, item 1)                                                                                                           |
 
 ### History and Progress (HP)
 
@@ -833,12 +841,12 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 | GR4  | A Member who asks for a full copy **shall** get their own record and no excusal reason, group record or other adult's login; an owner's copy **shall** leave out every other athlete 18 or older, their deleted records included. The list of a person's own deletions **shall** name no athlete. On two connections, a removal or demotion that commits after a request read its role and before its write **shall** refuse the write; so **shall** an ended owner row beside a live member row. A removed person's next request **shall** read and write nothing                       |
 | GR5  | **If** the sign-in is older than 10 minutes, or its age is missing or cannot be read, **then** every action whose Confirm column in § Writes says "recent", leaving a group included and a group's first zone excepted, **shall** answer `confirm_again` and write nothing. **When** a role changes or an adult is removed, every adult in the group **shall** see it, with its day, for 14 days                                                                                                                                                                                         |
 | GR6  | **When** an audited write commits, one row for that phase **shall** exist; **if** the insert fails, **then** the effect **shall not** happen; a repeat **shall** add none                                                                                                                                                                                                                                                                                                                                                                                                                |
-| GR7  | The join **shall** pass the list in § Roles and membership, including wrong email, reuse, expiry, revoke, two accepts at once, a sixth pending invitation, and one whose sender was removed                                                                                                                                                                                                                                                                                                                                                                                              |
+| GR7  | The join **shall** pass the list in § Roles and membership, including wrong email, reuse, expiry, revoke, two accepts at once, a sixth pending invitation, one whose sender was removed, and one that another owner sent to an adult removed since                                                                                                                                                                                                                                                                                                                                       |
 | GR8  | A deletion **shall** be asked for only with a recent sign-in, **shall** be cancelled without one, and **shall** be reported done only after the erase is verified                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | GR9  | **When** a backup is restored in the drill, no removed person **shall** get in and no invitation from before it **shall** work. The drill covers both cases in § Launch and rollback: the database as it was just before the restore can be read, and it cannot. Its fixtures include an invitation revoked since, an owner removed since, and one owner who handed over to another; no group **shall** open without an owner. Erasures are re-applied from the deletion ledger, as today                                                                                                |
 | GR10 | After each kind of erasure (athlete, household, account), no audit, verdict, capture, excusal, zone, period, policy, rotation anchor, switch day, export request or deleted record **shall** carry the erased id, or the public id of an erased membership; a planted row **shall** turn the proof red                                                                                                                                                                                                                                                                                   |
 | GR11 | **If** the write answers `confirm_again`, or the person gives up signing in, **then** nothing **shall** be written and the screen **shall** offer to sign in again and say who to write to. What was typed **shall** still be there after the trip, in that tab only and for the same login only, except an excusal reason, which is asked for again. It **shall** be gone once the write succeeds or is cancelled, at a sign-out the person chose (the trip's own is not one), at a sign-in by anyone else, and after 15 minutes                                                        |
-| GR12 | Before a removal or a leave is confirmed, the screen **shall** say what § Roles and membership lists and, for an owner, that the invitations they sent are cancelled                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| GR12 | Before a removal or a leave is confirmed, the screen **shall** say what § Roles and membership lists: before a removal, that every open invitation of the group stops working, and before an owner leaves, that the invitations they sent are cancelled. **When** an adult is removed, every invitation of the group that nobody has accepted **shall** be cancelled in the same transaction, one that another owner sent to the removed adult's address included, and their copies at the sign-in provider **shall** be gone after the commit                                           |
 | GR13 | **When** the step that removes an adult or changes their role asks for that adult's sign-in address, the server **shall** return it only to a current owner, for a live membership of the caller's own group, both checked before the sign-in provider is asked. A Member **shall** get `not_owner`; another group's membership, or an ended one, **shall** give the existing 404; in both cases the provider **shall not** be called. The answer **shall not** be cached, and no log, error report, audit row, page address, kept form, export or other read **shall** hold the address |
 
 ### Every screen (AX)
@@ -905,6 +913,14 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 | 36  | Rest, that workout's replacement done                      | neutral                | missed                 |
 | 37  | A day a moved workout passed through, nothing else due     | neutral                | missed                 |
 | 38  | Standing in and due in its own right, done once            | missed                 | missed                 |
+| 39  | Two different versions, only the one not picked done       | missed                 | missed                 |
+| 40  | A replacement with only optional rows, one set confirmed   | earned                 | earned                 |
+| 41  | Excused, nothing due, with activity                        | earned                 | earned                 |
+| 42  | One commitment withdrawn, another moved away, no activity  | neutral                | neutral                |
+| 43  | A switched-off stand-in for a counting workout, done       | earned                 | earned                 |
+
+Rows 39 to 43 are Delta 4's (item 6). `vectors.json` gains them in a pull request of its own, approved by
+someone who builds none of the rule, before S1's `judgeDay` merges.
 
 ## Chunks and order
 
@@ -1065,9 +1081,10 @@ erasure graph and in the export, and the notice, **before** the first row is wri
 | Typed targets                                                                                                  | The group                                                                               | While the athlete is on that row                                                                       | The athlete                                        | The export                                                  |
 | Copy source of a program                                                                                       | The group                                                                               | While both programs exist                                                                              | Either program                                     | —                                                           |
 | Audit rows                                                                                                     | The operator; for 14 days the group sees the kind and day of a role change or a removal | 90 days                                                                                                | The household, the athlete, or the login named     | That adult's full copy                                      |
-| Export ids, with the login and session that asked                                                              | Nobody                                                                                  | 24 hours                                                                                               | The household, or the login                        | —                                                           |
+| Export ids, with the login and session that asked                                                              | Nobody                                                                                  | 25 hours, when every daily run succeeds                                                                | The household, or the login                        | —                                                           |
 | A form kept in the browser through a trip to sign in: an athlete and dates, a zone, or a membership and a role | The same login, in the same tab                                                         | Until saved or cancelled, 15 minutes at most                                                           | It never reaches the server                        | —                                                           |
 | The id of the last save of a workout, rotation, target, note or excusal                                        | Nobody: no read returns it. It shows when the save was made                             | Until the next save                                                                                    | With the thing saved                               | —                                                           |
+| The id of the save that made a note, kept as a mark once the note is removed (Delta 4, item 5)                 | Nobody: no read returns it                                                              | With the note, then as long as its session                                                             | With the session, and by the purge that erases it  | —                                                           |
 | An adult's sign-in address, on the step that removes them or changes their role                                | Owners, on that step only                                                               | Not kept: read from the sign-in provider each time                                                     | —                                                  | —                                                           |
 | Browser error reports                                                                                          | The operator, at **Sentry**                                                             | 30 days                                                                                                | Not linked to anyone                               | —                                                           |
 
@@ -1319,7 +1336,8 @@ place. **Where the rest and the text above disagree, this wins.**
     repeat of leaving is recognized by that id, so leaving one group never answers for another.
 19. **The table sketch misses one row:** `export_requests`, one per ask (login, session, expiry, used time). It
     is used up by one `UPDATE … WHERE used_at IS NULL … RETURNING` in the release's transaction, erased with the household
-    or the login, and purged after 24 hours by the scheduler. No other confirmation is stored.
+    or the login, and purged by the scheduler: each daily run takes the rows more than an hour old, so a request
+    is gone within 25 hours (Delta 4, item 4). No other confirmation is stored.
 20. **Three reads were missing.** `excusalsOf(profile)`, owner only. `groupPeople()`, in two forms: every adult gets the adults (role, day joined and "you"), with the public id of their own membership beside the list, never on a row, and the last 14 days' role changes and removals, by kind and day; an owner also gets every adult's membership public id and the pending invitations with their addresses. `streakSettings(profile)`, any adult: the
     policy, the zone and whether counters are hidden. **While counters are hidden, `streakFor` leaves the numbers out,**
     rather than sending them with a flag.
@@ -1479,7 +1497,9 @@ and the signed scheduling record keep saying the same thing. None of D31 to D33,
     other activity logged on its own, outside the program, still earns, and so does a counting workout that has
     only optional rows (vector 16). On a recognized rest day with nothing else done, a switched-off workout done,
     and its replacement done, are each neutral under the schedule-based policy (vectors 35 and 36). Under the
-    daily-activity policy the same day is missed, by verdict line 10: it follows from the decision.
+    daily-activity policy the same day is missed, by verdict line 10: it follows from the decision. ⚠️ _Delta 4,
+    item 1: a switched-off workout done **as the replacement** for a counting one earns the day. The switch only stops
+    a workout from earning a day on its own._
 13. **Saving a workout with no exercises left, while it stands in for another, asks first** _(maintainer,
     2026-12-24)_. Before the save goes through it names the replacement, such as "Bike is standing in for the Run
     today and would have nothing left to do", and the person confirms or stops; the write checks again after the
@@ -1598,6 +1618,68 @@ proposed [Amendment 9](../decisions/0007-scheduling-model.md#amendment-9-2026-12
       takes every record that has no movement and isn't a weigh-in, so it has to leave the new kinds of activity out. EX1.
     - **F0's shapes for History** carry the movements done, the late count, one row for a cleared day, and a cursor
       that doesn't need a session, since an activity has none.
+
+## Delta 4 (2026-12-30): two answers, and what the plans asked of this spec
+
+_Roadmap alignment (2026-12-30): advances `MOT-1` and the roles half of `INVITE-1`; gates nothing._
+
+The maintainer's two answers of 2026-12-30, and the points S4's, S5's and S6's plans and the vectors' review left to
+this spec. The text above is changed wherever it would mislead, and points here. **Where the rest and this disagree,
+this wins.** No outcome ADR 0007 decides changes, so it gains no amendment.
+
+1. **A workout with "Needed for the streak" off, done as the replacement for one that is needed, earns the day**
+   _(maintainer, 2026-12-30)_. The switch only stops a workout from earning a day on its own. Example: Wednesday's
+   Run is needed; the athlete picks Easy mobility, which isn't, in its place, and does all of it. The Run's
+   commitment is done, so Wednesday is earned by verdict line 3, under either policy. Easy mobility's rows are still
+   not activity (§ Words), so the rest stays as Delta 2, item 12 has it: Easy mobility done on a rest day on its own
+   is neutral under the schedule-based policy and missed under daily activity (vector 35), and a workout done in place of Easy mobility earns nothing (vector 36). Vector 43.
+   - **The facts already carry it.** The stand-in's activity is `false`, as `facts.ts` says of a workout standing in
+     when either switch is off, and the occurrence it stands in for counts. The vectors' own test holds an
+     activity's switch to the replaced workout's, so it refuses that row: the vectors' pull request changes it to
+     accept `false` for a workout standing in when the original's switch is on, and to require `false` when it is off.
+   - **The editor's words.** The signed-off prototype's line under the switch says "Off: it can be left out, and
+     doing it when nothing else is due still counts", which vector 35 contradicts. S6 doesn't copy that sentence.
+     The words on screen are the maintainer's, asked before S6's editor pull request.
+2. **Two matching versions of one workout share their sets** _(this spec's reading)_. They are one commitment, and
+   the session holds the sets (S6's plan, § One workout, twice on a day), so a set logged in that workout on that day
+   counts for both, and the facts give each the same confirmed sets. Vector 32 is that case. `facts.ts` gains the
+   sentence with F0's streak shapes. If it is wrong, the facts builder and vector 32 change.
+3. **Removing an adult cancels every invitation of the group that nobody has accepted** _(maintainer, 2026-12-30)_,
+   whoever sent it, as `MEMBER-1`'s removal by the operator does, in its two steps (its D4): the invitations end in the removal's transaction, and the sign-in provider's copies are deleted after the commit. Otherwise an invitation that another owner sent to
+   the removed adult's own address would let them back in. An owner may have to send an open invitation again.
+   Demoting or leaving still cancels only the invitations that owner sent. When two owners remove each other, the
+   first one wins, as before (GR3); `MEMBER-1`'s hold, for a removal the operator runs, stays its own. § Roles and
+   membership, GR7 and GR12 say so.
+   - **The confirm screen's words**, proposed and **not yet approved** by the maintainer: "Every open invite to this
+     group stops working now. Anyone still waiting to join will need a new one." Until they are approved, the line
+     only has to say it; S7 shows the approved words.
+4. **An export request lasts 25 hours at most.** The scheduled run deletes requests more than an hour old, each
+   day, so one is gone within 25 hours when every run succeeds. A request is dead after 10 minutes. This replaces
+   the 24 hours of Delta 1, item 19, and of § Privacy, which no daily run could meet. S4's plan says the same; F0's PR 10
+   carries it, and the notice says 25 before the first request is stored.
+5. **A note's first save that arrives again after someone removed the note is refused** (`stale`) **and never
+   written again**, as ADR 0010 has it. The page saw no note and there is none, so the version alone can't tell. S5
+   keeps a mark: a note keeps the id of the save that made it, removing the note stores that id, and a first save with it answers `stale`. A later save's late copy finds its note gone and is already `stale`. The mark
+   holds no words, no read returns it, and it goes with its session, so the purge that erases a deleted session
+   erases it too (§ Privacy; S5's plan). LT8 gains the case. S3a's and S5's plans had the limit that it "stores it
+   again"; they are corrected.
+6. **Five more vectors,** 39 to 43, for rules no row could catch broken (the vectors' review, 2026-12-29). Each
+   follows from the rules above, with its line:
+   - 39: of two different versions, only the one not picked is done. The commitment is left: missed, line 6.
+   - 40: a replacement with only optional rows and one confirmed set is done: earned, line 3. Vector 22 is the same
+     with nothing confirmed.
+   - 41: an excused day with nothing due and some activity: earned, line 4, which comes before the excusal's line 5.
+   - 42: one commitment withdrawn and another moved away, with no activity: neutral, and the reason is the
+     withdrawal (line 7), under both policies, since line 8 is never reached.
+   - 43: item 1.
+7. **What "anything logged today" counts**, for who keeps today when the order, the days or the switch between set
+   days and turns changes (§ Rotation, PG16; S6's `keepsToday`) _(this spec's reading, from `main`)_. A set of that
+   program logged today for that athlete, live or un-ticked, as `started` counts it, which is what Change days reads
+   on `main` (`changeDaysFrom` in `packages/shared/src/program/schedule-rules.ts`); or another workout, or a practice,
+   picked for today in its place and not taken off (Delta 3, item 3). Not a weigh-in, an extra, a walk, a practice
+   or anything else logged on its own, nor a set of another program, nor the sets of a replacement that was taken
+   off. Take off keeps its own rule, where an un-ticked row doesn't count (ADR 0007). If it is wrong, S6's
+   `keepsToday` and PG3's and PG16's fixtures change. The rest of S6's D0 stays S6's own Delta.
 
 ## Review-response log
 

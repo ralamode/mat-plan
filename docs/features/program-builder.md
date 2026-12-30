@@ -351,16 +351,24 @@ flowchart LR
     - **✕, Undo, "+ Add" and a form's own buttons move the rows**, so another control can land where
       one was: a second tap within `DOUBLE_TAP_MS` removes, restores, moves and opens nothing. Two
       times are kept: ✕, Undo and a label check the last of all of these; ↑ ↓ and "+ Add" check all
-      but ✕'s, so they still answer a quick tap after it. A refused Save or Add counts (its focus can
-      scroll the page); Escape doesn't. The add form ignores only the tap that opened it, on
-      everything in it (`ignoreSameTap`), until a field changes, so a retry works.
-    - **Opening a label closes the one that was open**, so the tapped text is held under the thumb
-      (`holdUnderThumb`). The tap is also recorded, on its own time, because a phone's keyboard can
-      move the page later: ✕, Undo, ↑ ↓ and another label ignore its second tap. "+ Add" answers it,
-      and the same text keeps its field focused. Once the field has changed (`touched`), a tap on its
-      own text keeps what was typed, its refusal and the cursor; untouched, it selects the label, as
-      on opening. Focusing the field can scroll
-      the page, so the label's own suggestions, Save and Cancel ignore it too, until the field changes.
+      but ✕'s, so they still answer a quick tap after it. A refused Save or Add, or a label tap
+      refused because the open one can't be saved, counts (its focus can scroll the page); Escape
+      doesn't. The add form ignores only the tap that opened it, on everything in it
+      (`ignoreSameTap`), until a field changes, so a retry works.
+    - **Opening a label saves what was typed in the one that was open** _(maintainer, 2026-12-29)_
+      and closes it, in one update, so the tapped text is held under the thumb (`holdUnderThumb`);
+      the save is sent and said after the new field has focus. One that can't be saved stays open
+      with its message, and the other doesn't open. Only another label does this: "+ Add", ↑ ↓,
+      another slot's ✕ and the page's other sections leave the label open and unsaved, its own ✕
+      hides it until Undo (added back with "+ Add", it is dropped), and leaving the page drops it. The save is a change like any other, so it
+      ends a pending Undo. ⚠️ A suggestion counts as typed, the one that clears the label too, and a
+      label has no Undo: the status line is what says it changed. The tap is also recorded, on its
+      own time, because a phone's keyboard can move the page later: ✕, Undo, ↑ ↓ and another label
+      ignore its second tap. "+ Add" answers it, unless the label was refused, and the same text
+      keeps its field focused. Once the field has changed (`touched`), a tap on its own text keeps
+      what was typed, its refusal and the cursor; untouched, it selects the label, as on opening.
+      Focusing the field can scroll the page, so the label's own suggestions, Save and Cancel ignore
+      it too, until the field changes.
     - **The suggested label that is chosen has a 2px edge and a fill** (`CHOSEN_CLASS`), an underline
       under forced colours; never the filled button's look, which is Save's.
     - **A held Enter on Add, a label's Save, ✕ or Undo acts once** (`holdRepeat`); on ↑ ↓ it keeps
