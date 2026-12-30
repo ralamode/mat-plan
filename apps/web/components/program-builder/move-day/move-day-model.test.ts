@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   hasADayToMoveTo,
   homeMarkKey,
+  missedOccurrences,
   moveBackOffer,
   movedOn,
   moveToDays,
@@ -323,5 +324,50 @@ describe('hasADayToMoveTo: whether a day card offers Move day', () => {
   it('yes once one day does not have it, whatever other workouts do', () => {
     expect(hasADayToMoveTo(everyDay.slice(1), 'A', TODAY)).toBe(true);
     expect(hasADayToMoveTo(everyDay, 'B', TODAY)).toBe(true);
+  });
+});
+
+describe('missedOccurrences: what today’s page offers', () => {
+  const missed = (list: Occurrence[], programs = ['p1', 'p2']) =>
+    missedOccurrences(list, programs, TODAY).map((o) => `${o.name} ${o.firstDueDay}`);
+
+  it('the days before today, newest first, back to the window’s edge by the first due day', () => {
+    const edge = -MISSED_MOVE_WINDOW_DAYS;
+    const list = [
+      occ('Too old', day(edge - 1)),
+      moved('Too old, moved', day(edge - 1), day(-2)),
+      occ('Edge', day(edge)),
+      moved('Moved, then missed', day(-5), day(-3)),
+      occ('S', day(-1), { program: P2 }),
+      occ('Today', day(0)),
+    ];
+    expect(missed(list)).toEqual([
+      `S ${day(-1)}`,
+      `Moved, then missed ${day(-5)}`,
+      `Edge ${day(edge)}`,
+    ]);
+  });
+
+  it('🔴 not one that was started, nor one from a program the athlete has left', () => {
+    const list = [
+      occ('Started', day(-2), { started: true }),
+      occ('Left', day(-2), { program: P2 }),
+      occ('A', day(-2)),
+    ];
+    expect(missed(list, ['p1'])).toEqual([`A ${day(-2)}`]);
+  });
+
+  it('not one that every day in reach already has', () => {
+    const list = Array.from({ length: MOVE_AHEAD_DAYS + 3 }, (_, i) => occ('Daily', day(i - 2)));
+    expect(missed(list)).toEqual([]);
+    expect(missed(list.slice(0, -1))).toHaveLength(2);
+  });
+
+  it('those due again today come after the rest', () => {
+    const list = [occ('A', day(-4)), occ('Routine', day(-1)), occ('Routine', day(0))];
+    expect(missed(list)).toEqual([`A ${day(-4)}`, `Routine ${day(-1)}`]);
+    // Today's is under way: nothing is left to do instead, so the newest comes first again.
+    list[2] = occ('Routine', day(0), { started: true });
+    expect(missed(list)).toEqual([`Routine ${day(-1)}`, `A ${day(-4)}`]);
   });
 });

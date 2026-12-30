@@ -63,8 +63,8 @@ below. Nothing is bought, imported or inferred.
   app also records whether each number was typed, filled in from the program's target, or copied from
   an earlier set. Sets logged before this was added may have no such record.
   An **extra** is an exercise you add to today that is not in the athlete's program. The app stores the movement and,
-  if you enter them, how many sets and the reps, time or count, and no weight. The app also records
-  that the reps, time or count was typed.
+  if you enter them, how many sets and the reps, time, distance or count, and no weight. A distance is stored with the
+  unit you pick. The app also records that the reps, time, distance or count was typed.
 - **Wrestling practice** — how many minutes, and the day. Typed by whoever logs it (before 16
   November 2026 a tap always recorded 90 minutes).
 - **Earlier check-ins and wake-up times** — whether a habit was done or a count, and the day, and
@@ -649,6 +649,7 @@ removed. A removed one is hidden, with a short Undo. No new kind of information 
 **2026-12-29:** re-reviewed against copying a ready-made program: anyone signed in to a group can copy Daily Five into it, and the app keeps which program is that copy. That mark says nothing about any athlete.
 **2026-12-29:** re-reviewed against moving a workout to another day: the app stores the move and a reason if one is picked. A move put back on its own day is the first thing about an athlete that the app deletes by itself.
 **2026-12-30:** re-reviewed against removing an adult from a group: a short record of the removal and the emails about it are kept, for the times in "How long we keep it". The script that removes an adult is not built yet, and no such record is written until it is.
+**2026-12-30:** an extra can now record a distance, with the unit you pick.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -663,6 +664,8 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 
 - **When an adult is removed from a group, we will keep a short record of it** for 7 days and 6 hours,
   and the emails about it until that record is deleted. "How long we keep it" says what the record holds.
+- **An extra can now record a distance.** It is stored with the unit you pick, and it goes out in the
+  export.
 
 ## What changed on 29 December 2026
 

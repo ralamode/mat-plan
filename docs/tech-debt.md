@@ -15,18 +15,22 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
-### Six streak rules have no expected result that would catch them broken (added 2026-12-29, the vectors' review)
+### No expected streak result has a day that is already final (added 2026-12-30, the review of rows 39 to 43)
 
-- **What & why it's debt:** the 38 rows of `packages/shared/src/streak/vectors.json` are the spec's, and these
-  need a row of their own, which is a change to the spec's § Vectors first. (1) Of two different versions of a workout, only the
-  one not picked is done: the day is missed. (2) Two matching versions are one commitment: `DayFacts` does not say
-  whether both carry the sets they share, and row 32 assumes they do. (3) A replacement with only optional rows is
-  done by one confirmed set. (4) An excused day with activity and nothing owed is earned. (5) One workout withdrawn
-  and another moved away: the reason is the withdrawal. (6) A switched-off workout stands in for a counting one
-  and is done: the spec does not say what the day comes to, and `vectors.test.ts` would refuse that row, because it holds an activity's switch to the replaced workout's.
-- **Impact:** S1's `judgeDay` could get one of these wrong and still match every row.
-- **Proposed fix:** the spec's owner adds the rows, or S1 tests each beside `judgeDay`, one line in `facts.ts` settles (2), and
-  the test takes `false` for a workout standing in (6).
+- **What & why it's debt:** every row of `packages/shared/src/streak/vectors.json` is today, yesterday or a closed day.
+  None has the stage `settled`, and the spec's § Vectors names no such day.
+- **Impact:** a `judgeDay` that treats a final day as still open would match every row.
+- **Proposed fix:** S1 tests, beside `judgeDay`, that a settled day gets the same outcome as a closed one with the same facts.
+- **Severity:** medium, before S1's `judgeDay` merges.
+
+### Nothing checks that two matching versions of one workout carry the same confirmed sets (added 2026-12-29, the vectors' review)
+
+- **What & why it's debt:** two matching versions of a workout on one day are one commitment, and a set logged in
+  that workout counts for both (spec Delta 4, item 2). `facts.ts` says so, and row 32 of
+  `packages/shared/src/streak/vectors.json` has facts already built that way. The rows start at the facts, so none
+  of them can catch code that builds the facts with the sets on one version only.
+- **Impact:** a day whose workout is done could read as missed, with every expected result still matched.
+- **Proposed fix:** S1 tests it where the day's facts are built: one logged set shows in both occurrences.
 - **Severity:** medium, before S1's `judgeDay` merges.
 
 ### The check that finds unregistered shared schemas misses three kinds of export (added 2026-12-29, #1346's review)
