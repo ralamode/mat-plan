@@ -732,6 +732,44 @@ describe('focus when a button on a set’s status line goes', () => {
       expect(control.actions.logRow).toHaveBeenCalledTimes(1);
     });
 
+    it('🔴 a missed lift, then a press in this set’s other field at once: cancelled, and only the new number counts', async () => {
+      const { rect, lift, sent } = await pressed();
+      rect.mockReturnValue(at(180));
+      lift(320, 120);
+      const reps = within(bench()).getAllByRole<HTMLInputElement>('textbox')[1]!;
+      act(() => void fireEvent.pointerDown(reps, { pointerId: 2 }));
+      act(() => reps.focus());
+      expect(status()).toContain(cancelled);
+      expect(load().value).toBe(valuesText(base.values).split(' ')[0]);
+      act(() => void fireEvent.change(reps, { target: { value: '3' } }));
+      await act(async () => reps.blur());
+      expect(sent).toHaveBeenCalledTimes(2);
+      expect(sent.mock.lastCall![0].values).toEqual({ ...base.values, reps: 3 });
+    });
+
+    it('🔴 a missed lift, then a second press on the ✕ dragged off it: still cancelled, nothing sent', async () => {
+      const { x, rect, lift, sent } = await pressed();
+      rect.mockReturnValue(at(180));
+      lift(320, 120);
+      act(() => void fireEvent.pointerDown(x, { pointerId: 2 }));
+      act(() => void fireEvent.pointerUp(window, { pointerId: 2, clientX: 20, clientY: 400 }));
+      await grace();
+      expect(status()).toContain(cancelled);
+      expect(cancel()).toBeNull();
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+
+    it('🔴 a long press on a still ✕, then a tap that moves the page: called off, so the number is sent (D43)', async () => {
+      const { rect, lift, sent } = await pressed();
+      lift(320, 120);
+      const other = within(bench()).getAllByRole('textbox').at(-1)!;
+      act(() => void fireEvent.pointerDown(other, { pointerId: 2 }));
+      rect.mockReturnValue(at(180));
+      await grace();
+      expect(status()).not.toContain(cancelled);
+      expect(sent).toHaveBeenCalledTimes(2);
+    });
+
     it('a right-click on the ✕ holds nothing', async () => {
       const control = mount(yesterdayHalfDone, { change: true });
       type('40');
