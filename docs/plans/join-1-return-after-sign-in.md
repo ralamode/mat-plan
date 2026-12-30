@@ -16,7 +16,7 @@
 On the development instance, someone who opens `/sign-in?redirect_url=/settings` and signs in with
 Google lands on `/p` _(maintainer, 2026-12-23)_.
 
-1. After Google, the browser asks for `/settings` (_inferred_).
+1. After Google, the browser asks for `/settings`, as a page load (_seen on development, 2026-12-29_).
 2. On development, Clerk's browser script writes the session cookies, and it has not run yet at that
    point (_inferred_). The server's answer is a fact: the maintainer's run logged
    `session-token-and-uat-missing`. Clerk's own middleware code (`@clerk/backend` 3.37.0), run locally
@@ -63,13 +63,29 @@ again. `DEL-1` and the role change must check that themselves.
 
 **What this does not change.** Who is signed in, what a page checks, or Clerk's settings. A visitor
 could already type any `redirect_url` on `/sign-in`, and whether Clerk refuses one that leaves the
-site is _unverified_ (a check below). The
+site was a check below: on development it does (2026-12-29). The
 sign-out button is on `/p` only, which has no return path. If someone signs out in another tab and a
 different person signs in from an open Settings page, they reach Settings and see their own group:
 that page checks the session and the membership itself.
 
-**A loop?** `/settings` signed out on the server and signed in for Clerk's script would bounce, as
-`/p` can today. By the time the script leaves `/sign-in` it should have written the cookies (_inferred_), which is how the default `/p` appears to work now. The maintainer's first check will confirm it.
+**A detour, and a loop?** The maintainer's run (development, 2026-12-29) shows the defect above, now
+ending in the right place. In one of three arrivals on `/settings` from Google, the server still saw
+nobody signed in:
+
+1. `/settings` has a `loading.tsx`, so the page starts to show before `requireSession()` answers. The
+   redirect then arrives as a second page load, `/sign-in?redirect_url=%2Fsettings`, about a second after
+   the first (from the dev server's request trace).
+2. There, Clerk's card finds the session in the browser, logs that `<SignIn/>` "cannot render when a
+   user is already signed in", and goes to its after-sign-in address: `/settings`. That request was
+   signed in, and nothing followed it.
+
+Why the server saw no session that once is still _inferred_ (step 2 of the defect). `main` takes the
+same detour through a bare `/sign-in` and ends on `/p`, so this fix changes where it ends, not whether
+it happens. Nobody loses anything typed: the detour starts before the page has shown its content.
+
+It did not repeat in that run. It would loop only if the server went on seeing no session while
+Clerk's script saw one, for example if the browser refused the cookies the script writes (_inferred,
+not tried_). `main` has the same exposure between `/p` and `/sign-in`.
 
 ## Privacy
 
@@ -91,18 +107,22 @@ gains one sentence in this PR.
 
 ## Acceptance
 
-- [ ] Signed out, `/settings` redirects to `/sign-in?redirect_url=%2Fsettings`, and every other page
+- [x] Signed out, `/settings` redirects to `/sign-in?redirect_url=%2Fsettings`, and every other page
       to `/sign-in` with no query.
-- [ ] A value off the list never reaches the redirect, even through a cast.
+- [x] A value off the list never reaches the redirect, even through a cast.
 
-**The maintainer's checks, on development, with a real Google account:**
+**The maintainer's checks, on development, with a real Google account** _(run 2026-12-29 at
+`cf8329eea`: all three passed)_**:**
 
-- [ ] Sign in from `/sign-in?redirect_url=/settings`: it ends on `/settings`. In the Network panel, note
+- [x] Sign in from `/sign-in?redirect_url=/settings`: it ends on `/settings`. In the Network panel, note
       whether the first request for `/settings` is a page load, and what the sign-in request sends Clerk as the
-      destination.
-- [ ] With Settings open, sign out in another tab and sign in as a second person: only their group
-      shows, and Back does not show the first person's list.
-- [ ] Sign in from `/sign-in?redirect_url=https://example.org/`: it stays on this site.
+      destination. **Result:** it ended on `/settings`; the first request was a page load, and the
+      sign-in request sends Clerk `/settings`.
+- [x] With Settings open, sign out in another tab and sign in as a second person: only their group
+      shows, and Back does not show the first person's list. **Result:** as expected.
+- [x] Sign in from `/sign-in?redirect_url=https://example.org/`: it stays on this site. **Result:** it
+      ended on `/p`, and so did `//example.org`. Clerk's script logged that each address is not an allowed
+      origin. The first was opened while already signed in, the second signed out.
 
 ## Review-response log
 
@@ -124,12 +144,12 @@ Plan reviewed at `9d0aca832` by the security and privacy lenses (2026-12-23): BL
 The diff was read at `257f65e19` by the same two lenses (2026-12-23): P0 0 · P1 0. The findings above
 are closed. Their P2s:
 
-| #   | Lens              | Finding                                                                                                       | Verdict      | What changed                                                                                  |
-| --- | ----------------- | ------------------------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------- |
-| 11  | Security; Privacy | The scan for hand-written return addresses missed Clerk's other parameters, props and helpers, and `proxy.ts` | **fixed**    | One wider pattern, with a planted case for each                                               |
-| 12  | Security          | Two sentences stated an inference as fact                                                                     | **fixed**    | "A loop?" here, and the PR description                                                        |
-| 13  | Security          | The off-site check's result has nowhere to land                                                               | **accepted** | One dated line in SECURITY.md once the check has run, or a tech-debt row if this merges first |
-| 14  | Privacy           | The inventory sentence lacked a date, its test, an unread mark and a header entry                             | **fixed**    | The lens's wording                                                                            |
+| #   | Lens              | Finding                                                                                                       | Verdict   | What changed                                    |
+| --- | ----------------- | ------------------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------- |
+| 11  | Security; Privacy | The scan for hand-written return addresses missed Clerk's other parameters, props and helpers, and `proxy.ts` | **fixed** | One wider pattern, with a planted case for each |
+| 12  | Security          | Two sentences stated an inference as fact                                                                     | **fixed** | "A loop?" here, and the PR description          |
+| 13  | Security          | The off-site check's result has nowhere to land                                                               | **fixed** | One dated line in SECURITY.md, 2026-12-29       |
+| 14  | Privacy           | The inventory sentence lacked a date, its test, an unread mark and a header entry                             | **fixed** | The lens's wording                              |
 
 An external reviewer read the diff once, at `196ad8403`: P0 0 · P1 0 · P2 4.
 

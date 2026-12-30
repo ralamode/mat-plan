@@ -158,6 +158,10 @@ goes false the day a scope lands. Do not read the named exceptions below as perm
   - **It rests on Google being the only sign-in method, with no second factor offered.** Checking the
     claim, and what to do before adding either: [runbooks](../docs/runbooks.md) → "Check the recent
     sign-in claim".
+- **An off-site `redirect_url` on `/sign-in` is refused by Clerk's script, not by our code.** Anyone can
+  type one. Checked on development, 2026-12-29: `https://example.org/` and `//example.org` both ended on
+  `/p`. Clerk's script floats, so no test here sees a change. The one address the app writes itself comes
+  from a fixed list (`apps/web/lib/sign-in-return.ts`).
 - **The test session bypass is an authentication bypass in production code, contained three ways.**
   `E2E_SESSION_BYPASS_USER_ID` makes `getCurrentUser()` (`apps/web/lib/dal/session.ts`) return a
   synthetic principal before Clerk is asked, so the Playwright smoke and `screenshot:ephemeral` can

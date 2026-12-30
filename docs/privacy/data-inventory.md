@@ -1563,8 +1563,8 @@ to that host for the whole sign-in exchange. So the honest statement is now in *
    Since 2026-12-23 (`JOIN-1`'s return path), a request the server sees as signed out, for a page on
    `SIGN_IN_RETURN_PATHS` (`apps/web/lib/sign-in-return.ts`; `/settings` when written), is sent to
    `/sign-in` with that page's path as `redirect_url`. Clerk's code on that screen reads it and returns
-   the person there after sign-in; before this the destination was always the default, `/p`. ⏳ Whether
-   it also reaches Clerk's servers is not read on the wire; this file assumes it does. The value is a
+   the person there after sign-in; before this the destination was always the default, `/p`. It also
+   reaches Clerk's servers: the sign-in request carries it (read on development, 2026-12-29). The value is a
    route name: each entry must be a protected page with no dynamic segment
    (`apps/web/lib/sign-in-return.test.ts`), so it never holds an id. **No training, bodyweight
    or athlete data is involved** — `/sign-in` reads none of it, by the same rule `/` and `/privacy`
