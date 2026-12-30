@@ -2,6 +2,7 @@ import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { isPublicPath, PUBLIC_PATHS } from '@/lib/public-paths';
@@ -49,6 +50,23 @@ const handlers = handlerFiles(APP_DIR);
 const app = (pattern: string) => appFiles(APP_DIR, pattern);
 
 /**
+ * Is `name` given to anything here besides the import: a local, a parameter, a destructured value?
+ * Any other node that carries the name counts, so an odd case is refused, not missed.
+ */
+function isRebound(src: string, name: string): boolean {
+  const visit = (node: ts.Node): boolean => {
+    const own = (node as { name?: ts.Node }).name;
+    return (
+      (!ts.isImportSpecifier(node) && !!own && ts.isIdentifier(own) && own.text === name) ||
+      !!ts.forEachChild(node, (child) => visit(child) || undefined)
+    );
+  };
+  return visit(
+    ts.createSourceFile('page.tsx', src, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX),
+  );
+}
+
+/**
  * Is every `requireSession` call in this source awaited, with no argument or one route constant
  * imported from `lib/constants.ts`? Counted over every call, so one good call cannot cover a bad one.
  * The run-time list in `lib/sign-in-return.ts` is the boundary; this keeps a request's value from
@@ -64,10 +82,7 @@ function sessionCallsAreSafe(src: string): boolean {
     all.length > 0 &&
     all.length === good.length &&
     good.every(
-      ([, name]) =>
-        name === undefined ||
-        // Imported, and not re-declared by a local of the same name.
-        (imported.includes(name) && !new RegExp(`\\b(?:const|let|var)\\s+${name}\\b`).test(src)),
+      ([, name]) => name === undefined || (imported.includes(name) && !isRebound(src, name)),
     )
   );
 }
@@ -116,6 +131,22 @@ describe('nothing from a request can become the way back after sign-in (JOIN-1)'
     [
       'a request value in a local that shadows the import',
       `${IMPORT}const SETTINGS_PATH = (await searchParams).next as never;\nawait requireSession(SETTINGS_PATH);`,
+    ],
+    [
+      'a parameter that shadows the import',
+      `${IMPORT}async function go(SETTINGS_PATH: never) { await requireSession(SETTINGS_PATH); }`,
+    ],
+    [
+      'a destructured parameter that shadows the import',
+      `${IMPORT}export default async function Page({ SETTINGS_PATH }: never) { await requireSession(SETTINGS_PATH); }`,
+    ],
+    [
+      'a renamed destructured value that shadows the import',
+      `${IMPORT}async function go() { const { next: SETTINGS_PATH } = (await searchParams) as never; await requireSession(SETTINGS_PATH); }`,
+    ],
+    [
+      'an array value that shadows the import',
+      `${IMPORT}async function go() { const [SETTINGS_PATH] = values as never; await requireSession(SETTINGS_PATH); }`,
     ],
     [
       'a bad call beside a good one',

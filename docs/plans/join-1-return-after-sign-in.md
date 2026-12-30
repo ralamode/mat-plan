@@ -95,15 +95,15 @@ gains one sentence in this PR.
 
 ## Files
 
-| File                                        | Change | What                                                                                                  |
-| ------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------- |
-| `apps/web/lib/sign-in-return.ts` + test     | NEW    | D1 to D3: the list, its type, the helper                                                              |
-| `apps/web/lib/dal/session.ts` + test        | EDIT   | `requireSession(returnTo?)`                                                                           |
-| `apps/web/app/settings/page.tsx`            | EDIT   | `requireSession(SETTINGS_PATH)`                                                                       |
-| `apps/web/app/pages-need-a-session.test.ts` | EDIT   | The call-shape scan, with planted bad calls                                                           |
-| `apps/web/e2e/landing.spec.ts`              | EDIT   | The signed-out sweep compares only the path today; it also checks the exact query, driven by the list |
-| `docs/features/write-path.md`               | EDIT   | One line beside the session notes                                                                     |
-| `docs/privacy/data-inventory.md`            | EDIT   | One sentence: what Clerk's sign-in receives                                                           |
+| File                                        | Change | What                                                                                           |
+| ------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `apps/web/lib/sign-in-return.ts` + test     | NEW    | D1 to D3: the list, its type, the helper                                                       |
+| `apps/web/lib/dal/session.ts` + test        | EDIT   | `requireSession(returnTo?)`                                                                    |
+| `apps/web/app/settings/page.tsx`            | EDIT   | `requireSession(SETTINGS_PATH)`                                                                |
+| `apps/web/app/pages-need-a-session.test.ts` | EDIT   | The call-shape scan, with planted bad calls                                                    |
+| `apps/web/e2e/landing.spec.ts`              | EDIT   | The signed-out sweep compares only the path today; it also checks the exact query, written out |
+| `docs/features/write-path.md`               | EDIT   | One line beside the session notes                                                              |
+| `docs/privacy/data-inventory.md`            | EDIT   | One sentence: what Clerk's sign-in receives                                                    |
 
 ## Acceptance
 
@@ -159,3 +159,11 @@ An external reviewer read the diff once, at `196ad8403`: P0 0 · P1 0 · P2 4.
 | 16  | The scan read only TypeScript files                        | **fixed** | It reads every script extension |
 | 17  | A second return address inside `ClerkRoot` would go unseen | **fixed** | The one allowed there is pinned |
 | 18  | "A loop?" still stated the cookie timing as fact           | **fixed** | Marked inferred                 |
+
+An independent read of the changed test lines, at `8d667f603` (2026-12-30): weakens one test, P0 0 · P1 1 ·
+P2 0.
+
+| #   | Finding                                                                                      | Verdict          | What changed                                                                  |
+| --- | -------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------- |
+| 19  | A parameter or destructured value that shadows the imported constant passed the scan         | **holds**, fixed | The scan reads the syntax tree and refuses any rebinding, with four new cases |
+| 20  | The browser sweep built its expected address with the app's helper (raised beside that read) | **holds**, fixed | The address is written out                                                    |
