@@ -23,6 +23,7 @@ import { schema } from '../../src/client';
 import { movementHistory } from '../../src/queries/progress/movement-history';
 import { movementsLogged } from '../../src/queries/progress/movements-logged';
 import { addExtra } from '../../src/writers/day/extras';
+import { insertMovementOwnedBy } from '../../src/writers/ownership';
 import {
   activityTypeIdOf,
   expectOk,
@@ -113,20 +114,27 @@ async function progressFixture(tx: VerifyTx) {
         .returning({ id: schema.sessions.id, publicId: schema.sessions.publicId })
     )[0]!;
   const lift = await publicIdOf(f.moves.weight_reps);
-  const [theirs] = await tx
-    .insert(schema.movements)
-    .values({
-      publicId: newId(),
-      slug: 'verify-s4-foreign',
-      name: 'Another group’s lift',
-      householdId: f.F_SCOPE.householdId,
+  /** An item a group made, by its internal id. */
+  const madeBy = async (scope: ProgramRowFixture['H_SCOPE'], name: string) => {
+    const publicId = newId();
+    await insertMovementOwnedBy(asTx(tx), scope, {
+      publicId,
+      slug: `verify-s4-${publicId}`,
+      name,
+      isBodyweight: false,
       trackingType: TRACKING_TYPE.weight_reps,
-    })
-    .returning({ id: schema.movements.id });
+    });
+    const [row] = await tx
+      .select({ id: schema.movements.id })
+      .from(schema.movements)
+      .where(eq(schema.movements.publicId, publicId));
+    return row!.id;
+  };
   return {
     ...f,
     lift,
-    foreignMove: theirs!.id,
+    madeBy,
+    foreignMove: await madeBy(f.F_SCOPE, 'Another group’s lift'),
     publicIdOf,
     log,
     session,
@@ -343,19 +351,7 @@ async function verifyCorrectionStaysPut(f: Fixture) {
 }
 
 async function verifyMovementsLogged(f: Fixture, tx: VerifyTx) {
-  const named = async (name: string) =>
-    (
-      await tx
-        .insert(schema.movements)
-        .values({
-          publicId: newId(),
-          slug: `verify-s4-${newId()}`,
-          name,
-          householdId: f.H_SCOPE.householdId,
-          trackingType: TRACKING_TYPE.reps,
-        })
-        .returning({ id: schema.movements.id })
-    )[0]!.id;
+  const named = (name: string) => f.madeBy(f.H_SCOPE, name);
   const weighIn = async (over: Partial<typeof schema.entries.$inferInsert>) =>
     tx.insert(schema.entries).values({
       publicId: newId(),
