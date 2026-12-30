@@ -17,6 +17,7 @@ import {
   SAVING_LABEL,
   TICK_FOCUS_CLASS,
 } from '@/lib/constants';
+import { LOGS_ON_TAP_ATTRIBUTE } from '@/lib/early-tap';
 import { cn } from '@/lib/utils';
 
 import { useDay } from './day-context';
@@ -30,7 +31,7 @@ import {
   unitSuffix,
   type RowField,
 } from './row-values';
-import type { RowChange } from './use-change';
+import { inRow, type RowChange } from './use-change';
 import { useGoneWithFocus, type GoneField } from './use-name-focus';
 import { useRow } from './use-row';
 
@@ -212,6 +213,8 @@ export function Tick({
           tickRef.current?.focus();
           void change.pressTick(event.timeStamp);
         }}
+        // A tap before hydration is kept only where it would log the row (`lib/early-tap.ts`).
+        {...{ [LOGS_ON_TAP_ATTRIBUTE]: r.logged === null ? '' : undefined }}
         aria-pressed={shownLogged}
         aria-label={DAY_COPY.logLabel(label)}
         // Dimmed only while a Change saves, when a tap is dropped; a tap during a ✓ or un-tick is
@@ -244,6 +247,8 @@ export function Tick({
           // so they show on the done fill as on an empty ✓ (a `done` dash on a `done` fill does
           // not); not a fade (a faded glyph fails contrast), and a border style forced colours keep.
           r.pending && 'border-foreground border-2 border-dashed',
+          // Tapped before hydration: the same dashes and a dark glyph, never the fill (`globals.css`).
+          'early-tap',
         )}
       >
         <span aria-hidden="true">✓</span>
@@ -306,12 +311,17 @@ export function useFocusRefusedField(
   r: ReturnType<typeof useRow>,
   fields: React.RefObject<Partial<Record<RowField, HTMLInputElement | null>>>,
   first: RowField | undefined,
+  rowId: string,
 ) {
   const invalid = r.error?.invalid === true;
   const field = r.error?.field ?? first;
   useEffect(() => {
-    if (invalid && field) fields.current[field]?.focus();
-  }, [invalid, field, r.error, fields]);
+    if (!invalid || !field) return;
+    // Not away from another row: a ✓ kept from before hydration is refused with focus anywhere.
+    const active = document.activeElement;
+    if (active && active !== document.body && !inRow(active, rowId)) return;
+    fields.current[field]?.focus();
+  }, [invalid, field, r.error, fields, rowId]);
 }
 
 /** A number field of a row: its name, placeholder, and Enter as the ✓. */

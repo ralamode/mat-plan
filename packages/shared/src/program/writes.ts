@@ -107,7 +107,7 @@ export type RestoreExtra = z.infer<typeof restoreExtraSchema>;
 /**
  * **What all three extra writes answer.** Its own schema, because an extra has no `RowValues`: a
  * row's result cannot stand in for it (it lacks `sets`, `amount` and `unit`). `hiddenAt` is set by
- * a Remove. Refusals are row words; `ROW_REFUSALS` gains none.
+ * a Remove. Refusals are row words, `limit_reached` (`MAX_DAY_EXTRAS`) among them.
  */
 export const extraResultSchema = z.discriminatedUnion('ok', [
   z

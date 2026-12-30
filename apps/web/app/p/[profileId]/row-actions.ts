@@ -158,7 +158,11 @@ async function writeExtra<T>(
   const parsed = schema.safeParse(input);
   if (!parsed.success) return BAD_VALUE;
   const result = await write(parsed.data, await getActiveLocalDay());
-  if (!result.ok) return { ok: false, reason: result.reason };
+  if (!result.ok) {
+    // The day filled on another phone: read it again, so the page lists what the refusal counted.
+    if (result.reason === ROW_REFUSAL.limit_reached) refresh();
+    return { ok: false, reason: result.reason };
+  }
   refresh();
   return {
     ok: true,

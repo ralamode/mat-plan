@@ -7,6 +7,7 @@ import {
   dayPlanSchema,
   existingItem,
   hiddenAtSchema,
+  MAX_DAY_EXTRAS,
   MAX_DAY_SLOTS,
   MAX_HOUSEHOLD_ITEMS,
   MAX_PROGRAM_WORKOUTS,
@@ -2909,6 +2910,32 @@ describe('the fake DayActions: extras (K9)', () => {
   it('an archived athlete: Add is closed_day', async () => {
     const fake = g1Day('archived-athlete-occurrences');
     expect(await fake.actions.addExtra(add(fake.plan()))).toEqual(EXTRA_RESULTS.refused);
+  });
+
+  it('a full day refuses an Add and an Undo, answers a retry, and takes both again with room', async () => {
+    const fake = g1Day('extras-after-remove');
+    const full = { ok: false, reason: ROW_REFUSAL.limit_reached };
+    const extra = async (input = add(fake.plan())) =>
+      ((await fake.actions.addExtra(input)) as { entryPublicId: string }).entryPublicId;
+    const target = (entryPublicId: string) => ({
+      profilePublicId: fake.plan().profilePublicId,
+      day: TODAY,
+      entryPublicId,
+      clientId: newId(),
+    });
+    const removed = await extra();
+    await fake.actions.removeExtra(target(removed));
+    while (fake.plan().extras!.length < MAX_DAY_EXTRAS - 1) await extra();
+    const lastInput = add(fake.plan());
+    const last = await extra(lastInput);
+
+    expect(await fake.actions.addExtra(add(fake.plan()))).toEqual(full);
+    expect(await fake.actions.restoreExtra(target(removed))).toEqual(full);
+    expect(fake.plan().extras).toHaveLength(MAX_DAY_EXTRAS);
+    expect(await fake.actions.addExtra(lastInput)).toMatchObject({ ok: true, entryPublicId: last });
+
+    await fake.actions.removeExtra(target(last));
+    expect(await fake.actions.restoreExtra(target(removed))).toMatchObject({ ok: true });
   });
 
   it('Undo of two removed extras puts each back where it was logged', async () => {

@@ -1197,7 +1197,7 @@ async function verifyRowWritersJoinTheAthletesLock(): Promise<void> {
   const open = between(
     steps,
     'export async function openProfile(',
-    'export async function storedRow(',
+    'export async function openProfileExclusive(',
   );
   const timeout = open.indexOf('await setLocalLockTimeout(exec);');
   const profileRead = open.indexOf('.from(schema.profiles)');

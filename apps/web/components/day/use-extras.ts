@@ -1,6 +1,12 @@
 'use client';
 
-import { newId, ROW_REFUSAL, type DayExtra, type ExtraResult } from '@mat-plan/shared';
+import {
+  newId,
+  ROW_REFUSAL,
+  type DayExtra,
+  type ExtraResult,
+  type RowRefusal,
+} from '@mat-plan/shared';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
 import { isNowhere } from '@/lib/a11y/focus-handoff';
@@ -44,13 +50,20 @@ type Failure = { at: string; copy: RefusalCopy };
 /** The Undo line's key in `Failure.at`: an entry id is a UUID, so it never collides. */
 export const UNDO_AT = 'undo';
 
+/** The refusals of an Undo that leave it worth tapping again. */
+const UNDO_STAYS: ReadonlySet<RowRefusal> = new Set([
+  ROW_REFUSAL.retry,
+  ROW_REFUSAL.own_hidden,
+  ROW_REFUSAL.limit_reached,
+]);
+
 /**
  * What the section lists is the plan's `extras`, as it is: each write's action re-reads the day in
  * its own answer, as the row writes do. A success never also calls `reload`: that would read the day
  * twice, and a refresh that fails becomes a full page load. Nothing is hidden or added here
  * ahead of a read, so the list never says what the database does not.
  */
-export function useExtras(section: RefObject<HTMLElement | null>) {
+export function useExtras(section: RefObject<HTMLElement | null>, canAddToday: boolean) {
   const { actions, announce, reload, closeDay, pinDay, profilePublicId, day } = useDay();
   const [gone, setGone] = useState<Gone | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -143,16 +156,16 @@ export function useExtras(section: RefObject<HTMLElement | null>) {
       setGone({ ...now, dead: true });
       return closeDay();
     }
-    const copy = extraNotDone('restore', now.extra.name, result);
-    // A retry keeps Undo (and its `clientId`); any other refusal leaves nothing to undo.
+    const copy = extraNotDone('restore', now.extra.name, result, canAddToday && !late);
+    // A retry keeps Undo (and its `clientId`), and so does a full day, which may have room later; any other refusal leaves nothing to undo.
     // Undo's button goes with it, so focus goes to the Extras heading (the focus table).
-    if (result.reason !== ROW_REFUSAL.retry && result.reason !== ROW_REFUSAL.own_hidden) {
+    if (!UNDO_STAYS.has(result.reason)) {
       setGone({ ...now, dead: true });
       focus.current = { to: 'heading' };
     }
     setFailure({ at: UNDO_AT, copy });
     announce(copy.message);
-  }, [actions, gone, undoing, profilePublicId, day, announce, closeDay]);
+  }, [actions, gone, undoing, late, canAddToday, profilePublicId, day, announce, closeDay]);
 
   /**
    * An Add landed (the sheet's `onReturned`, focus back on its opener): it is the next extras write,

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   addDays,
+  MAX_DAY_EXTRAS,
   newId,
   ON_PROGRAM,
   ROW_REFUSAL,
@@ -557,6 +558,21 @@ describe('Add an extra: an answer after the sheet is closed, and midnight (BETA1
     expect(opener().getAttribute('aria-disabled')).toBeNull();
   });
 
+  it('refused for want of room, the page names the item and the way on, with no Reload', async () => {
+    const gate = held();
+    mount('extras-today', {
+      wrap: () => ({
+        addExtra: () => gate.after(async () => ({ ok: false, reason: ROW_REFUSAL.limit_reached })),
+      }),
+    });
+    await sendAndClose();
+    await gate.resolve();
+    await waitFor(() =>
+      expect(within(extras()).getByText(EXTRA_COPY.notDoneFull.add(PUSH_UPS))).toBeTruthy(),
+    );
+    expect(within(extras()).queryByRole('button', { name: /reload/i })).toBeNull();
+  });
+
   it('landing after a later Remove, it leaves that Undo and moves no focus from nowhere', async () => {
     const gate = held();
     mount('extras-today', {
@@ -651,6 +667,94 @@ describe('Add an extra: an answer after the sheet is closed, and midnight (BETA1
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe(`a day holds at most ${MAX_DAY_EXTRAS} extras`, () => {
+  /** The plan listing `n` extras: the first is Push-ups, the rest copies with their own ids. */
+  const listing =
+    (n: number) =>
+    (plan: DayPlan): void => {
+      const [first] = plan.extras!;
+      plan.extras = Array.from({ length: n }, (_, i) =>
+        i === 0 ? first! : { ...first!, name: `Extra ${i + 1}`, entryPublicId: newId() },
+      );
+    };
+  const FULL: ExtraResult = { ok: false, reason: ROW_REFUSAL.limit_reached };
+
+  it('one below: no line, and Add opens', async () => {
+    mount('extras-today', { change: listing(MAX_DAY_EXTRAS - 1) });
+    expect(within(extras()).queryByText(EXTRA_COPY.full)).toBeNull();
+    await pick(PUSH_UPS);
+    // Closed here: a sheet left open returns its focus into the next test, which reads focus.
+    await click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(document.activeElement).toBe(opener()));
+  });
+
+  it('full: the button stays, described by the line; a tap says it, reads the day again and opens nothing', async () => {
+    const load = vi.fn(async () => PICKER);
+    mount('extras-today', { change: listing(MAX_DAY_EXTRAS), loadItems: load });
+    expect(describedTexts(opener())).toEqual([EXTRA_COPY.full]);
+    refresh.mockClear();
+    await click(opener());
+    expect(said()).toContain(EXTRA_COPY.full);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(load).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(opener());
+  });
+
+  it('another phone fills the day while the items load: the sheet does not open', async () => {
+    const gate = held();
+    const { control } = mount('extras-today', {
+      loadItems: () => gate.after(async () => PICKER),
+    });
+    await click(opener());
+    control.reRead((plan) => {
+      const next = structuredClone(plan);
+      listing(MAX_DAY_EXTRAS)(next);
+      return next;
+    });
+    await gate.resolve();
+    await waitFor(() => expect(said()).toContain(EXTRA_COPY.full));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('refused in the open sheet: it says so, with no Reload, and stays open', async () => {
+    mount('extras-today', { wrap: () => ({ addExtra: async () => FULL }) });
+    await pick(PUSH_UPS);
+    await submit();
+    expect(within(dialog()).getByText(EXTRA_COPY.fullInSheet)).toBeTruthy();
+    expect(within(dialog()).queryByRole('button', { name: /reload/i })).toBeNull();
+  });
+
+  it('an Undo refused for want of room keeps its button, and the next tap can bring it back', async () => {
+    let full = true;
+    const { spies } = mount('extras-today', {
+      wrap: (w) => ({ restoreExtra: async (input) => (full ? FULL : w.restoreExtra(input)) }),
+    });
+    await click(removeOf(PUSH_UPS));
+    const undo = () =>
+      within(extras()).getByRole('button', { name: EXTRA_COPY.undoLabel(PUSH_UPS) });
+    await click(undo());
+    expect(within(extras()).getByText(EXTRA_COPY.notDoneFull.restore(PUSH_UPS, true))).toBeTruthy();
+    expect(within(extras()).queryByRole('button', { name: /reload/i })).toBeNull();
+    full = false;
+    await click(undo());
+    expect(names()).toEqual([PUSH_UPS, CLIP]);
+    expect(spies.restoreExtra).toHaveBeenCalledTimes(2);
+  });
+
+  it('where Add is not offered, a refused Undo names no way to add it again', async () => {
+    mount('extras-today', {
+      loadItems: null,
+      wrap: () => ({ restoreExtra: async () => FULL }),
+    });
+    await click(removeOf(PUSH_UPS));
+    await click(within(extras()).getByRole('button', { name: EXTRA_COPY.undoLabel(PUSH_UPS) }));
+    expect(
+      within(extras()).getByText(EXTRA_COPY.notDoneFull.restore(PUSH_UPS, false)),
+    ).toBeTruthy();
   });
 });
 
