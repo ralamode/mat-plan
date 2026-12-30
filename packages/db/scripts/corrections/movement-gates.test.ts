@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { MovementForeignKey } from '../../src/queries/movement-ownership';
 import {
   deletedCountIssue,
+  KEPT_DAY_KEY,
   legacyMovementDeletionIssue,
   legacyMovementTargetIssue,
   parseExpectedLegacyCounts,
@@ -75,6 +76,41 @@ describe('step 5 deletes legacy movements only while nothing references them (CA
     expect(issue({ foreignKeys: [...TODAY, key] })).toMatch(
       new RegExp(`from ${key.table} into movements is not one column onto movements\\.id`),
     );
+  });
+
+  describe('the key from a kept copy of a day, which clears its rows', () => {
+    const kept = fk(KEPT_DAY_KEY.table, { ...KEPT_DAY_KEY });
+
+    it('is accepted while no kept row names a found movement', () => {
+      expect(issue({ foreignKeys: [...TODAY, kept] })).toBeNull();
+    });
+
+    it('refuses once a kept row does, as any reference', () => {
+      expect(
+        issue({
+          foreignKeys: [...TODAY, kept],
+          references: [...UNREFERENCED, { table: kept.table, column: 'movement_id', rows: 1 }],
+        }),
+      ).toMatch(/captured_rows\.movement_id: 1 row\(s\) still reference/);
+    });
+
+    it.each([
+      ['another name', { name: 'captured_rows_other_fk' }],
+      ['another table', { table: 'other_rows' }],
+      ['another schema', { schemaName: 'scratch' }],
+      ['a cascade', { deleteRule: 'c' }],
+      ['a set default', { deleteRule: 'd' }],
+    ])('is accepted for that one key only, not with %s', (_what, over) => {
+      expect(issue({ foreignKeys: [...TODAY, { ...kept, ...over }] })).toMatch(
+        /does not abort a delete/,
+      );
+    });
+
+    it('is refused when it is not one column onto movements.id', () => {
+      expect(issue({ foreignKeys: [...TODAY, { ...kept, referencedColumns: ['slug'] }] })).toMatch(
+        /not one column onto movements\.id/,
+      );
+    });
   });
 
   it('names a key outside public with its schema', () => {
