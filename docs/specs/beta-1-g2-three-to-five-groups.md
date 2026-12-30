@@ -893,61 +893,65 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 
 ### Vectors
 
-| #   | Situation                                                                         | Schedule               | Daily                  |
-| --- | --------------------------------------------------------------------------------- | ---------------------- | ---------------------- |
-| 1   | Every commitment done                                                             | earned                 | earned                 |
-| 2   | Required work left                                                                | missed                 | missed                 |
-| 3   | Recognized rest, no activity                                                      | neutral                | missed                 |
-| 4   | Recognized rest, with activity                                                    | earned                 | earned                 |
-| 5   | On no program, with activity                                                      | earned                 | earned                 |
-| 6   | On no program, no activity                                                        | missed                 | missed                 |
-| 7   | Everything moved away, no activity                                                | neutral                | missed                 |
-| 8   | Everything moved away, with activity                                              | earned                 | earned                 |
-| 9   | One of several moved, another left undone                                         | missed                 | missed                 |
-| 10  | On programs with no counting workout on any day, none done                        | missed                 | missed                 |
-| 11  | Excused, work left undone                                                         | excused                | excused                |
-| 12  | Excused, work done anyway                                                         | earned                 | earned                 |
-| 13  | The only commitment withdrawn, no activity                                        | neutral                | neutral                |
-| 14  | Before tracking started                                                           | untracked              | untracked              |
-| 15  | Rest, with an optional stretch due and skipped                                    | neutral                | missed                 |
-| 16  | A workout with only optional rows, on a rest day, done                            | earned                 | earned                 |
-| 17  | One row withdrawn, the others done                                                | earned                 | earned                 |
-| 18  | One commitment withdrawn, another open                                            | missed                 | missed                 |
-| 19  | Excused, unrelated activity, a commitment open                                    | excused                | excused                |
-| 20  | Two commitments on one day, one done                                              | missed                 | missed                 |
-| 21  | A workout moved onto a rest day, not done                                         | missed                 | missed                 |
-| 22  | A replacement with no required rows, nothing confirmed                            | missed                 | missed                 |
-| 23  | One set of a required row missing                                                 | missed                 | missed                 |
-| 24  | Between an athlete's archive and restore                                          | untracked              | untracked              |
-| 25  | Today, everything done                                                            | pending, so far earned | pending, so far earned |
-| 26  | Yesterday, work left undone                                                       | pending, so far missed | pending, so far missed |
-| 27  | Today, work left undone                                                           | pending, nothing said  | pending, nothing said  |
-| 28  | A replacement done, the original not                                              | earned                 | earned                 |
-| 29  | A practice standing in, ticked completed                                          | earned                 | earned                 |
-| 30  | A practice standing in, minutes without the tick                                  | missed                 | missed                 |
-| 31  | A done replacement taken off, the original not done                               | missed                 | missed                 |
-| 32  | One workout in two matching versions, done                                        | earned                 | earned                 |
-| 33  | One workout in two different versions, the picked one done                        | earned                 | earned                 |
-| 34  | One workout in two different versions, neither done                               | missed                 | missed                 |
-| 35  | Rest, a workout whose counting switch is off done                                 | neutral                | missed                 |
-| 36  | Rest, that workout's replacement done                                             | neutral                | missed                 |
-| 37  | A day a moved workout passed through, nothing else due                            | neutral                | missed                 |
-| 38  | Standing in and due in its own right, done once                                   | missed                 | missed                 |
-| 39  | Two different versions, only the one not picked done                              | missed                 | missed                 |
-| 40  | A replacement with only optional rows, one set confirmed                          | earned                 | earned                 |
-| 41  | Excused, nothing due, with activity                                               | earned                 | earned                 |
-| 42  | One commitment withdrawn, another moved away, no activity                         | neutral                | neutral                |
-| 43  | A switched-off stand-in for a counting workout, done                              | earned                 | earned                 |
-| 44  | A workout moved away, then withdrawn, no activity                                 | neutral                | missed                 |
-| 45  | A replacement whose required rows are all withdrawn, nothing confirmed            | missed                 | missed                 |
-| 46  | One workout in two different versions, the replacement of one done                | earned                 | earned                 |
-| 47  | One workout in two matching versions, the replacement of the second done          | earned                 | earned                 |
-| 48  | The only workout withdrawn, its switched-off replacement done                     | earned                 | earned                 |
-| 49  | The only workout withdrawn, its replacement not done, no activity                 | neutral                | neutral                |
-| 50  | The only workout withdrawn, its counting replacement half done                    | earned                 | earned                 |
-| 51  | Two different versions, only the replaced one withdrawn, its replacement not done | missed                 | missed                 |
+| #   | Situation                                                                                       | Schedule               | Daily                  |
+| --- | ----------------------------------------------------------------------------------------------- | ---------------------- | ---------------------- |
+| 1   | Every commitment done                                                                           | earned                 | earned                 |
+| 2   | Required work left                                                                              | missed                 | missed                 |
+| 3   | Recognized rest, no activity                                                                    | neutral                | missed                 |
+| 4   | Recognized rest, with activity                                                                  | earned                 | earned                 |
+| 5   | On no program, with activity                                                                    | earned                 | earned                 |
+| 6   | On no program, no activity                                                                      | missed                 | missed                 |
+| 7   | Everything moved away, no activity                                                              | neutral                | missed                 |
+| 8   | Everything moved away, with activity                                                            | earned                 | earned                 |
+| 9   | One of several moved, another left undone                                                       | missed                 | missed                 |
+| 10  | On programs with no counting workout on any day, none done                                      | missed                 | missed                 |
+| 11  | Excused, work left undone                                                                       | excused                | excused                |
+| 12  | Excused, work done anyway                                                                       | earned                 | earned                 |
+| 13  | The only commitment withdrawn, no activity                                                      | neutral                | neutral                |
+| 14  | Before tracking started                                                                         | untracked              | untracked              |
+| 15  | Rest, with an optional stretch due and skipped                                                  | neutral                | missed                 |
+| 16  | A workout with only optional rows, on a rest day, done                                          | earned                 | earned                 |
+| 17  | One row withdrawn, the others done                                                              | earned                 | earned                 |
+| 18  | One commitment withdrawn, another open                                                          | missed                 | missed                 |
+| 19  | Excused, unrelated activity, a commitment open                                                  | excused                | excused                |
+| 20  | Two commitments on one day, one done                                                            | missed                 | missed                 |
+| 21  | A workout moved onto a rest day, not done                                                       | missed                 | missed                 |
+| 22  | A replacement with no required rows, nothing confirmed                                          | missed                 | missed                 |
+| 23  | One set of a required row missing                                                               | missed                 | missed                 |
+| 24  | Between an athlete's archive and restore                                                        | untracked              | untracked              |
+| 25  | Today, everything done                                                                          | pending, so far earned | pending, so far earned |
+| 26  | Yesterday, work left undone                                                                     | pending, so far missed | pending, so far missed |
+| 27  | Today, work left undone                                                                         | pending, nothing said  | pending, nothing said  |
+| 28  | A replacement done, the original not                                                            | earned                 | earned                 |
+| 29  | A practice standing in, ticked completed                                                        | earned                 | earned                 |
+| 30  | A practice standing in, minutes without the tick                                                | missed                 | missed                 |
+| 31  | A done replacement taken off, the original not done                                             | missed                 | missed                 |
+| 32  | One workout in two matching versions, done                                                      | earned                 | earned                 |
+| 33  | One workout in two different versions, the picked one done                                      | earned                 | earned                 |
+| 34  | One workout in two different versions, neither done                                             | missed                 | missed                 |
+| 35  | Rest, a workout whose counting switch is off done                                               | neutral                | missed                 |
+| 36  | Rest, that workout's replacement done                                                           | neutral                | missed                 |
+| 37  | A day a moved workout passed through, nothing else due                                          | neutral                | missed                 |
+| 38  | Standing in and due in its own right, done once                                                 | missed                 | missed                 |
+| 39  | Two different versions, only the one not picked done                                            | missed                 | missed                 |
+| 40  | A replacement with only optional rows, one set confirmed                                        | earned                 | earned                 |
+| 41  | Excused, nothing due, with activity                                                             | earned                 | earned                 |
+| 42  | One commitment withdrawn, another moved away, no activity                                       | neutral                | neutral                |
+| 43  | A switched-off stand-in for a counting workout, done                                            | earned                 | earned                 |
+| 44  | A workout moved away, then withdrawn, no activity                                               | neutral                | missed                 |
+| 45  | A replacement whose required rows are all withdrawn, nothing confirmed                          | missed                 | missed                 |
+| 46  | One workout in two different versions, the replacement of one done                              | earned                 | earned                 |
+| 47  | One workout in two matching versions, the replacement of the second done                        | earned                 | earned                 |
+| 48  | The only workout withdrawn, its switched-off replacement done                                   | earned                 | earned                 |
+| 49  | The only workout withdrawn, its replacement not done, no activity                               | neutral                | neutral                |
+| 50  | The only workout withdrawn, its counting replacement half done                                  | earned                 | earned                 |
+| 51  | Two different versions, only the replaced one withdrawn, its replacement not done               | missed                 | missed                 |
+| 52  | Two different versions, the picked one withdrawn after a set was confirmed, nothing standing in | earned                 | earned                 |
+| 53  | One workout in two matching versions, the replacement of the first done                         | earned                 | earned                 |
+| 54  | A replacement whose required rows are all withdrawn, one set confirmed before                   | earned                 | earned                 |
+| 55  | A counting workout with only optional rows moved away, not rest, no activity                    | missed                 | missed                 |
 
-Rows 44 to 51 are Delta 5's (item 7). They join `vectors.json` in the change after rows 39 to 43, and before `judgeDay` merges. Rows 39 to 43 are Delta 4's (item 6). `vectors.json` gains them in a pull request of its own, approved by
+Rows 44 to 55 are Delta 5's (item 7). They join `vectors.json` in the change after rows 39 to 43, and before `judgeDay` merges. Rows 39 to 43 are Delta 4's (item 6). `vectors.json` gains them in a pull request of its own, approved by
 someone who builds none of the rule, before S1's `judgeDay` merges.
 
 ## Chunks and order
@@ -1796,6 +1800,9 @@ and what an order's `stale` carries.
      (Delta 1, item 2). ST21.
    - **One workout twice on a day, with a replacement on one of the two.** The two are one commitment, so a finished replacement of
      either finishes it, whether they match or differ. The facts mark the version that has a live replacement as picked. Vectors 46 and 47.
+   - **Four more expected results,** 52 to 55, for rules above that no row could catch broken (the vectors' review). 52: the pick stays and the
+     other version stays let go, so the set earns the day by line 4. 53: vector 47 with the other occurrence replaced, line 3. 54: vector 45 with one set confirmed, line 3.
+     55: with no required row it isn't a counting workout, so line 8 doesn't apply: missed, line 10.
 8. **While something stands in for a workout, that workout is closed, in both its versions.** Otherwise a day could hold a replacement
    and a finished original at once, and read as missed. Example: a workout is logged, un-ticked and replaced, and then someone presses Undo.
    - A ✓, a forgotten set and a restore of its sets answer `program_changed`, with the words "Go back to it first". Delta 1, item 15 had the ✓ only.
