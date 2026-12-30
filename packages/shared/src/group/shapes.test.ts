@@ -84,6 +84,9 @@ describe('groupPeople', () => {
       for (const adults of [everyone, nobody])
         expect(parses(schema, { ...form, adults })).toBe(false);
     }
+    // Two of the reader's own role, so only the count can refuse it.
+    const twice = [...member.adults, member.adults.at(-1)!];
+    expect(parses(memberForm, { ...member, adults: twice })).toBe(false);
     const other = owner.adults[1]!.membershipPublicId;
     expect(parses(ownerForm, { ...owner, yourMembershipPublicId: other })).toBe(false);
   });
