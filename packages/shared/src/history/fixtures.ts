@@ -181,6 +181,7 @@ export const dayWithGate2Records: DayPlan = deepFreeze({
             prescriptionPublicId: firstItem.prescriptionPublicId,
             itemPublicId: firstItem.itemPublicId,
             name: firstItem.name,
+            workoutName: firstWorkout?.name ?? null,
             set: 2,
             unticked: true,
           },
@@ -190,6 +191,14 @@ export const dayWithGate2Records: DayPlan = deepFreeze({
             canRestore: true,
             kind: 'activity',
             activity: 'practice',
+          },
+          {
+            entryPublicId: fixtureIds.entry(8008),
+            hiddenAt: at(2, 2),
+            canRestore: false,
+            kind: 'extra',
+            itemPublicId: PLANK,
+            name: 'Plank',
           },
         ],
   canAddForgotten: true,
@@ -235,7 +244,7 @@ export const lastTimeDetailBlocks: LastTimeDetail = deepFreeze({
   blocks: [
     {
       workoutName: 'Upper A',
-      records: [goblet(1, 35, 10), { ...goblet(2, 40, 7), fellShort: true }],
+      records: [goblet(1, 35, 10), { ...goblet(2, 40, 7), fellShort: true, band: true }],
       notes: [{ noteWords: 'Used the red kettlebell.' }, { noteWords: 'Heels on a plate.' }],
     },
     // The weight of the second set was never recorded: it is absent, not 0.

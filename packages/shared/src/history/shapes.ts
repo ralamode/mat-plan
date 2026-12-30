@@ -229,43 +229,45 @@ const deletedBySchema = z.discriminatedUnion('who', [
  * What is waiting to be erased, the soonest first. **Admins only, checked in the read: a Member is
  * answered as if the page were not there,** so there is no member's form.
  */
-export const deletedRecordsSchema = z.object({
-  records: z
-    .array(
-      z.object({
-        /**
-         * What Restore names, with `hiddenAt`. For a cleared day it is the lowest of its records' ids and
-         * only orders the list: Restore all sends `restoreClearSchema`, the athlete, the day and the token.
-         */
-        entryPublicId: lowerCaseUuidSchema,
-        hiddenAt: hiddenAtSchema,
-        profilePublicId: lowerCaseUuidSchema,
-        athleteName: athleteLabelSchema,
-        archived: z.boolean(),
-        day: isoDaySchema,
-        what: deletedWhatSchema,
-        deletedBy: deletedBySchema,
-        /** The last whole day it can be restored, on the reader's calendar. */
-        restoreUntil: isoDaySchema,
-        /** `false`: its time is over and it is being erased. */
-        canRestore: z.boolean(),
-      }),
-    )
-    .max(DELETED_PAGE_SIZE)
-    .refine(
-      (records) =>
-        records.every((r, i) => {
-          const before = records[i - 1];
-          return (
-            before === undefined ||
-            before.hiddenAt < r.hiddenAt ||
-            (before.hiddenAt === r.hiddenAt && before.entryPublicId < r.entryPublicId)
-          );
+export const deletedRecordsSchema = z
+  .object({
+    records: z
+      .array(
+        z.object({
+          /**
+           * What Restore names, with `hiddenAt`. For a cleared day it is the lowest of its records' ids and
+           * only orders the list: Restore all sends `restoreClearSchema`, the athlete, the day and the token.
+           */
+          entryPublicId: lowerCaseUuidSchema,
+          hiddenAt: hiddenAtSchema,
+          profilePublicId: lowerCaseUuidSchema,
+          athleteName: athleteLabelSchema,
+          archived: z.boolean(),
+          day: isoDaySchema,
+          what: deletedWhatSchema,
+          deletedBy: deletedBySchema,
+          /** The last whole day it can be restored, on the reader's calendar. */
+          restoreUntil: isoDaySchema,
+          /** `false`: its time is over and it is being erased. */
+          canRestore: z.boolean(),
         }),
-      'the soonest to go is first',
-    ),
-  /** How many there are in all: the link to the list shows it. */
-  total: countSchema,
-  next: recordCursorSchema.nullable(),
-});
+      )
+      .max(DELETED_PAGE_SIZE)
+      .refine(
+        (records) =>
+          records.every((r, i) => {
+            const before = records[i - 1];
+            return (
+              before === undefined ||
+              before.hiddenAt < r.hiddenAt ||
+              (before.hiddenAt === r.hiddenAt && before.entryPublicId < r.entryPublicId)
+            );
+          }),
+        'the soonest to go is first',
+      ),
+    /** How many there are in all: the link to the list shows it. */
+    total: countSchema,
+    next: recordCursorSchema.nullable(),
+  })
+  .refine((read) => read.records.length <= read.total, 'the total counts at least this page');
 export type DeletedRecords = z.infer<typeof deletedRecordsSchema>;

@@ -9,7 +9,7 @@ import { EXAMPLE } from '../test-support/contract-schemas';
 import { schemaPropertiesNamed, schemaPropertyNames, valueKeys } from '../test-support/deep-keys';
 import * as progressFixtures from '../progress/fixtures';
 import * as progress from '../progress/shapes';
-import { WEIGHT_CARRIED } from '../progress/words';
+import { MOVEMENT_HISTORY_PAGE_SIZE, WEIGHT_CARRIED } from '../progress/words';
 import * as quantitySlots from '../quantity-slots';
 import * as fixtures from './fixtures';
 import * as shapes from './shapes';
@@ -79,6 +79,7 @@ describe('History', () => {
     expect(read([activity, extras])).toBe(true);
     expect(read([extras, activity])).toBe(false);
     expect(read([extras, extras])).toBe(false);
+    expect(read([{ ...extras, count: undefined }])).toBe(false);
   });
 
   it('🔴 drops a weight and a note’s words sent with a card', () => {
@@ -152,6 +153,8 @@ describe('Last time', () => {
     expect(shapes.lastTimeDetailSchema.parse(sent)).toEqual(detail);
     expect(valueKeys(detail).has('name')).toBe(false);
     expect(detail.blocks[1]?.records[1]).toMatchObject({ values: { quantities: [] } });
+    const banded = { kind: 'set', set: 1, values, band: true };
+    expect(shapes.loggedRecordSchema.parse(banded)).toEqual(banded);
     expect(parses(shapes.lastTimeDetailSchema, { ...detail, blocks: [] })).toBe(false);
     expect(parses(shapes.lastTimeDetailSchema, { ...detail, lastDay: null })).toBe(false);
   });
@@ -163,6 +166,8 @@ describe('the deleted records', () => {
   it('puts the soonest to go first', () => {
     const records = [...list.records].reverse();
     expect(parses(shapes.deletedRecordsSchema, { ...list, records })).toBe(false);
+    for (const total of [undefined, list.records.length - 1])
+      expect(parses(shapes.deletedRecordsSchema, { ...list, total }), String(total)).toBe(false);
     // Two deleted in one moment go by id.
     const tied = [5, 4].map((i) => ({ ...list.records[i], hiddenAt: hideToken }));
     expect(parses(shapes.deletedRecordsSchema, { ...list, records: tied })).toBe(false);
@@ -260,6 +265,12 @@ describe('Progress', () => {
     const history = progressFixtures.movementHistoryGoblet;
     const records = [...history.records].reverse();
     expect(parses(progress.movementHistorySchema, { ...history, records })).toBe(false);
+    const most = MOVEMENT_HISTORY_PAGE_SIZE * HISTORY_PAGES_MAX;
+    const some = (n: number) => Array.from({ length: n }, () => history.records[0]);
+    expect(parses(progress.movementHistorySchema, { ...history, records: some(most) })).toBe(true);
+    expect(parses(progress.movementHistorySchema, { ...history, records: some(most + 1) })).toBe(
+      false,
+    );
   });
 
   it('🔴 puts no name in a cursor, which an address holds', () => {
@@ -301,16 +312,42 @@ describe('the day read', () => {
   it('lists an unplanned item with no set only while it has a note', () => {
     const [training] = read.unplanned ?? [];
     const plank = training?.items.find((one) => one.sets.length === 0);
-    const withItem = (one: object) => ({ ...read, unplanned: [{ ...training, items: [one] }] });
+    const live = training?.items.find((one) => one.sets.length > 0);
+    const withItem = (one: object) => ({
+      ...read,
+      unplanned: [{ ...training, items: [live, one] }],
+    });
     expect(parses(dayPlanSchema, withItem({ ...plank }))).toBe(true);
     expect(parses(dayPlanSchema, withItem({ ...plank, itemNotes: [] }))).toBe(false);
     expect(parses(dayPlanSchema, withItem({ ...plank, itemNotes: undefined }))).toBe(false);
+    // 🔴 With no live set at all the workout is deleted, and its note is shown nowhere (LT7).
+    const deleted = { ...read, unplanned: [{ ...training, items: [plank] }] };
+    expect(parses(dayPlanSchema, deleted)).toBe(false);
   });
 
   it('🔴 keeps a deleted record’s place with no value and not who', () => {
-    const [one] = read.deleted ?? [];
-    const sent = { ...one, values, deletedBy: { who: 'left' }, noteWords: 'Heels on a plate.' };
-    expect(dayPlanSchema.parse({ ...read, deleted: [sent] }).deleted).toEqual([one]);
+    const common = ['canRestore', 'entryPublicId', 'hiddenAt', 'kind'];
+    const keysOf: Record<string, string[]> = {
+      set: [
+        ...common,
+        'itemPublicId',
+        'name',
+        'prescriptionPublicId',
+        'sessionPublicId',
+        'set',
+        'unticked',
+        'workoutName',
+      ],
+      activity: [...common, 'activity'],
+      extra: [...common, 'itemPublicId', 'name'],
+    };
+    expect(read.deleted?.map(({ kind }) => kind)).toEqual(Object.keys(keysOf));
+    for (const one of read.deleted ?? []) {
+      const numbers = { values, minutes: 90, sets: 3, amount: 10, unit: 'lb' };
+      const sent = { ...one, ...numbers, deletedBy: { who: 'left' }, noteWords: 'Heels up.' };
+      expect(dayPlanSchema.parse({ ...read, deleted: [sent] }).deleted).toEqual([one]);
+      expect(Object.keys(one).sort()).toEqual([...(keysOf[one.kind] ?? [])].sort());
+    }
   });
 
   it('shows what is missing on a day a forgotten set can be added to', () => {

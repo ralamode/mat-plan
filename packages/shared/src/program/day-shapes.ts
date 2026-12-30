@@ -123,8 +123,9 @@ const dayRowSchema = z
       .nullable(),
     /**
      * A set that was un-ticked, with what it held (Beta 1 spec K5, L5): only where `logged` is null,
-     * on a writable day. It carries no entry id and no re-tick handle: a ✓ after a reload is a new ✓,
-     * which revives the entry (`rowWriteSchema`). Absent on every other row.
+     * on a writable day or one with `canAddForgotten`. It carries no entry id and no re-tick handle. On a
+     * writable day a ✓ after a reload is a new ✓, which revives the entry (`rowWriteSchema`); on an older
+     * one the handle is in the day's `deleted`. Absent on every other row.
      */
     unticked: z
       .object({ values: rowValuesSchema, origins: valueOriginsSchema.optional() })
@@ -491,8 +492,13 @@ const dayDeletedSchema = z.discriminatedUnion('kind', [
     prescriptionPublicId: lowerCaseUuidSchema.nullable(),
     itemPublicId: lowerCaseUuidSchema,
     name: movementLabelSchema,
+    /** As it was logged: the only heading left when every set of the workout is deleted. */
+    workoutName: workoutNameSchema.nullable(),
     set: setNumberSchema.nullable(),
-    /** Un-ticked, not deleted. On a `writable` day the row's own `unticked` says so instead. */
+    /**
+     * Un-ticked, not deleted. On a `writable` day only the row's own `unticked` says so, and this list
+     * leaves the set out.
+     */
     unticked: z.literal(true).optional(),
   }),
   z.object({
@@ -611,7 +617,13 @@ export const dayPlanSchema = z.object({
     .array(
       z.object({
         sessionPublicId: lowerCaseUuidSchema,
-        items: z.array(dayUnplannedItemSchema).min(1),
+        // With no live set the workout is deleted, and its notes leave every screen with it (LT7).
+        items: z
+          .array(dayUnplannedItemSchema)
+          .refine(
+            (items) => items.some((item) => item.sets.length > 0),
+            'a workout has a live set',
+          ),
       }),
     )
     .optional(),
