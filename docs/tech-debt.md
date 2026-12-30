@@ -132,6 +132,19 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   file and splits the test; the tolerant reader drops a member it does not know before the first native client.
 - **Severity:** low.
 
+### What the 30-day rule leaves to the PRs that use it (added 2026-12-30, the 30-day rule's review)
+
+- **Restore all has no answer for a clear past its 30 days.** `restoreClearedDay` (`lib/dal/entries.ts`) counts `ok`
+  and `slot_taken` and nothing else, and `restoreClear` answers `notFound` when the clear's records are gone. Out of
+  reach while the action serves today and yesterday. **Owner:** S3's R5, which opens older days: answer `expired`
+  there, and make the count cover every reason.
+- **The last day a record can be put back has no helper.** `restoreUntil` needs it as a date. **Owner:** the first
+  screen that shows it (H9): add it to `packages/shared/src/records-kept.ts`, with a column in its cases.
+- **A restore that waits on a lock past the end can answer `changed` or `slot_taken` instead of `expired`,** because the
+  locked read can take its clock before it waits. Nothing comes back late. **Owner:** R3a, which takes the athlete's
+  lock first.
+- **Severity:** low.
+
 ### The streak's lists have no page size, and today carries no date (added 2026-12-29, the streak shapes' review)
 
 - **What & why it's debt:** `excusalsOf.excusals` has no limit or cursor, which ADR 0010 §1 asks of a list.
