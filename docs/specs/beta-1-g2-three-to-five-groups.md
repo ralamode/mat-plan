@@ -4,7 +4,7 @@
 # beta-1-g1-first-invited-family.md; they are not repeated here, so a change has one home. The guard
 # compares them with that spec's as well as with each other.
 # Not a lane, owned by the contract owner: the paths that spec's frontmatter comment lists, plus
-# `packages/shared/src/streak/`, the nav rail, and the picker tile.
+# `packages/shared/src/{streak,history,progress}/`, the nav rail, and the picker tile.
 lane-h-history:
   - apps/web/app/p/[profileId]/history/
   - apps/web/components/history/
@@ -1281,6 +1281,7 @@ place. **Where the rest and the text above disagree, this wins.**
    | `in_use`        | `archiveProgram`                                                   | the people on it now, in the panel's own row shape                                                                                                                                          |
    | `stale`         | `saveWorkout`, `saveRotation`                                      | the saved draft as it is now, with its `editVersion` (an order, a switch and a week: Delta 5, item 4)                                                                                       |
    | `check_weights` | the asking roads (§ A weight an athlete was never checked against) | G1b's own two shapes, never a third: `CheckWeight` from `saveWorkout`, whose editor is open; `CheckProgramWeight`, the same with the program, workout and item named, from every other road |
+   | `started`       | `restoreHidden`, one record's answer                               | `workoutName`, `pickedFirstDueDay`, `ownFirstDueDay`: two versions share a name, so the days tell them apart                                                                                |
 
    **What a refusal carries is as private as a read:** names, a draft, dates and weights go to no log and no
    error report. Only `reason` does. `resultOf` exports each word's keys, so a slice's test can assert it. **`copyAndSwitch` names the source program's ids,** in the answer and in the kept list: a call that asks writes nothing, so the copy has no ids yet. The two

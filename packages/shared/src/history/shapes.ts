@@ -265,7 +265,7 @@ export const deletedRecordsSchema = z
           }),
         'the soonest to go is first',
       ),
-    /** How many there are in all: the link to the list shows it. */
+    /** How many there are in all: the link to the list shows it. Counted in the page's own statement. */
     total: countSchema,
     next: recordCursorSchema.nullable(),
   })

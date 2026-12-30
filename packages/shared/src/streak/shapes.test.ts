@@ -18,6 +18,7 @@ import { carriedKeys } from '../result-of';
 import { RENAME_HOUSEHOLD_REFUSALS } from '../setup-shapes';
 import { CONTRACT_SCHEMAS, EXAMPLE } from '../test-support/contract-schemas';
 import {
+  isUuidNode,
   schemaNodesWhere,
   schemaPropertiesNamed,
   schemaPropertyNames,
@@ -404,30 +405,48 @@ describe('a private value has one place', () => {
   const PERSON_KEY =
     /user|login|clerk|actor|auth|session(?!ClientId)|e-?mail|address|(deleted|hidden|removed)By/i;
   const CLIENT_KEYS = ['saveClientId', 'sessionClientId'];
-  /** The keys that pattern catches and a schema may have, each with who has it. Nothing else may. */
-  const HOLDERS: Record<string, readonly string[]> = {
+  /** The keys that pattern catches and a schema may have, each with who has it and where. Nothing else may. */
+  const HOLDERS: Record<string, Record<string, readonly string[]>> = {
     // A recorded workout's own id: a note's address, a set's, and a list's order. No sign-in's.
-    sessionPublicId: [
-      'dayPlanSchema',
-      'logUnplannedSetResultSchema',
-      'logUnplannedSetSchema',
-      'movementHistoryCursorSchema',
-      'movementHistorySchema',
-      'removeItemNoteSchema',
-      'setItemNoteSchema',
-      'tolerantDayPlanSchema',
-    ],
+    sessionPublicId: {
+      dayPlanSchema: [
+        '$.properties.workouts.items.properties.sessionPublicId',
+        '$.properties.unplanned.items.properties.sessionPublicId',
+        '$.properties.deleted.items.oneOf[0].properties.sessionPublicId',
+      ],
+      tolerantDayPlanSchema: [
+        '$.properties.workouts.items.properties.sessionPublicId',
+        '$.properties.unplanned.items.properties.sessionPublicId',
+        '$.properties.deleted.items.oneOf[0].properties.sessionPublicId',
+      ],
+      movementHistoryCursorSchema: ['$.properties.sessionPublicId'],
+      movementHistorySchema: ['$.properties.next.anyOf[0].properties.sessionPublicId'],
+      logUnplannedSetSchema: ['$.properties.sessionPublicId'],
+      logUnplannedSetResultSchema: ['$.oneOf[0].properties.sessionPublicId'],
+      setItemNoteSchema: ['$.properties.sessionPublicId'],
+      removeItemNoteSchema: ['$.properties.sessionPublicId'],
+    },
     // Role and day joined, never whose: the Admins' list alone (LG7).
-    deletedBy: ['deletedRecordsSchema'],
+    deletedBy: { deletedRecordsSchema: ['$.properties.records.items.properties.deletedBy'] },
     // A note's words: the two reads that show them, its own shape and the write that takes them.
-    noteWords: [
-      'dayPlanSchema',
-      'itemNoteSchema',
-      'lastTimeDetailSchema',
-      'setItemNoteSchema',
-      'tolerantDayPlanSchema',
-    ],
+    noteWords: {
+      dayPlanSchema: [
+        '$.properties.workouts.items.properties.items.items.properties.itemNotes.items.properties.noteWords',
+        '$.properties.unplanned.items.properties.items.items.properties.itemNotes.items.properties.noteWords',
+      ],
+      tolerantDayPlanSchema: [
+        '$.properties.workouts.items.properties.items.items.properties.itemNotes.items.properties.noteWords',
+        '$.properties.unplanned.items.properties.items.items.properties.itemNotes.items.properties.noteWords',
+      ],
+      itemNoteSchema: ['$.properties.noteWords'],
+      lastTimeDetailSchema: [
+        '$.properties.blocks.items.properties.notes.items.properties.noteWords',
+      ],
+      setItemNoteSchema: ['$.properties.noteWords'],
+    },
   };
+  const pathsOf = (schema: unknown, key: string) =>
+    schemaNodesWhere(schema, () => true).filter((path) => path.endsWith(`.properties.${key}`));
   const isTheFive = (node: Record<string, unknown>) =>
     Array.isArray(node.enum) && MOVE_REASONS.every((r) => (node.enum as unknown[]).includes(r));
 
@@ -463,7 +482,7 @@ describe('a private value has one place', () => {
       expect(
         keys.filter(
           (key) =>
-            (PERSON_KEY.test(key) && !HOLDERS[key]?.includes(name)) ||
+            (PERSON_KEY.test(key) && HOLDERS[key]?.[name] === undefined) ||
             (schemaClass !== 'input' && CLIENT_KEYS.includes(key)),
         ),
         name,
@@ -480,15 +499,44 @@ describe('a private value has one place', () => {
       expect(key).toMatch(PERSON_KEY);
   });
 
+  const holdersOf = (key: string, schemas: ReadonlyArray<{ name: string; schema: z.ZodType }>) =>
+    Object.fromEntries(
+      schemas
+        .map(({ name, schema }) => [name, pathsOf(jsonOf(schema), key)] as const)
+        .filter(([, paths]) => paths.length > 0),
+    );
+
   it.each(Object.entries(HOLDERS))(
-    '🔴 has `%s` in its named holders and nowhere else',
-    (key, names) => {
-      const holders = CONTRACT_SCHEMAS.filter(({ schema }) =>
-        schemaPropertyNames(jsonOf(schema)).has(key),
-      );
-      expect(holders.map(({ name }) => name).sort()).toEqual(names);
+    '🔴 has `%s` in its named places and nowhere else',
+    (key, places) => {
+      expect(holdersOf(key, CONTRACT_SCHEMAS)).toEqual(places);
     },
   );
+
+  it('🔴 sees one more, inside a schema that already has it', () => {
+    const leaky = z.object({
+      ...dayPlanSchema.shape,
+      from: z.object({ sessionPublicId: z.string() }),
+    });
+    const { dayPlanSchema: found } = holdersOf('sessionPublicId', [
+      { name: 'dayPlanSchema', schema: leaky },
+    ]);
+    expect(found).toHaveLength((HOLDERS.sessionPublicId?.dayPlanSchema?.length ?? 0) + 1);
+  });
+
+  it('🔴 types every `sessionPublicId` as a public id, or none', () => {
+    const nodes = CONTRACT_SCHEMAS.flatMap(({ schema }) =>
+      schemaPropertiesNamed(jsonOf(schema), 'sessionPublicId'),
+    );
+    expect(nodes.length).toBeGreaterThan(0);
+    for (const node of nodes) {
+      const { anyOf } = node as { anyOf?: Array<Record<string, unknown>> };
+      const [id, nothing, ...more] = anyOf ?? [node as Record<string, unknown>];
+      expect(id !== undefined && isUuidNode(id), JSON.stringify(node)).toBe(true);
+      expect([undefined, 'null']).toContain(nothing?.type);
+      expect(more).toEqual([]);
+    }
+  });
 
   it('holds no sign-in provider’s id in any fixture’s values', () => {
     // `user_2abc…`: the provider's prefix, then a long run of letters and digits.

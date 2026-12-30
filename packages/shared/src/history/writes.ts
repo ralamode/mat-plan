@@ -63,7 +63,8 @@ const forgottenSetSchema = z.strictObject({
 
 /**
  * Sets done two to seven days ago and not logged. **The `clientId` is each set's, not the call's.**
- * `workoutPublicId` is the version done, on a day that offers two.
+ * On a day that offers two versions of the workout, `workoutPublicId` names both: the day each was first
+ * due tells them apart, and F0's programs shapes add that key here and to the ✓ alike.
  */
 export const addForgottenSetsSchema = z.strictObject({
   profilePublicId: lowerCaseUuidSchema,
@@ -238,14 +239,23 @@ export const hideEntriesResultSchema = resultOf(
 );
 export type HideEntriesResult = z.infer<typeof hideEntriesResultSchema>;
 
-/** What `started` brings: the version the day has, and the one the deleted set belongs to. */
+/**
+ * What `started` brings. Two versions of one workout share its name, so what tells them apart is the day
+ * each was first due: the version the day has, and the one the deleted set belongs to. `null` where the
+ * session never recorded it.
+ */
 export const RESTORE_CARRIES = {
-  started: { pickedWorkoutName: workoutNameSchema, ownWorkoutName: workoutNameSchema },
+  started: {
+    workoutName: workoutNameSchema,
+    pickedFirstDueDay: isoDaySchema.nullable(),
+    ownFirstDueDay: isoDaySchema.nullable(),
+  },
 };
 /**
  * One record's own answer to a restore. The first that fits, in this order: live again is the success;
  * deleted again since, and that delete still inside its own 30 days, `changed`; `expired`; `started`;
- * `slot_taken`. Nothing live is ever replaced.
+ * `slot_taken`; `limit_reached`, an extra on a day that is full (`MAX_DAY_EXTRAS`). Nothing live is ever
+ * replaced.
  */
 export const restoreEntryResultSchema = resultOf(
   { entryPublicId: lowerCaseUuidSchema },
@@ -255,6 +265,7 @@ export const restoreEntryResultSchema = resultOf(
     HISTORY_REFUSAL.expired,
     HISTORY_REFUSAL.started,
     HISTORY_REFUSAL.slot_taken,
+    HISTORY_REFUSAL.limit_reached,
   ],
   RESTORE_CARRIES,
 );

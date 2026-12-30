@@ -200,7 +200,32 @@ export const dayWithGate2Records: DayPlan = deepFreeze({
             itemPublicId: PLANK,
             name: 'Plank',
           },
+          // Old: no session, no place in a workout and no number were kept.
+          {
+            entryPublicId: fixtureIds.entry(8009),
+            hiddenAt: at(2, 3),
+            canRestore: true,
+            kind: 'set',
+            sessionPublicId: null,
+            prescriptionPublicId: null,
+            itemPublicId: PUSHUPS,
+            name: 'Push-ups',
+            workoutName: null,
+            set: null,
+          },
         ],
+  extras: [
+    {
+      entryPublicId: fixtureIds.entry(8010),
+      itemPublicId: PLANK,
+      name: 'Plank',
+      trackingType: 'time_sets',
+      sets: 3,
+      amount: 30,
+      unit: 'sec',
+      canCorrect: true,
+    },
+  ],
   canAddForgotten: true,
 });
 
@@ -255,7 +280,12 @@ export const lastTimeDetailBlocks: LastTimeDetail = deepFreeze({
     },
     {
       workoutName: null,
-      records: [{ kind: 'extra', sets: 3, amount: 10, unit: null }],
+      records: [
+        { kind: 'extra', sets: 3, amount: 10, unit: null },
+        // An extra that was only ticked, and an old entry that kept no set number.
+        { kind: 'extra', sets: null, amount: null, unit: null },
+        { kind: 'set', set: null, values: { reps: 10, quantities: [] } },
+      ],
       notes: [],
     },
   ],
@@ -342,8 +372,21 @@ export const deletedRecordsForOwner: DeletedRecords = deepFreeze({
       restoreUntil: addDays(TODAY, 24),
       canRestore: true,
     },
+    // Old: which set it was is not known.
+    {
+      entryPublicId: fixtureIds.entry(8107),
+      hiddenAt: at(4),
+      profilePublicId: ONE,
+      athleteName: 'Athlete One',
+      archived: false,
+      day: back(90),
+      what: { kind: 'set', name: 'Push-ups', set: null },
+      deletedBy: { who: 'adult', role: 'owner', joinedOn: back(200) },
+      restoreUntil: addDays(TODAY, 25),
+      canRestore: true,
+    },
   ],
-  total: 6,
+  total: 7,
   next: null,
 });
 
@@ -433,10 +476,12 @@ export const RESTORE_HIDDEN_RESULTS = deepFreeze({
       {
         ok: false,
         reason: 'started',
-        pickedWorkoutName: 'Upper A, travel',
-        ownWorkoutName: 'Upper A',
+        workoutName: 'Upper A',
+        pickedFirstDueDay: back(6),
+        ownFirstDueDay: back(3),
       },
       refused('slot_taken'),
+      refused('limit_reached'),
       refused('not_found'),
     ],
   },

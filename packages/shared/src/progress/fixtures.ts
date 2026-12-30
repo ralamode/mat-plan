@@ -37,7 +37,7 @@ export const movementsLoggedOnlyWeighIns: MovementsLogged = deepFreeze({
   hasWeighIns: true,
 });
 
-/** A set that fell short, one whose weight nobody recorded, and an extra. There is an older page. */
+/** A set that fell short, one whose weight nobody recorded, an old one and an extra. There is an older page. */
 export const movementHistoryGoblet: MovementHistory = deepFreeze({
   profilePublicId: ONE,
   itemPublicId: GOBLET,
@@ -68,13 +68,19 @@ export const movementHistoryGoblet: MovementHistory = deepFreeze({
       entryPublicId: fixtureIds.entry(8201),
       record: { kind: 'set', set: 1, values: { reps: 8, quantities: [] } },
     },
+    // Old, in no recorded workout: the last of its day.
+    {
+      day: back(12),
+      entryPublicId: fixtureIds.entry(8200),
+      record: { kind: 'set', set: null, values: { reps: 8, quantities: [] } },
+    },
   ],
   next: {
     day: back(12),
-    sessionPublicId: fixtureIds.session(2),
+    sessionPublicId: null,
     itemKey: GOBLET,
-    set: 1,
-    entryPublicId: fixtureIds.entry(8201),
+    set: null,
+    entryPublicId: fixtureIds.entry(8200),
   },
 });
 

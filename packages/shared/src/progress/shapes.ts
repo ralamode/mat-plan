@@ -55,7 +55,7 @@ export const movementsLoggedSchema = z
         }),
       )
       .max(MOVEMENTS_PAGE_SIZE),
-    /** How many there are in all, or in all that the search found. */
+    /** How many there are in all, or in all that the search found. Counted in the page's own statement. */
     total: z.number().int().nonnegative(),
     next: movementsCursorSchema.nullable(),
     /** Whether to link to weigh-ins, which an athlete can have with no sets at all. */

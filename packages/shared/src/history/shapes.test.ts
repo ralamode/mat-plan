@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ACTIVITY_TYPE_KEYS } from '../catalog-seed';
 import { addDays } from '../day';
 import { dayPlanSchema, showsOnlyLogged } from '../program/day-shapes';
+import { carriedKeys } from '../result-of';
 import { FREE_TEXT_NOTE_MAX } from '../text';
 import { EXAMPLE } from '../test-support/contract-schemas';
 import { schemaPropertiesNamed, schemaPropertyNames, valueKeys } from '../test-support/deep-keys';
@@ -83,10 +84,9 @@ describe('History', () => {
   });
 
   it('🔴 drops a weight and a note’s words sent with a card', () => {
-    const [card] = page.cards;
-    const sent = { ...card, values, noteWords: 'Heels on a plate.' };
-    const read = shapes.historyPageSchema.parse({ ...page, cards: [sent] });
-    expect(read.cards).toEqual([card]);
+    expect(new Set(page.cards.map(({ kind }) => kind)).size).toBe(3);
+    const cards = page.cards.map((card) => ({ ...card, values, noteWords: 'Heels on a plate.' }));
+    expect(shapes.historyPageSchema.parse({ ...page, cards }).cards).toEqual(page.cards);
   });
 
   it('takes the pages that coming back reads at once, and no more', () => {
@@ -237,6 +237,8 @@ describe('Progress', () => {
     expect(heaviest(lb(95))).toBe(true);
     expect(heaviest(lb(95), lb(0, 'vest'))).toBe(true);
     expect(heaviest(lb(0))).toBe(false);
+    // A sled: its distance beside its weight.
+    expect(heaviest(lb(95), q('primary', 'm', 20))).toBe(true);
     expect(heaviest(lb(95), lb(20, 'vest'))).toBe(false);
     expect(heaviest(q('primary', 'kg', 95))).toBe(false);
     const other = (
@@ -341,12 +343,13 @@ describe('the day read', () => {
       activity: [...common, 'activity'],
       extra: [...common, 'itemPublicId', 'name'],
     };
-    expect(read.deleted?.map(({ kind }) => kind)).toEqual(Object.keys(keysOf));
+    expect(new Set(read.deleted?.map(({ kind }) => kind))).toEqual(new Set(Object.keys(keysOf)));
     for (const one of read.deleted ?? []) {
       const numbers = { values, minutes: 90, sets: 3, amount: 10, unit: 'lb' };
       const sent = { ...one, ...numbers, deletedBy: { who: 'left' }, noteWords: 'Heels up.' };
       expect(dayPlanSchema.parse({ ...read, deleted: [sent] }).deleted).toEqual([one]);
-      expect(Object.keys(one).sort()).toEqual([...(keysOf[one.kind] ?? [])].sort());
+      const keys = Object.keys(one.kind === 'set' ? { unticked: undefined, ...one } : one);
+      expect(keys.sort()).toEqual([...(keysOf[one.kind] ?? [])].sort());
     }
   });
 
@@ -397,11 +400,11 @@ describe('the writes', () => {
     [
       'restoreEntry',
       writes.restoreEntryResultSchema,
-      ['not_found', 'changed', 'expired', 'started', 'slot_taken'],
+      ['not_found', 'changed', 'expired', 'started', 'slot_taken', 'limit_reached'],
     ],
     ['restoreHidden', writes.restoreHiddenResultSchema, COMMON],
   ])('%s refuses with exactly its own words', (_name, schema, words) => {
-    const names = { pickedWorkoutName: 'Upper A', ownWorkoutName: 'Lower B' };
+    const names = { workoutName: 'Upper A', pickedFirstDueDay: day, ownFirstDueDay: null };
     const taken = Object.keys(HISTORY_REFUSAL).filter((reason) =>
       parses(schema, { ok: false, reason, ...names }),
     );
@@ -480,11 +483,14 @@ describe('the writes', () => {
     expect(parses(writes.removeItemNoteSchema, { ...note, seenVersion: null })).toBe(false);
   });
 
-  it('🔴 brings nothing with `stale`, and only two workout names with `started`', () => {
+  it('🔴 brings nothing with `stale`, and a name and two days with `started`', () => {
     const stale = { ok: false, reason: 'stale', noteWords: 'Heels on a plate.' };
     for (const schema of [writes.setItemNoteResultSchema, writes.removeItemNoteResultSchema])
       expect(schema.parse(stale)).toEqual({ ok: false, reason: 'stale' });
     expect(parses(writes.restoreEntryResultSchema, { ok: false, reason: 'started' })).toBe(false);
+    expect(carriedKeys(writes.RESTORE_CARRIES)).toEqual({
+      started: ['workoutName', 'pickedFirstDueDay', 'ownFirstDueDay'],
+    });
     expect(parses(writes.removeItemNoteResultSchema, { ok: false, reason: 'not_started' })).toBe(
       false,
     );
