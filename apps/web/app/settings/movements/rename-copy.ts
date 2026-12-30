@@ -52,17 +52,21 @@ export const RENAME_COPY = {
     `${quote(typed)} was not saved. This name had already changed since you opened it. The latest is showing now.`,
 
   // The line above the list.
-  saved: (from: string, to: string) => `${quote(from)} is now ${quote(to)}.`,
+  saved: (from: string, to: string) => `Changed ${quote(from)} to ${quote(to)}.`,
   undoFor: (from: string) => `Undo renaming ${from}`,
   undone: (name: string) => `Changed back to ${quote(name)}.`,
   notFound: 'That exercise isn’t in your group’s list any more. Nothing was saved.',
   /** The same, where an earlier answer was lost or a save landed: something may have been saved. */
   gone: 'That exercise isn’t in your group’s list any more.',
-  undoRetry: 'Couldn’t change it back. Try again in a minute.',
-  undoLost: 'We can’t tell if the name was changed back. Try Undo again.',
-  undoStale: 'Not changed back. This name has changed again since. The latest is showing now.',
+  // An Undo's own lines: `from` is the name it changes, `to` the name it changes it back to.
+  undoRetry: (from: string, to: string) =>
+    `Couldn’t change ${quote(from)} back to ${quote(to)}. Try again in a minute.`,
+  /** Also after a `retry`, when an earlier try got no answer: that one may still have landed. */
+  undoLost: (from: string, to: string) =>
+    `We can’t tell if ${quote(from)} was changed back to ${quote(to)}. Try Undo again.`,
+  undoStale: (from: string, to: string) =>
+    `Couldn’t change ${quote(from)} back to ${quote(to)}. The name has changed again since. The latest is showing now.`,
   undoTaken: (taken: string, current: string) =>
     `Couldn’t change it back: ${quote(taken)} already uses that name. It is still called ${quote(current)}.`,
-  undoRefused: (current: string) =>
-    `Couldn’t change it back. It is still called ${quote(current)}.`,
+  undoRefused: (from: string, to: string) => `Couldn’t change ${quote(from)} back to ${quote(to)}.`,
 } as const;

@@ -267,7 +267,7 @@ describe('what a save answers', () => {
 
   it('saved with nothing changed (a retry whose first try never landed): no line', async () => {
     await start(ok('Porch Jump', 'Porch Jump'));
-    expect(screen.queryByText(/is now/)).toBeNull();
+    expect(screen.queryByText(COPY.saved('Porch Jump', 'Porch Jump'))).toBeNull();
     expect(document.activeElement).toBe(renameOf('Porch Jump'));
   });
 
@@ -380,6 +380,17 @@ describe('what a save answers', () => {
     await answer(no('retry'));
     fireEvent.click(screen.getByRole('button', { name: COPY.cancel }));
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('🔴 lost, then retry: the alert still says we can’t tell, never that it failed', async () => {
+    const { answer } = await start('lost');
+    const first = screen.getByRole('alert');
+    save();
+    // The lost Save may have landed, so this refusal does not settle anything.
+    await answer(no('retry'));
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe(COPY.lost);
+    expect(alert).not.toBe(first);
   });
 
   it('after a lost answer, a refusal in between does not stop the first name being sent', async () => {
@@ -507,8 +518,8 @@ describe('Undo', () => {
   });
 
   it.each([
-    [no('retry'), COPY.undoRetry],
-    ['lost' as const, COPY.undoLost],
+    [no('retry'), COPY.undoRetry('Porch Jump', 'Porch Jumpz')],
+    ['lost' as const, COPY.undoLost('Porch Jump', 'Porch Jumpz')],
   ])('stays, focused, when it can be tried again (%o)', async (result, message) => {
     await undoThen(result);
     expect(document.activeElement).toBe(undoOf('Porch Jumpz'));
@@ -555,6 +566,16 @@ describe('Undo', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('🔴 lost, then retry: the line still says we can’t tell, and Undo stays', async () => {
+    const { answer } = await undoThen('lost');
+    fireEvent.click(undoOf('Porch Jumpz'));
+    // The lost Undo may have landed, so this refusal does not settle anything.
+    await answer(no('retry'));
+    expect(document.activeElement).toBe(undoOf('Porch Jumpz'));
+    speak();
+    expect(region()).toBe(COPY.undoLost('Porch Jump', 'Porch Jumpz'));
+  });
+
   it('🔴 lost: Undo can be tried again with that card’s form open, and only Undo', async () => {
     const { rename } = await undoThen('lost');
     const calls = rename.mock.calls.length;
@@ -589,18 +610,18 @@ describe('Undo', () => {
     await answer('lost');
     expect(screen.getByRole('alert').textContent).toBe(COPY.lost);
     noUndo();
-    expect(screen.queryByText(COPY.undoLost)).toBeNull();
+    expect(screen.queryByText(COPY.undoLost('Porch Jump', 'Porch Jumpz'))).toBeNull();
   });
 
   it('lost, then another item’s Save lost too: no line says to try a dead Undo', async () => {
     const { answer } = await undoThen('lost');
     speak();
-    expect(region()).toBe(COPY.undoLost);
+    expect(region()).toBe(COPY.undoLost('Porch Jump', 'Porch Jumpz'));
     open('Yard Weave');
     saveAs('Yard Weaves');
     await answer('lost');
     noUndo();
-    expect(screen.queryByText(COPY.undoLost)).toBeNull();
+    expect(screen.queryByText(COPY.undoLost('Porch Jump', 'Porch Jumpz'))).toBeNull();
     expect(region()).toBe('');
   });
 
@@ -613,7 +634,7 @@ describe('Undo', () => {
     async (_in, name, to) => {
       const { rename, answer } = await undoThen(no('retry'));
       speak();
-      expect(region()).toBe(COPY.undoRetry);
+      expect(region()).toBe(COPY.undoRetry('Porch Jump', 'Porch Jumpz'));
       open(name);
       expect(undoOf('Porch Jumpz').getAttribute('aria-disabled')).toBeNull();
       const calls = rename.mock.calls.length;
@@ -621,7 +642,7 @@ describe('Undo', () => {
       expect(rename).toHaveBeenCalledTimes(calls + 1);
       await answer('lost');
       expect(screen.getByRole('alert').textContent).toBe(COPY.lost);
-      expect(screen.queryByText(COPY.undoRetry)).toBeNull();
+      expect(screen.queryByText(COPY.undoRetry('Porch Jump', 'Porch Jumpz'))).toBeNull();
       expect(region()).toBe('');
       noUndo();
     },
@@ -735,7 +756,7 @@ describe('Undo', () => {
       { ok: false, reason: 'name_taken', conflictName: 'Porch Jumps' } as const,
       COPY.undoTaken('Porch Jumps', 'Porch Jump'),
     ],
-    [no('invalid'), COPY.undoRefused('Porch Jump')],
+    [no('invalid'), COPY.undoRefused('Porch Jump', 'Porch Jumpz')],
     [no('not_found'), COPY.notFound],
   ])('goes, and the focused line says why (%o)', async (result, message) => {
     await undoThen(result);
@@ -745,12 +766,12 @@ describe('Undo', () => {
 
   it('stale waits for the newer name first', async () => {
     const { page } = await undoThen(no('stale'));
-    expect(screen.queryByText(COPY.undoStale)).toBeNull();
+    expect(screen.queryByText(COPY.undoStale('Porch Jump', 'Porch Jumpz'))).toBeNull();
     expect(undoOf('Porch Jumpz').getAttribute('aria-disabled')).toBe('true');
     expect(renameOf('Yard Weave').getAttribute('aria-disabled')).toBe('true');
     page([item(JUMP, 'Porch Hop'), ITEMS[1]!]);
     noUndo();
-    expect(document.activeElement?.textContent).toBe(COPY.undoStale);
+    expect(document.activeElement?.textContent).toBe(COPY.undoStale('Porch Jump', 'Porch Jumpz'));
     expect(renameOf('Porch Hop')).toBeTruthy();
   });
 

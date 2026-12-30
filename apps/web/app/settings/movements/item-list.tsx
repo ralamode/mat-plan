@@ -327,7 +327,8 @@ export function ItemList({
       case MOVEMENT_RENAME_REFUSAL.invalid:
         return refuse(RENAME_COPY.invalid);
       default:
-        return fail(RENAME_COPY.retry, false);
+        // After this form's own Save got no answer, that Save may still have landed.
+        return fail(doubt === 'save' ? RENAME_COPY.lost : RENAME_COPY.retry, false);
     }
   };
 
@@ -346,12 +347,14 @@ export function ItemList({
       );
     }
     if (!result || result.reason === MOVEMENT_RENAME_REFUSAL.retry) {
-      const text = result ? RENAME_COPY.undoRetry : RENAME_COPY.undoLost;
+      // A `retry` after an earlier try got no answer is still a doubt: that try may have landed.
+      const lost = unknown === true || !result;
+      const text = lost ? RENAME_COPY.undoLost(from, to) : RENAME_COPY.undoRetry(from, to);
       return closeTo(
         { target: UNDO_FOCUS, say: text },
         {
           text,
-          undo: { id, from, to, unknown: unknown || !result, tried: true },
+          undo: { id, from, to, unknown: lost, tried: true },
           takesFocus: false,
         },
       );
@@ -361,7 +364,7 @@ export function ItemList({
         id,
         from,
         then: { target: LINE_ID },
-        line: refused(RENAME_COPY.undoStale),
+        line: refused(RENAME_COPY.undoStale(from, to)),
         unsure: unknown === true,
       });
     }
@@ -374,7 +377,7 @@ export function ItemList({
       refused(
         'conflictName' in result
           ? RENAME_COPY.undoTaken(result.conflictName, from)
-          : RENAME_COPY.undoRefused(from),
+          : RENAME_COPY.undoRefused(from, to),
       ),
     );
   };
