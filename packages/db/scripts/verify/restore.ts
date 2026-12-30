@@ -1088,7 +1088,7 @@ async function verifyRunner(): Promise<void> {
       householdPublicId: publicId,
       sourceUrl: urls.source,
       targetUrl: urls.target,
-      ledgerText: ledgerFor(publicId),
+      ledgerText: ledgerFor(publicId) + memberLine,
       apply: false,
       ...over,
     });
@@ -1108,6 +1108,15 @@ async function verifyRunner(): Promise<void> {
     };
     const log = (line: string) => printed.push(line);
     const ownBefore = await graphText(tx, H, 'own');
+
+    // MEMBER-1 D6: one of H's own adults was removed before H was deleted, and the ledger says so.
+    // Every run below reads that line, so the dry run and --apply prove it stops neither.
+    const members = await tx
+      .select({ publicId: schema.householdMembers.publicId })
+      .from(schema.householdMembers)
+      .where(eq(schema.householdMembers.householdId, householdId));
+    assert.ok(members.length > 0, 'MEMBER-1 1: H has a membership for the member line to name');
+    const memberLine = `\n### Ledger entry\ntarget: member ${members[0]!.publicId} removed\n`;
 
     // The gates refuse before either side is opened.
     await refused(
@@ -1178,7 +1187,7 @@ async function verifyRunner(): Promise<void> {
       'a restore whose ledger line is still removed',
       /the household's line is removed, not reversing/,
       restoreHousehold(
-        inputs({ ledgerText: ledgerFor(publicId).replace('reversing', 'removed') }),
+        inputs({ ledgerText: ledgerFor(publicId).replace('reversing', 'removed') + memberLine }),
         targetUnopened(rehearsalSides(tx, H, true)),
         log,
       ),
@@ -1262,6 +1271,6 @@ async function verifyRunner(): Promise<void> {
     );
   });
   console.log(
-    "✓ OPS-3 4b: the runner refuses a target off the pin, one endpoint, a pooled host, a connected database the URL does not name (each side), a source journal mismatch and a ledger line not reversing before the target is opened, a target journal mismatch before the copy and one that changes during it; a dry run leaves nothing; --apply restores H with no membership; the re-run refuses 'already present'; nothing printed holds a value",
+    "✓ OPS-3 4b: the runner refuses a target off the pin, one endpoint, a pooled host, a connected database the URL does not name (each side), a source journal mismatch and a ledger line not reversing before the target is opened, a target journal mismatch before the copy and one that changes during it; a dry run leaves nothing; --apply restores H with no membership, and a removed adult's member line in the ledger stops neither; the re-run refuses 'already present'; nothing printed holds a value",
   );
 }
