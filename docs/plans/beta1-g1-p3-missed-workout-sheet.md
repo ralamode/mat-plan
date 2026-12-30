@@ -77,7 +77,7 @@ _Roadmap alignment: advances `BETA1-G1` slice 3; gates its Gate B._
   programs, started left out, the every-day workout left out, order.
 - Sheet and control (jsdom): nothing is sent until a workout and a day are picked; the button's absence in
   each row above; focus after a move when the button has left.
-- Browser: `day-page.spec.ts`, on the real route: the button at 360px, 195px and 200% text, and the
+- Browser: `missed-workout.spec.ts`, on the real route: the button at 360px, 195px and 200% text, and the
   open sheet with both picks made. The seeded weeks hold a missed workout on every weekday it runs.
 - No `db:verify` or mutation work: nothing in `packages/` changes.
 

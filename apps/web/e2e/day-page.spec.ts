@@ -16,7 +16,6 @@ import {
 
 import { PREVIEW_DAY_PLANS, previewHref } from '../app/design/program/preview-registry';
 import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
-import { MOVE_SHEET_COPY } from '../components/program-builder/move-copy';
 import { unitSuffix } from '../components/day/row-values';
 import { WEIGH_IN_COPY } from '../components/day/weigh-in-copy';
 import {
@@ -490,47 +489,6 @@ test('a workout moves to another day from its card, and Move back brings it home
   await back.click();
   await expect(card).toBeVisible();
   await expect(back).toHaveCount(0);
-});
-
-// The seeded athlete's programs started in November and run Monday to Saturday, and nothing before
-// yesterday can be logged, so the last 7 days always hold a missed workout with a day to go to. Read only: it picks both choices and cancels.
-test('🔴 a missed workout can be picked from today at every phone width and at 200% text', async ({
-  page,
-}) => {
-  const button = page.getByRole('button', { name: DAY_COPY.missedMove.open, exact: true });
-  const sheet = page.getByRole('dialog');
-  const check = async (at: string) => {
-    await expect(button).toBeVisible();
-    await expectNoHorizontalOverflow(page, `missed workout, ${at}`);
-    await expectTapTargets(page, `today, ${at}`);
-    await button.click();
-    // Its two questions in order: which workout, then which day.
-    const which = sheet.getByRole('group', { name: MOVE_SHEET_COPY.missedWhich });
-    // The sheet loads on demand: wait for its list, or "none checked" holds before it is there.
-    await expect(which.getByRole('radio').first()).toBeVisible();
-    await expect(which.getByRole('radio', { checked: true })).toHaveCount(0);
-    await which.getByRole('radio').first().check();
-    await sheet.getByRole('group', { name: MOVE_SHEET_COPY.to }).getByRole('radio').first().check();
-    await settleAnimations(page);
-    await expectNoHorizontalOverflow(page, `missed workout, ${at}`);
-    await expectNoOverflowWithin(sheet, `missed sheet, ${at}`);
-    await expectNoAxeViolations(page, `missed sheet, ${at}`);
-    await sheet.getByRole('button', { name: 'Cancel' }).click();
-    await expect(sheet).toHaveCount(0);
-    await expect(button).toBeFocused();
-  };
-  for (const viewport of [NARROW_VIEWPORT, { width: 195, height: 422 }]) {
-    await page.setViewportSize(viewport);
-    await page.goto(SEED_PROFILE_ROUTE);
-    await expectHydrated(page);
-    await check(`${viewport.width}px`);
-  }
-  await page.setViewportSize(NARROW_VIEWPORT);
-  await setDoubleText(page);
-  await page.goto(SEED_PROFILE_ROUTE);
-  await expectHydrated(page);
-  await expectDoubleText(page);
-  await check('200% text');
 });
 
 test('more than the look-ahead ahead renders today', async ({ page }) => {

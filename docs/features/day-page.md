@@ -9,6 +9,7 @@ owns:
   - apps/web/app/p/[profileId]/move-day-control.test.tsx
   - apps/web/app/p/[profileId]/move-day-loading.test.tsx
   - apps/web/e2e/extras.spec.ts
+  - apps/web/e2e/missed-workout.spec.ts
 ---
 
 # The day page's workouts
