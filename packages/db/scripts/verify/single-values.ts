@@ -47,6 +47,7 @@ import {
   rolledBack,
   rowsOf,
   stageHideDuringInsert,
+  tokenDaysAgo,
   type VerifyContext,
   type VerifyTx,
 } from './harness';
@@ -1132,7 +1133,7 @@ async function verifyClearDay(): Promise<void> {
       assert.ok('hiddenAt' in r, 'B2-0: the clear answered an event');
       return r;
     };
-    const OLDER = '2026-01-01T00:00:00.000001Z';
+    const OLDER = tokenDaysAgo(1, '00:00:00.000001');
     const OLDEST = '2025-12-31T00:00:00.000001Z';
 
     // 2 · The CHECKs refuse: a reason that is not a HIDE_REASONS value; a reason on a live row; an
@@ -1573,7 +1574,7 @@ async function verifyClearDayProgramRows(): Promise<void> {
       'B2-0 proof 4: an un-tick writes no reason',
     );
     // Back-dated so the clear's token differs from the un-tick's (one transaction, one `now()`).
-    const OLDER = '2026-01-01T00:00:00.000001Z';
+    const OLDER = tokenDaysAgo(1, '00:00:00.000001');
     await tx
       .update(schema.entries)
       .set({ deletedAt: sql`${OLDER}::timestamptz` })

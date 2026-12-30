@@ -483,3 +483,12 @@ export function rivalBeforeUpdate<T extends object>(
     },
   });
 }
+
+/**
+ * A hide token `days` UTC days ago, at `time`. A proof that plants a delete and expects to restore it
+ * asks for one a day old: a fixed date passes until its 30 days are over (`queries/records-kept.ts`), then
+ * every restore of it answers `expired`.
+ */
+export function tokenDaysAgo(days: number, time = '00:00:00.000000'): string {
+  return `${new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)}T${time}Z`;
+}
