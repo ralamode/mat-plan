@@ -299,7 +299,7 @@ async function verifyCatalog(): Promise<void> {
        WHERE contype = 'f' AND connamespace = 'public'::regnamespace
        ORDER BY conname`),
     ),
-    (f) => ({ table: f.child, key: f.fk, detail: `${f.child} → ${f.parent}, on delete ${f.rule}` }),
+    (f) => ({ table: f.child, key: f.fk }),
   );
   const intoGraph = fks.filter((f) => GRAPH_NAMES.includes(f.parent));
   // A self-FK (`workouts.copied_from_workout_id`) cannot be ordered against itself; it is a

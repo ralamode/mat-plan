@@ -3007,7 +3007,7 @@ async function isValidated(table: string, conname: string): Promise<boolean | un
  * A constraint is still NOT VALID. Use this, not a bare assertion: the migration that validates it runs
  * under this code first (`./last-deploy`), and names `proof` in its file.
  */
-async function assertNotYetValidated(
+export async function assertNotYetValidated(
   proof: AcceptingProof,
   table: string,
   conname: string,

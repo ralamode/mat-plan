@@ -16,7 +16,7 @@ PR makes CI run it, before the first gate 2 migration merges.
   migration, before that migration merges".
 - A PR that adds a migration runs the base's `db:verify`, race cases and database-backed tests on the PR's schema.
 - A migration that breaks the old writers turns `migrate-upgrade` red, and the job proves it can on every run.
-- A new table whose keys abort a delete needs no exception. Anything else that a migration rightly changes needs one: one
+- A new table needs no exception, unless it has a key into `movements` that doesn't abort a delete. Anything else that a migration rightly changes needs one: one
   migration, one named key or proof, a reason, and red if it matches nothing.
 
 ## Where this sits
@@ -120,7 +120,8 @@ The script passes that file to the **base's** `db:verify --last-deploy <file>`.
 - **`key`: a new foreign key between tables the old code knows.** The queries in § 2, and `verify/restore.ts`'s list of outward keys,
   leave out that one constraint. Its `why` says what the old erasure does when it meets the key. **It must be new:** a key
   that the base's own `schema.ts` declares is refused, so an entry can't hide a changed delete rule on a key the old code relies
-  on. The run prints its child, parent and delete rule beside the `why`.
+  on. The run ends by reading every foreign key: it prints each named one's child, parent and delete rule beside the `why`,
+  prints a new table's key that doesn't stop a delete, and is red when a key the old code declares is gone, so a renamed key can't hide one either.
 - **`proof`: a place in the old proofs that already accepts the state after the migration.** The proof asks
   `accepts('<id>', changed)`, which is true only when the file names that id **and** the database is in the changed state. In
   every other run, `main`'s own `db:verify` included, the proof is as strict as it is today. Because the code that runs is the base's, the
@@ -153,8 +154,8 @@ adds the four `accepts`; (g)'s and (h)'s own PRs add the files that name them, a
 ### 4. The job proves itself
 
 - **It can go red.** On every run that is not skipped, a migration that adds a NOT NULL column without a default to
-  `profiles` goes through the same swap function as the real run, and the base's `db:verify` must go red naming that column.
-- **The table lists stay complete.** When the PR adds no migration and touches `packages/db/**` or the script, the script plants a table with a key into **every** graph
+  `profiles` goes through the same swap function as the real run, and the base's `db:verify` must go red on an insert into `profiles`.
+- **The table lists stay complete.** When the PR touches `packages/db/**` or the script, the script plants a table with a key into **every** graph
   and reference table (built from those two lists; the one into `profiles` is set null) under the **head's** own proofs, and they must be
   green with `--last-deploy`. A new "every table" assertion that forgets the filter fails in the PR that adds it, not in
   the next migration's.
@@ -167,7 +168,7 @@ adds the four `accepts`; (g)'s and (h)'s own PRs add the files that name them, a
 | `.github/scripts/last-deploy-run.test.sh`                              | NEW    | With a stub in place of the suites: each suite failing alone fails the job by name; a swap that did nothing fails; a found test file missing from the report fails; a file for an unknown migration fails; an old migration's file is not passed on                          |
 | `.github/workflows/ci.yml`                                             | EDIT   | Steps at the end of `migrate-upgrade`, behind its existing skip. No new permission, secret, action or job                                                                                                                                                                    |
 | `package.json`, `.github/scripts/gate-commands.json`                   | EDIT   | The self-test joins `guards:test`                                                                                                                                                                                                                                            |
-| `packages/db/scripts/verify/last-deploy.ts`                            | NEW    | Reads the flag and the file; `knownRows`, `accepts`, `assertNotYetValidated`, and the closing check that every entry was met                                                                                                                                                 |
+| `packages/db/scripts/verify/last-deploy.ts`                            | NEW    | Reads the flag and the file; `knownRows`, `accepts`, and the closing check in § 3 (`assertNotYetValidated` is in `verify/schema.ts`)                                                                                                                                         |
 | `packages/db/scripts/verify/last-deploy.test.ts`                       | NEW    | Without the flag every row is kept and nothing is accepted. With it: only an unknown table's rows or a named key are dropped; `accepts` needs both the entry and the changed state; an unmet entry, an unknown id, an empty `why` and a key the schema already declares fail |
 | `packages/db/scripts/verify.ts`                                        | EDIT   | The closing check, before "verify passed"                                                                                                                                                                                                                                    |
 | `packages/db/scripts/verify/erasure.ts`, `schema.ts`, `restore.ts`     | EDIT   | The queries in § 2, and the declared keys                                                                                                                                                                                                                                    |
@@ -184,8 +185,8 @@ adds the four `accepts`; (g)'s and (h)'s own PRs add the files that name them, a
 - Replays with the new script, on code patched with the new flag: `0034` and `0036` green with no exception; `0039` red; (g) and (h) red
   with no file, green with the entries in § 3, and red with one entry too many.
 - An R1-shaped migration (a nullable `deleted_by` on `sessions` into `household_members`, set null) is red with no file, naming the key, and green with that key named.
-- This PR adds no migration, so its own CI runs § 4's two proofs; the race cases are exercised by hand on a scratch
-  branch before the shipit.
+- This PR adds no migration, so its own CI runs § 4's two proofs; the race cases are exercised by hand, on a throwaway
+  Postgres, before the shipit.
 - Mutation patches that target the edited proofs still apply and still go red (CI's shards).
 
 ## Risks / rollback
@@ -196,7 +197,7 @@ adds the four `accepts`; (g)'s and (h)'s own PRs add the files that name them, a
 | The filter hides a real break in a new table's keys             | The PR's own `db:verify` holds the new table's keys against the new graph; § Out of scope names what is left                                                                                              |
 | The proofs stop at the first failure, so a second one is hidden | The run must be green to merge, so each one is met in turn                                                                                                                                                |
 | `migrate-upgrade` is not a required check                       | shipit-check asks for every check to be green, as for the mutation shards                                                                                                                                 |
-| Longer CI                                                       | About two minutes, beside shards that take over 30                                                                                                                                                        |
+| Longer CI                                                       | About three minutes with a migration, beside shards that take over 30                                                                                                                                     |
 
 Rollback: revert the PR. Nothing in the app or the database depends on it.
 
@@ -206,6 +207,7 @@ Rollback: revert the PR. Nothing in the app or the database depends on it.
   chunk's plan owns its own cases; S3a lists its three.
 - **Deploys older than the last.** An open page can call one for as long as Skew Protection keeps it (12 hours). A
   contraction answers that with its own cutover check, as `0039` did with M4.
+- **The by-hand run needs a served commit that has this PR's code.**
 - **New reference rows.** The run seeds with the base's seed, so old code never meets rows the head's seed adds. No gate 2
   migration is planned to add any.
 - Production's real rows, and lock times: `td-neon-branch-rehearsal.md`, half 2.
@@ -283,4 +285,22 @@ No BLOCKING left; both lenses close their earlier findings. Two new ones, checke
 | Correctness: a `key` entry could name a key the old code relies on, and hide its new rule | holds, SHOULD | § 3: a key the base's schema declares is refused |
 | Correctness: "promote `main` first" has no answer when `main` is the broken build         | holds, SHOULD | § 1: the run by hand, on production's commit     |
 
-> Models: high-stakes no · correctness: opus, architecture: opus · external: not run (no row owes one) · second pass: opus
+### The diff review — both lenses, once
+
+No P0. Every finding was checked against the code first.
+
+| Finding                                                                                               | Verdict   | What changed                                                                           |
+| ----------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------- |
+| Correctness P1-1: a named key's parent and delete rule were never printed                             | holds, P1 | Printed once, at the end, from `pg_constraint`; a test pins the line                   |
+| Architecture P1-1: the README said a new table's set-null key needs an entry, and the run refuses one | holds, P1 | README and Acceptance reworded                                                         |
+| Architecture P1-2: S1a's plan didn't say that A4 waits for a change to the correction                 | holds, P1 | Said there, with A3                                                                    |
+| Architecture P1-3: `review-pr` gave the merge rule only for a PR that is behind                       | holds, P1 | A shipit condition of its own                                                          |
+| Correctness P2-1: a renamed key could still hide a changed delete rule                                | holds, P2 | Red when a declared key is gone                                                        |
+| Both: a run by hand refused two new migrations that each have a file                                  | holds, P2 | The files are passed as one                                                            |
+| Both: the planted table was skipped on a PR that adds a migration                                     | holds, P2 | Planted on every PR that touches `packages/db`                                         |
+| Correctness P2-3: nothing tested that the schema's own key names are read                             | holds, P2 | A test names a real one                                                                |
+| Correctness P2-5: the runbook didn't say where to get a Postgres                                      | holds, P2 | `db:concurrency:local --last-deploy` starts one                                        |
+| Architecture P2-4, 6 and 8, and three wordings                                                        | hold, P2  | The helper is exported; S3b, S6 and the `db-migration` skill say what is owed and when |
+| Architecture: the journal edit repeats `upgrade-selftest.sh`'s                                        | holds, P2 | A tech-debt row                                                                        |
+
+> Models: high-stakes no · correctness: opus, architecture: opus · external: not run (no row owes one) · second pass: opus · diff: both opus

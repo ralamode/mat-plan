@@ -399,12 +399,12 @@ serves by hand, from the PR's checkout, then put the result on the PR:
 
 ```bash
 git worktree add --detach .claude/worktrees/served <served-sha> && (cd .claude/worktrees/served && pnpm install --frozen-lockfile)
-# a throwaway local Postgres, never a Neon string: the race cases create and drop a database on it
-DATABASE_URL=postgres://<local> bash .github/scripts/last-deploy-run.sh run .claude/worktrees/served --local
+# starts and deletes its own Postgres; an exported Neon string is not used
+pnpm --filter web db:concurrency:local --last-deploy "$PWD/.claude/worktrees/served"
 git worktree remove .claude/worktrees/served
 ```
 
-It needs a served commit that has `--last-deploy`, so none from before 2026-12-29.
+It needs a served commit that has `packages/db/scripts/verify/last-deploy.ts`.
 
 ## A pending migration wedges prod and the seed with it
 

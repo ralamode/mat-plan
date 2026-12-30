@@ -15,6 +15,15 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### Two CI scripts each add a planted migration to the journal their own way (added 2026-12-29, the review of the check on the code in production)
+
+- **What & why it's debt:** `.github/scripts/last-deploy-run.sh` and `upgrade-selftest.sh` both refuse a dirty checkout,
+  write a planted migration with its journal entry, and restore the folder afterwards. Sharing it means editing the older
+  script, which the first PR left alone.
+- **Impact:** a change to the journal's format has to be made twice; missing one turns `migrate-upgrade` red, not green.
+- **Proposed fix:** one sourced helper file for the three steps.
+- **Severity:** low.
+
 ### The check that finds unregistered shared schemas misses three kinds of export (added 2026-12-29, #1346's review)
 
 - **What & why it's debt:** the walk in `packages/shared/src/program/read-shapes.test.ts` keeps only a

@@ -22,6 +22,7 @@ case "$*" in
   *probe-table.ts*) echo 'CREATE TABLE "last_deploy_probe" ();' ;;
   *db:verify*)
     ls packages/db/migrations/*.sql >>"$STUB_LOG"
+    [ "${STUB:-}" != keep-file ] || echo "file: $(cat "${*: -1}")" >>"$STUB_LOG"
     if [ -e packages/db/migrations/9999_last_deploy_selftest.sql ]; then
       case "${STUB:-}" in
         selftest-green) exit 0 ;;
@@ -147,11 +148,17 @@ mv "$tmp/head/$X/0001_a.json" "$tmp/head/$X/0002_typo.json" && commit
 go '' run "$tmp/base"
 red "a file for no migration fails" 'names no migration in the journal'
 
+setup
+journal "$tmp/head" 0001_a 0002_b 0003_c
+echo '[{"key":"b"}]' >"$tmp/head/$X/0002_b.json" && echo '[{"key":"c"}]' >"$tmp/head/$X/0003_c.json" && commit
+go keep-file run "$tmp/base"
+[ "$code" -eq 0 ] && grep -qF 'file: [{"key":"b"},{"key":"c"}]' "$tmp/log" && ok "two new migrations' files are passed as one" || bad "two files: exit $code" "$out$(cat "$tmp/log")"
+
 # ── ci: which of the parts runs ─────────────────────────────────────────────────────────────────
 setup
 go '' ci "$tmp/base"
-[ "$code" -eq 0 ] && grep -qF 9999_last_deploy_selftest "$tmp/log" && grep -qF 0002_b "$tmp/log" && ! grep -qF probe-table "$tmp/log" &&
-  ok "ci with a new migration: self-test, then the run" || bad "ci: exit $code" "$out$(cat "$tmp/log")"
+[ "$code" -eq 0 ] && grep -qF 9999_last_deploy_selftest "$tmp/log" && grep -qF 0002_b "$tmp/log" && grep -qF 9999_last_deploy_probe_table "$tmp/log" && clean base && clean head &&
+  ok "ci with a new migration: self-test, the run, then the planted table" || bad "ci: exit $code" "$out$(cat "$tmp/log")"
 go selftest-green ci "$tmp/base"
 red "ci fails when the planted break passes" 'the old proofs passed'
 go selftest-other ci "$tmp/base"

@@ -5,7 +5,7 @@
 #
 #   bash .github/scripts/last-deploy-run.sh ci <base-worktree>
 #       What ci.yml's `migrate-upgrade` runs. First `selftest`. Then `run` when this checkout adds a
-#       migration, or `probe-table` when it does not but touches packages/db or this script.
+#       migration, and `probe-table` when it touches packages/db or this script.
 #   … run <base-worktree>
 #       Swap this checkout's migrations into the base, then the BASE's own db:verify, race cases and
 #       PGlite test files. By hand: the runbook, "Before a migration merges".
@@ -92,19 +92,27 @@ new_tags() {
   comm -13 <(tags "$1/$MIGRATIONS" | sort) <(tags "$HERE/$MIGRATIONS" | sort)
 }
 
-# exceptions_file <new tags>: the one file for a new migration, or nothing. An older migration's file is
-# spent and is not read; a file for no migration at all is a mistake.
+# exceptions_file <new tags>: the new migrations' file, or nothing. An older migration's file is spent and
+# is not read; a file for no migration at all is a mistake. A PR has one new migration; a run by hand on
+# an older production can have more, and their files become one.
 exceptions_file() {
-  local file tag found=''
+  local file tag found=()
   for file in "$EXCEPTIONS"/*.json; do
     [ -e "$file" ] || continue
     tag="$(basename "$file" .json)"
     tags "$HERE/$MIGRATIONS" | grep -qxF -- "$tag" || { echo "$file names no migration in the journal" >&2; return 1; }
     grep -qxF -- "$tag" <<<"$1" || continue
-    [ -z "$found" ] || { echo "two new migrations have an exceptions file; one migration a PR" >&2; return 1; }
-    found="$file"
+    found+=("$file")
   done
-  printf '%s' "$found"
+  case "${#found[@]}" in
+    0) ;;
+    1) printf '%s' "${found[0]}" ;;
+    *)
+      node -p 'JSON.stringify(process.argv.slice(1).flatMap((f) => JSON.parse(require("node:fs").readFileSync(f, "utf8"))))' \
+        "${found[@]}" >"$WORK/exceptions.json" || return 1
+      printf '%s' "$WORK/exceptions.json"
+      ;;
+  esac
 }
 
 # pglite_tests <base>: the test files that migrate a PGlite, found in the base and not listed here.
@@ -211,7 +219,8 @@ case "$MODE" in
     selftest "$BASE"
     if [ -n "$(new_tags "$BASE")" ]; then
       run "$BASE"
-    elif ! git -C "$HERE" diff --quiet "$(git -C "$BASE" rev-parse HEAD)" HEAD -- \
+    fi
+    if ! git -C "$HERE" diff --quiet "$(git -C "$BASE" rev-parse HEAD)" HEAD -- \
       packages/db .github/scripts/last-deploy-run.sh; then
       probe_table
     else

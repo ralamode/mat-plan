@@ -365,6 +365,8 @@ does.
   git (`git fetch origin && git merge-base --is-ancestor origin/main origin/<branch>`): with branch
   protection off, GitHub shows a behind PR as `clean`. **Behind only by unrelated commits is
   allowed** _(maintainer, 2026-11-16)_; see "Merging a PR that is behind" below.
+- on a PR that adds a **migration**: production serves the base its last `migrate-upgrade` run tested, checked again at the
+  merge even when the PR is up to date (`docs/runbooks.md` → "Before a migration merges")
 
 The comment lists what changed since the review, the merge order if other approved PRs overlap, and
 the **`Models:` line** for every pass that led to it: high-stakes or not, and the model each lens and
@@ -388,8 +390,7 @@ behind, and:
 
 - **Asks the author to merge `main` and wait for CI again** when any of these holds:
   - they share a file;
-  - the PR adds a **migration** (the journal is shared, and `0NNN` must be regenerated on top; and production
-    must serve the base CI tested: `docs/runbooks.md` → "Before a migration merges");
+  - the PR adds a **migration** (the journal is shared, and `0NNN` must be regenerated on top);
   - the PR touches a **high-stakes area** in [the table](../README.md#when-a-lens-runs-on-fable): a
     contract shape or a writer can break a disjoint caller without sharing a file with it;
   - `main`'s new commits change **the bar itself**: `package.json`, `pnpm-lock.yaml`, any

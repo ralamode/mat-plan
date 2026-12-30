@@ -18,6 +18,8 @@ import { rowsOf } from '../../src/writers/executor';
  * - the file names what else the migration changes on purpose: a new `key` between two known tables, or
  *   a `proof` that already {@link accepts} the state after it. **An entry that is never met is red.**
  *
+ * It ends by printing each such key with its parent and delete rule ({@link finishLastDeploy}).
+ *
  * How to write an entry: `../last-deploy/README.md`.
  */
 
@@ -67,10 +69,21 @@ export function parseEntries(text: string, declaredKeys: ReadonlySet<string>): E
   });
 }
 
+/** A foreign key as `pg_constraint` holds it; `rule` is its `confdeltype`. */
+export type CatalogKey = { fk: string; child: string; parent: string; rule: string };
+const RULES: Record<string, string> = {
+  a: 'NO ACTION',
+  r: 'RESTRICT',
+  c: 'CASCADE',
+  n: 'SET NULL',
+  d: 'SET DEFAULT',
+};
+
 /** One run's rules. `null` entries: an ordinary run, where nothing is left out or accepted. */
 export function lastDeployRules(
   entries: readonly Entry[] | null,
   knownTables: ReadonlySet<string>,
+  declaredKeys: ReadonlySet<string>,
   log: (line: string) => void = console.log,
 ) {
   const met = new Set<string>();
@@ -85,20 +98,17 @@ export function lastDeployRules(
 
   return {
     /** `rows` without those of a table this code cannot know, or whose key the file names. */
-    knownRows<T>(
-      rows: readonly T[],
-      of: (row: T) => { table: string; key?: string; detail?: string },
-    ): T[] {
+    knownRows<T>(rows: readonly T[], of: (row: T) => { table: string; key?: string }): T[] {
       if (entries === null) return [...rows];
       return rows.filter((row) => {
-        const { table, key, detail } = of(row);
+        const { table, key } = of(row);
         if (!knownTables.has(table)) {
           once(leftOut, table, `table ${table} is new to this code, so the lists leave it out`);
           return false;
         }
         const entry = key === undefined ? undefined : declared('key', key);
         if (!entry) return true;
-        once(met, entry.name, `key ${key} (${detail ?? table}) is left out: ${entry.why}`);
+        met.add(entry.name);
         return false;
       });
     },
@@ -109,10 +119,27 @@ export function lastDeployRules(
       once(met, entry.name, `proof ${proof} accepts the new state: ${entry.why}`);
       return true;
     },
-    /** After the last proof: every entry was met. */
-    assertAllMet(): void {
+    /**
+     * After the last proof, on every foreign key there is: a reviewer reads what each new key does beside
+     * its `why`, every key this code declares is still there, and every entry was met.
+     */
+    finish(keys: readonly CatalogKey[]): void {
+      if (entries === null) return;
+      for (const { fk, child, parent, rule } of keys) {
+        const what = `key ${fk} (${child} → ${parent}, on delete ${RULES[rule] ?? rule})`;
+        const entry = declared('key', fk);
+        if (!knownTables.has(child)) {
+          if (rule !== 'a' && rule !== 'r') log(`last-deploy: new ${what} does not stop a delete`);
+        } else if (entry) log(`last-deploy: ${what} is left out: ${entry.why}`);
+      }
+      const names = new Set(keys.map((k) => k.fk));
       assert.deepEqual(
-        (entries ?? []).filter((e) => !met.has(e.name)).map((e) => `${e.kind} ${e.name}`),
+        [...declaredKeys].filter((name) => !names.has(name)),
+        [],
+        'last-deploy: every foreign key this code declares is still there, under its name',
+      );
+      assert.deepEqual(
+        entries.filter((e) => !met.has(e.name)).map((e) => `${e.kind} ${e.name}`),
         [],
         'last-deploy: every entry in the file matches something this migration changes',
       );
@@ -123,7 +150,7 @@ export function lastDeployRules(
 const FLAG = '--last-deploy';
 
 /** The names Postgres gives this code's own foreign keys (it cuts a name at 63 bytes). */
-function declaredKeys(): Set<string> {
+export function declaredKeys(): Set<string> {
   return new Set(
     Object.values<unknown>(schema)
       .filter((t): t is PgTable => is(t, PgTable))
@@ -138,16 +165,28 @@ function entriesFromArgs(argv: readonly string[]): Entry[] | null {
   return file === undefined ? [] : parseEntries(readFileSync(file, 'utf8'), declaredKeys());
 }
 
-export const { knownRows, accepts, assertAllMet } = lastDeployRules(
+const rules = lastDeployRules(
   entriesFromArgs(process.argv),
   new Set([...HOUSEHOLD_GRAPH.map((g) => g.table), ...REFERENCE_TABLES].map(graphTableName)),
+  declaredKeys(),
 );
+export const { knownRows, accepts } = rules;
+
+type Exec = { execute(query: ReturnType<typeof sql>): PromiseLike<unknown> };
+
+/** The last line of `db:verify`: see `finish`. Nothing without the flag. */
+export async function finishLastDeploy(exec: Exec): Promise<void> {
+  const keys = await exec.execute(sql`
+    SELECT conname AS fk, conrelid::regclass::text AS child, confrelid::regclass::text AS parent,
+           confdeltype AS rule
+      FROM pg_constraint
+     WHERE contype = 'f' AND connamespace = 'public'::regnamespace
+     ORDER BY conname`);
+  rules.finish(rowsOf<CatalogKey>(keys as never));
+}
 
 /** Whether no index of this name exists in `public`. */
-export async function indexIsGone(
-  exec: { execute(query: ReturnType<typeof sql>): PromiseLike<unknown> },
-  name: string,
-): Promise<boolean> {
+export async function indexIsGone(exec: Exec, name: string): Promise<boolean> {
   const [row] = rowsOf<{ gone: boolean }>(
     (await exec.execute(sql`SELECT to_regclass(${`public.${name}`}) IS NULL AS gone`)) as never,
   );

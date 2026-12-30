@@ -167,7 +167,7 @@ import {
   rolledBack,
   type VerifyContext,
 } from './verify/harness';
-import { assertAllMet } from './verify/last-deploy';
+import { finishLastDeploy } from './verify/last-deploy';
 import { legacyStrengthFixture } from './verify/legacy-strength-fixture';
 
 /**
@@ -9318,5 +9318,5 @@ await verifyHouseholdRename();
 await verifyExtrasOnAClearedDay();
 
 // Only under `--last-deploy <file>` can this fail: an entry that matched nothing.
-assertAllMet();
+await finishLastDeploy(db);
 console.log('✓ verify passed');
