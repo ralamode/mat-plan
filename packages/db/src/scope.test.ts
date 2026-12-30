@@ -152,8 +152,10 @@ const DAL_LAYER = 'apps/web/lib/dal/';
  *
  * Stripped under the ABSOLUTE name `code()` passes, so a swept file is parsed once per run, not
  * twice: `stripComments` memoizes by name and text, and a repo-relative name missed that memo on
- * every file. Those ~550 extra parses were 2.6 s of this guard under coverage, alone, and pushed it
- * past vitest's 5 s limit in main's full coverage run.
+ * every file outside `lib/dal`. Those 544 extra parses were 2.6 s of this guard under coverage,
+ * alone, and pushed it past vitest's 5 s limit in main's full coverage run. The one parse happens
+ * while the file is collected, in the `profiles.client_id` describe body below, which sweeps every
+ * source; move that sweep into an `it` and the first test to sweep pays the whole parse.
  */
 const asksForAScopeAboveTheDal = (file: string, text: string) =>
   !file.startsWith(DAL_LAYER) && NAMES_A_RESOLVER.test(stripComments(text, join(REPO, file)));
