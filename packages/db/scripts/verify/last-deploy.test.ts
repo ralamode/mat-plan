@@ -103,6 +103,11 @@ describe('finish', () => {
   it('refuses a key this code declares that is gone, as when a new one replaces it', () => {
     expect(() => run(CATALOG.slice(1))).toThrow('every foreign key this code declares');
   });
+
+  it.each(['entries_new_fk', 'entries_old_fk'])('refuses a second key named %s', (fk) => {
+    const second = { fk, child: 'profiles', parent: 'profiles', rule: 'n' };
+    expect(() => run([...CATALOG, second])).toThrow('no two foreign keys share a name');
+  });
 });
 
 describe('declaredKeys', () => {

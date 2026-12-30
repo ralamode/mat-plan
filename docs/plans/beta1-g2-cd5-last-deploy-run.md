@@ -290,20 +290,21 @@ No BLOCKING left; both lenses close their earlier findings. Two new ones, checke
 
 No P0. Every finding was checked against the code first.
 
-| Finding                                                                                               | Verdict   | What changed                                                                           |
-| ----------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------- |
-| Correctness P1-1: a named key's parent and delete rule were never printed                             | holds, P1 | Printed once, at the end, from `pg_constraint`; a test pins the line                   |
-| Architecture P1-1: the README said a new table's set-null key needs an entry, and the run refuses one | holds, P1 | README and Acceptance reworded                                                         |
-| Architecture P1-2: S1a's plan didn't say that A4 waits for a change to the correction                 | holds, P1 | Said there, with A3                                                                    |
-| Architecture P1-3: `review-pr` gave the merge rule only for a PR that is behind                       | holds, P1 | A shipit condition of its own                                                          |
-| Correctness P2-1: a renamed key could still hide a changed delete rule                                | holds, P2 | Red when a declared key is gone                                                        |
-| Both: a run by hand refused two new migrations that each have a file                                  | holds, P2 | The files are passed as one                                                            |
-| Both: the planted table was skipped on a PR that adds a migration                                     | holds, P2 | Planted on every PR that touches `packages/db`                                         |
-| Correctness P2-3: nothing tested that the schema's own key names are read                             | holds, P2 | A test names a real one                                                                |
-| Correctness P2-5: the runbook didn't say where to get a Postgres                                      | holds, P2 | `db:concurrency:local --last-deploy` starts one                                        |
-| Architecture P2-4, 6 and 8, and three wordings                                                        | hold, P2  | The helper is exported; S3b, S6 and the `db-migration` skill say what is owed and when |
-| Correctness re-check: `--last-deploy` after another argument ran the wrong thing                      | holds, P2 | Refused unless it is the only option                                                   |
-| Architecture re-check: a migration that drops a foreign key on purpose has no way through             | holds, P2 | Said in § Out of scope and the README; a tech-debt row                                 |
-| Architecture: the journal edit repeats `upgrade-selftest.sh`'s                                        | holds, P2 | A tech-debt row                                                                        |
+| Finding                                                                                               | Verdict   | What changed                                                                              |
+| ----------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------- |
+| Correctness P1-1: a named key's parent and delete rule were never printed                             | holds, P1 | Printed once, at the end, from `pg_constraint`; a test pins the line                      |
+| Architecture P1-1: the README said a new table's set-null key needs an entry, and the run refuses one | holds, P1 | README and Acceptance reworded                                                            |
+| Architecture P1-2: S1a's plan didn't say that A4 waits for a change to the correction                 | holds, P1 | Said there, with A3                                                                       |
+| Architecture P1-3: `review-pr` gave the merge rule only for a PR that is behind                       | holds, P1 | A shipit condition of its own                                                             |
+| Correctness P2-1: a renamed key could still hide a changed delete rule                                | holds, P2 | Red when a declared key is gone                                                           |
+| Both: a run by hand refused two new migrations that each have a file                                  | holds, P2 | The files are passed as one                                                               |
+| Both: the planted table was skipped on a PR that adds a migration                                     | holds, P2 | Planted on every PR that touches `packages/db`                                            |
+| Correctness P2-3: nothing tested that the schema's own key names are read                             | holds, P2 | A test names a real one                                                                   |
+| Correctness P2-5: the runbook didn't say where to get a Postgres                                      | holds, P2 | `db:concurrency:local --last-deploy` starts one                                           |
+| Architecture P2-4, 6 and 8, and three wordings                                                        | hold, P2  | The helper is exported; S3b, S6 and the `db-migration` skill say what is owed and when    |
+| Correctness re-check: `--last-deploy` after another argument ran the wrong thing                      | holds, P2 | Refused unless it is the only option                                                      |
+| Architecture re-check: a migration that drops a foreign key on purpose has no way through             | holds, P2 | Said in § Out of scope and the README; a tech-debt row                                    |
+| Architecture: the journal edit repeats `upgrade-selftest.sh`'s                                        | holds, P2 | A tech-debt row                                                                           |
+| Independent bar read (Codex) P1: one entry excuses two new keys that share a name on two tables       | holds, P2 | Red when a name that is declared or in the file is on two keys; both were already printed |
 
 > Models: high-stakes no · correctness: opus, architecture: opus · external: not run (no row owes one) · second pass: opus · diff: both opus

@@ -133,6 +133,13 @@ export function lastDeployRules(
         } else if (entry) log(`last-deploy: ${what} is left out: ${entry.why}`);
       }
       const names = new Set(keys.map((k) => k.fk));
+      // Postgres keeps a key's name unique per table only, and an entry or a declared key is known by name.
+      const relied = keys.map((k) => k.fk).filter((n) => declaredKeys.has(n) || declared('key', n));
+      assert.deepEqual(
+        relied.filter((name, i) => relied.indexOf(name) !== i),
+        [],
+        'last-deploy: no two foreign keys share a name that this code declares or the file names',
+      );
       assert.deepEqual(
         [...declaredKeys].filter((name) => !names.has(name)),
         [],
