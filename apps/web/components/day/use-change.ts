@@ -574,7 +574,7 @@ export function useChange(
       // can edit this row, or press the ✕ again and be dragged off.
       const onDown = () => {
         pressedAgain = true;
-        if (lifted === null) return;
+        if (lifted === null || decided) return;
         if (missedAt(lifted.x, lifted.y)) callOff();
         else decided = true;
       };

@@ -770,6 +770,21 @@ describe('focus when a button on a set’s status line goes', () => {
       expect(sent).toHaveBeenCalledTimes(2);
     });
 
+    it('🔴 a long press, a tap that moves the page, then the ✕ again: cancelled, nothing sent', async () => {
+      const { x, rect, lift, sent } = await pressed();
+      lift(320, 120);
+      const other = within(bench()).getAllByRole('textbox').at(-1)!;
+      act(() => void fireEvent.pointerDown(other, { pointerId: 2 }));
+      act(() => other.focus());
+      rect.mockReturnValue(at(180));
+      act(() => void fireEvent.pointerDown(x, { pointerId: 3 }));
+      act(() => void fireEvent.pointerUp(window, { pointerId: 3, clientX: 320, clientY: 200 }));
+      await act(async () => void fireEvent.click(x));
+      await grace();
+      expect(status()).toContain(cancelled);
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+
     it('a right-click on the ✕ holds nothing', async () => {
       const control = mount(yesterdayHalfDone, { change: true });
       type('40');
