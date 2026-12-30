@@ -350,7 +350,8 @@ describe('today’s "Move a missed workout…"', () => {
     );
     expect(within(sheet()).getByText(noMissedLeftText(NAME))).toBeTruthy();
     expect(sheet().querySelector('[aria-invalid]')).toBeNull();
-    fireEvent.click(within(sheet()).getByRole('button', { name: SHEET_COPY.close }));
+    // The footer's Close, which stands in for Cancel once nothing is left to move.
+    fireEvent.click(within(sheet()).getAllByRole('button', { name: SHEET_COPY.close }).at(-1)!);
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('heading', { name: DAY_COPY.heading })),
     );

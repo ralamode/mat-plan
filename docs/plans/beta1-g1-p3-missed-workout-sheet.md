@@ -132,3 +132,14 @@ Correctness, one reviewer, on the diff.
 | P2-5 | The closed-day line could point to a button that is not there                                 | The words now say "some"; the closed day's read has no list                                                                                   |
 | P2-6 | A workout added to a past weekday reads as missed                                             | Filed: the undated week is an existing limit, and the write agrees                                                                            |
 | P2-7 | "Due again" hid "last day", and ignored that today's was already done                         | Fixed                                                                                                                                         |
+
+Correctness, one reviewer, 2026-12-30, on the port to main and the shared opening hook: P0 0 · P1 0 · P2 5.
+The hook leaves the card's Move day as it was, line for line.
+
+| ID  | Finding                                                                               | Verdict                                                          |
+| --- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| C1  | Cancel's new focus on the heading also reached a card whose button had left           | Fixed: only for the missed button; a card keeps main's behaviour |
+| C2  | The missed button leaving mid-wait drops focus to the page; the card has the same gap | Filed with the card's own case                                   |
+| C3  | "the last 7 days" was typed into the sheet's words                                    | Fixed: from `MISSED_MOVE_WINDOW_DAYS`                            |
+| C4  | Positional locators in the new tests                                                  | Fixed: the groups and Close by name                              |
+| C5  | The memo's comment claimed it prevents a remount                                      | Fixed: reworded                                                  |
