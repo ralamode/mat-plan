@@ -20,10 +20,15 @@ import { localWeekStartIso } from '@/lib/date';
  * P43 and RG45) come back as `Refused` marks.
  */
 
-/** Where the sheet's entries come from: one program's (the program page), or one occurrence
- * (the day card), with the workout's name for when the list no longer has it. */
+/**
+ * Where the sheet's entries come from: one program's (the program page); one occurrence (the day
+ * card), with the workout's name for when the list no longer has it; or what was missed on the
+ * programs the athlete is on today (today's page, P3).
+ */
 export type MoveFrom =
-  { programPublicId: string } | { workoutPublicId: string; firstDueDay: string; name?: string };
+  | { programPublicId: string }
+  | { workoutPublicId: string; firstDueDay: string; name?: string }
+  | { missedOnPrograms: readonly string[] };
 
 /** K14's key: one occurrence of a workout, named by the workout and the day it was first due. */
 export const occurrenceKey = (o: Pick<Occurrence, 'workoutPublicId' | 'firstDueDay'>) =>
@@ -46,14 +51,19 @@ export type Entry =
 
 /**
  * The entries the sheet lists, in the list's order (`occurrencesSchema`'s docblock): the program's,
- * on today or later, or the one occurrence a fixed `from` names. Days before today are the
- * missed-workout sheet's (P3).
+ * on today or later, the one occurrence a fixed `from` names, or `missedOccurrences`, every one of
+ * which can be picked.
  */
 export function whichEntries(
   occurrences: readonly Occurrence[],
   from: MoveFrom,
   today: string,
 ): Entry[] {
+  if ('missedOnPrograms' in from)
+    return missedOccurrences(occurrences, from.missedOnPrograms, today).map((occurrence) => ({
+      kind: 'movable',
+      occurrence,
+    }));
   const listed =
     'programPublicId' in from
       ? occurrences.filter((o) => o.programPublicId === from.programPublicId && o.onDay >= today)
@@ -67,6 +77,42 @@ export function whichEntries(
       return { kind: 'too_old', occurrence };
     return { kind: 'movable', occurrence };
   });
+}
+
+/** Whether the same workout is still to do today: the usual answer is to do that one. */
+export const isDueAgain = (occurrences: readonly Occurrence[], o: Occurrence, today: string) =>
+  occurrences.some(
+    (x) => x.workoutPublicId === o.workoutPublicId && x.onDay === today && !x.started,
+  );
+
+/** Today is the last day the write takes a move of it. */
+export const isLastDayToMove = (o: Pick<Occurrence, 'firstDueDay'>, today: string) =>
+  isoDayDiff(today, o.firstDueDay) === MISSED_MOVE_WINDOW_DAYS;
+
+/**
+ * **What was missed and can still move** (P3): on a day before today, nothing logged, first due
+ * inside the window, with some day in reach that does not have it. Newest first, those due again
+ * today after the rest. The button and the sheet both read this, so the button never opens an empty list.
+ *
+ * `programPublicIds` are the programs the athlete is on today that do not end today: the write refuses
+ * every day outside the start a workout was due under, so one from a program they left never moves.
+ */
+export function missedOccurrences(
+  occurrences: readonly Occurrence[],
+  programPublicIds: readonly string[],
+  today: string,
+): Occurrence[] {
+  const again = (o: Occurrence) => Number(isDueAgain(occurrences, o, today));
+  return occurrences
+    .filter(
+      (o) =>
+        o.onDay < today &&
+        !o.started &&
+        isoDayDiff(today, o.firstDueDay) <= MISSED_MOVE_WINDOW_DAYS &&
+        programPublicIds.includes(o.programPublicId) &&
+        hasADayToMoveTo(occurrences, o.workoutPublicId, today),
+    )
+    .sort((a, b) => again(a) - again(b) || isoDayDiff(b.onDay, a.onDay));
 }
 
 /**

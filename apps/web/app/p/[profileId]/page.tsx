@@ -49,7 +49,7 @@ import {
 import { BodyweightSection, type PriorWeighIn } from './bodyweight-section';
 import { ClearDay } from './clear-day';
 import { ClearDayBanner } from './clear-day-banner';
-import { ClosedDayNotice } from './closed-day-notice';
+import { ClosedDayNotice, missedMovesFromToday } from './closed-day-notice';
 import { clearedNoticeLine } from './clear-day-notice';
 import { LifeSection } from './life-section';
 import { DayWithMoves } from './move-day-control';
@@ -350,7 +350,7 @@ export default async function TodayPage({ params, searchParams }: DayPageProps) 
           {PROGRAM_COPY.comingUp(profile.name, day, movesTouch(plan))}
         </p>
       ) : view.notice === 'closed' ? (
-        <ClosedDayNotice clearedLine={clearedLine} />
+        <ClosedDayNotice clearedLine={clearedLine} missedOnToday={missedMovesFromToday(plan)} />
       ) : null}
 
       {/* V1-9b B2: the day's clears and Restore all, on a day open for it. Mounted on every day and

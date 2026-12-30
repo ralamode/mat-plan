@@ -49,6 +49,8 @@ const fixture = (name: Name) => structuredClone(PENDING_DAY_PLAN_FIXTURES[name])
 const PICKER = { options: pickerOptions };
 const PUSH_UPS = 'Push-ups';
 const CLIP = 'Watch one technique clip';
+/** A distance item: Sets, Distance and Unit. */
+const SPRINTS = 'Sprints';
 /** A `count` item: one field, "How many". */
 const CHEST_PASS = 'Medicine ball chest pass';
 
@@ -316,6 +318,61 @@ describe('Add an extra', () => {
     expect(live).toContain(EXTRA_COPY.err.howMany(1000));
   });
 
+  it('a distance and its unit: one set when Sets is empty, sent and listed in that unit', async () => {
+    const { spies } = mount('extras-after-remove');
+    await pick(SPRINTS);
+    type(EXTRA_COPY.distance, '2');
+    type(EXTRA_COPY.unit, 'mi');
+    await submit();
+    expect(spies.addExtra.mock.calls[0]![0]).toMatchObject({ sets: 1, amount: 2, unit: 'mi' });
+    await waitFor(() => expect(names()).toEqual([CLIP, SPRINTS]));
+    expect(within(cardOf(SPRINTS)).getByText('2 mi')).toBeTruthy();
+  });
+
+  it('no unit is picked for the person: Unit is marked and focused, and a pick clears it', async () => {
+    const { spies } = mount('extras-after-remove');
+    await pick(SPRINTS);
+    type(EXTRA_COPY.distance, '2');
+    const unit = fieldOf(EXTRA_COPY.unit) as HTMLSelectElement;
+    expect(unit.value).toBe('');
+    await submit();
+    expect(spies.addExtra).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(unit);
+    expect(describedTexts(unit)).toEqual([EXTRA_COPY.distanceHint, EXTRA_COPY.err.unit]);
+    expect(fieldOf(EXTRA_COPY.distance).getAttribute('aria-invalid')).toBeNull();
+    // Submitted again with focus on it: said by the footer, since focus does not move.
+    await act(async () => void fireEvent.submit(unit.closest('form')!));
+    const footer = () =>
+      within(dialog())
+        .getAllByRole('status')
+        .map((s) => s.textContent)
+        .join();
+    expect(footer()).toContain(EXTRA_COPY.err.unit);
+    type(EXTRA_COPY.unit, 'm');
+    expect(unit.getAttribute('aria-invalid')).toBeNull();
+    expect(footer()).not.toContain(EXTRA_COPY.err.unit);
+  });
+
+  it('a changed unit is a new attempt; one that is not sent is the same attempt', async () => {
+    const { spies, control } = mount('extras-after-remove');
+    const failWith = async (distance: string, unit: string) => {
+      type(EXTRA_COPY.distance, distance);
+      type(EXTRA_COPY.unit, unit);
+      control.failNext();
+      await submit();
+    };
+    await pick(SPRINTS);
+    await failWith('40', 'yd');
+    await failWith('40', 'm');
+    await failWith('', 'm');
+    await failWith('', 'ft');
+    const sent = spies.addExtra.mock.calls.map(([input]) => input);
+    expect(sent.map((s) => s.unit)).toEqual(['yd', 'm', undefined, undefined]);
+    const [yards, metres, plain, plainAgain] = sent.map((s) => s.clientId);
+    expect(new Set([yards, metres, plain]).size).toBe(3);
+    expect(plainAgain).toBe(plain);
+  });
+
   it('a refusal shows in the sheet, which stays open; the retry resends the same attempt', async () => {
     const { spies, control } = mount('extras-after-remove');
     await pick(PUSH_UPS);
@@ -433,6 +490,27 @@ describe('Add an extra', () => {
       pickerOptions.find((o) => o.name === CLIP)!.publicId,
     );
     await waitFor(() => expect(names()).toEqual([CLIP, CLIP]));
+  });
+
+  it('"Change item" forgets the unit, so it is never sent for another item', async () => {
+    const { spies } = mount('extras-after-remove');
+    await pick(SPRINTS);
+    type(EXTRA_COPY.distance, '2');
+    type(EXTRA_COPY.unit, 'mi');
+    await click(within(dialog()).getByRole('button', { name: EXTRA_COPY.changeItem }));
+    const search = await waitFor(() => within(dialog()).getByRole('searchbox'), { timeout: 2000 });
+    act(() => void fireEvent.change(search, { target: { value: SPRINTS } }));
+    const row = within(dialog())
+      .getAllByRole('button')
+      .find((b) => b.textContent?.startsWith(SPRINTS));
+    await click(row!);
+    await waitFor(() => within(dialog()).getByRole('heading', { level: 3, name: SPRINTS }), {
+      timeout: 2000,
+    });
+    expect((fieldOf(EXTRA_COPY.unit) as HTMLSelectElement).value).toBe('');
+    await submit();
+    expect(spies.addExtra.mock.calls[0]![0].unit).toBeUndefined();
+    await waitFor(() => expect(names()).toEqual([CLIP, SPRINTS]));
   });
 });
 

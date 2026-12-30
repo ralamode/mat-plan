@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { DayPlan } from '@mat-plan/shared';
+import { addDays, type DayPlan } from '@mat-plan/shared';
 import {
   PENDING_DAY_PLAN_FIXTURES,
   pendingDaySeed,
@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDayActions } from '@/app/design/program/fakes';
 import { DAY_COPY } from '@/components/day/day-copy';
 import { SHEET_WAIT_MS } from '@/components/day/load-on-demand';
+import { missedSheetTitle } from '@/components/program-builder/move-copy';
 
 /**
  * Move day's sheet loads apart from the day page (PERF-1's per-route budget): what a tap does before
@@ -56,10 +57,33 @@ async function landed() {
   await settled();
 }
 
-async function show() {
+const NAME = 'Athlete One';
+const MISSED = DAY_COPY.missedMove;
+
+/** Today's plan, plus one workout missed two days ago: today's page then shows the missed button. */
+function withMissed(plan: DayPlan) {
+  plan.day = plan.today;
+  const program = plan.programs[0]!;
+  const day = addDays(plan.today, -2);
+  plan.occurrences = [
+    {
+      programPublicId: program.programPublicId,
+      programName: program.name,
+      workoutPublicId: '0193b3a0-0000-7000-8000-00000000abcd',
+      name: 'Missed one',
+      firstDueDay: day,
+      onDay: day,
+    },
+    ...plan.occurrences!.filter((o) => o.onDay >= plan.today),
+  ];
+  return plan;
+}
+
+async function show({ missed = false } = {}) {
   vi.resetModules();
   const { DayWithMoves } = await import('./move-day-control');
-  const plan = structuredClone(PENDING_DAY_PLAN_FIXTURES['move-destination']) as DayPlan;
+  const fixture = structuredClone(PENDING_DAY_PLAN_FIXTURES['move-destination']) as DayPlan;
+  const plan = missed ? withMissed(fixture) : fixture;
   const fake = createFakeDayActions(plan, undefined, pendingDaySeed('move-destination'));
   const page = (p: DayPlan) => (
     <>
@@ -67,7 +91,7 @@ async function show() {
         shown
         plan={p}
         actions={{ ...fake.actions, moveWorkout: vi.fn() }}
-        athleteName="Athlete One"
+        athleteName={NAME}
         archived={false}
       />
       <button type="button">Elsewhere</button>
@@ -90,6 +114,13 @@ const tap = (el: HTMLElement) => {
   fireEvent.click(el);
 };
 const dialog = () => screen.queryByRole('dialog');
+/** Today's missed button, by its words: they are its name, waiting or not. */
+const missedButton = () =>
+  screen
+    .getAllByRole('button')
+    .find((b) => b.textContent === MISSED.open || b.textContent === MISSED.opening)!;
+const spoken = (text: string) =>
+  screen.queryAllByText(text).some((el) => el.closest('[role="status"]'));
 
 beforeEach(() => {
   imports = 0;
@@ -291,5 +322,106 @@ describe('Move day loads its sheet on demand', () => {
     const first = said();
     tap(card);
     expect(said()).toBe(first);
+  });
+
+  describe('today’s "Move a missed workout…", on the same loader', () => {
+    it('🔴 a tap before it lands: it says what is opening, keeps focus, and opens the missed list', async () => {
+      const sheet = holdSheet();
+      await show({ missed: true });
+      const missed = missedButton();
+      tap(missed);
+      expect(missed.textContent).toBe(MISSED.opening);
+      // Its words stay its name: no label over them.
+      expect(missed.getAttribute('aria-label')).toBeNull();
+      expect(missed.getAttribute('aria-disabled')).toBe('true');
+      expect(document.activeElement).toBe(missed);
+      expect(spoken(MISSED.opening)).toBe(true);
+      sheet.land();
+      await waitFor(() =>
+        expect(screen.getByRole('dialog', { name: missedSheetTitle(NAME) })).toBeTruthy(),
+      );
+      expect(missed.textContent).toBe(MISSED.open);
+    });
+
+    it('🔴 a card, then the missed button: only the missed list opens', async () => {
+      const sheet = holdSheet();
+      const { names } = await show({ missed: true });
+      const card = button(names[0]!);
+      tap(card);
+      act(() => tap(missedButton()));
+      expect([card.textContent, missedButton().textContent]).toEqual([COPY.open, MISSED.opening]);
+      sheet.land();
+      await waitFor(() =>
+        expect(screen.getByRole('dialog', { name: missedSheetTitle(NAME) })).toBeTruthy(),
+      );
+      expect(spoken(COPY.ready)).toBe(false);
+    });
+
+    it('🔴 the missed button, then a card: only the card opens, and the missed one says nothing', async () => {
+      const sheet = holdSheet();
+      const { names } = await show({ missed: true });
+      tap(missedButton());
+      act(() => tap(button(names[0]!)));
+      expect(missedButton().textContent).toBe(MISSED.open);
+      sheet.land();
+      await waitFor(() => expect(dialog()).toBeTruthy());
+      expect(dialog()!.textContent).toContain(names[0]);
+      expect(screen.queryByRole('dialog', { name: missedSheetTitle(NAME) })).toBeNull();
+      expect(spoken(MISSED.ready)).toBe(false);
+    });
+
+    it('🔴 a failed load: the line beside it describes it; the next tap clears it and opens', async () => {
+      const first = holdSheet();
+      await show({ missed: true });
+      const missed = missedButton();
+      tap(missed);
+      first.fail();
+      const line = await screen.findByText(DAY_COPY.openFailed);
+      const region = line.closest('[role="status"]')!;
+      expect(region.parentElement).toBe(missed.parentElement);
+      expect(missed.getAttribute('aria-describedby')).toBe(region.id);
+      expect(missed.textContent).toBe(MISSED.open);
+      const second = holdSheet();
+      tap(missed);
+      expect(screen.queryByText(DAY_COPY.openFailed)).toBeNull();
+      expect(missed.getAttribute('aria-describedby')).toBeNull();
+      second.land();
+      await waitFor(() =>
+        expect(screen.getByRole('dialog', { name: missedSheetTitle(NAME) })).toBeTruthy(),
+      );
+    });
+
+    it.each([
+      ['lands', 'land', MISSED.ready],
+      ['fails', 'fail', MISSED.failedAway],
+    ] as const)(
+      '🔴 a person who has moved on is told, in its own words, when it %s',
+      async (_, end, line) => {
+        const sheet = holdSheet();
+        await show({ missed: true });
+        tap(missedButton());
+        const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+        act(() => tap(elsewhere));
+        expect(missedButton().textContent).toBe(MISSED.open);
+        sheet[end]();
+        await waitFor(() => expect(spoken(line)).toBe(true));
+        expect(dialog()).toBeNull();
+        expect(document.activeElement).toBe(elsewhere);
+      },
+    );
+
+    it('🔴 the last missed workout goes while it waits: nothing opens, nothing is said', async () => {
+      const sheet = holdSheet();
+      const { plan, reread } = await show({ missed: true });
+      tap(missedButton());
+      reread({ ...plan, occurrences: plan.occurrences!.filter((o) => o.name !== 'Missed one') });
+      expect(screen.queryAllByRole('button').some((b) => b.textContent === MISSED.opening)).toBe(
+        false,
+      );
+      sheet.land();
+      await landed();
+      expect(dialog()).toBeNull();
+      expect(spoken(MISSED.ready)).toBe(false);
+    });
   });
 });
