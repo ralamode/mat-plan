@@ -173,6 +173,7 @@ import {
   type VerifyContext,
   type VerifyTx,
 } from './harness';
+import { knownRows } from './last-deploy';
 import { mkAssignment, mkKid, mkTemplateBlock, probeEntryBase } from './schema';
 
 /**
@@ -264,7 +265,7 @@ async function verifyPartition(): Promise<void> {
     'PRIV-3 1: P1 every table HOUSEHOLD_GRAPH and REFERENCE_TABLES name exists in public',
   );
   assert.deepEqual(
-    tables.filter((t) => !listed.includes(t)),
+    knownRows(tables, (table) => ({ table })).filter((t) => !listed.includes(t)),
     [],
     'PRIV-3 1: P1 every table in public is in HOUSEHOLD_GRAPH or REFERENCE_TABLES',
   );
@@ -278,7 +279,7 @@ async function verifyPartition(): Promise<void> {
        ORDER BY 1`),
   ).map((r) => r.t);
   assert.deepEqual(
-    owned.filter((t) => !GRAPH_NAMES.includes(t)),
+    knownRows(owned, (table) => ({ table })).filter((t) => !GRAPH_NAMES.includes(t)),
     [],
     'PRIV-3 1: P1 every table with a household_id or profile_id column is in HOUSEHOLD_GRAPH',
   );
@@ -289,13 +290,16 @@ async function verifyPartition(): Promise<void> {
 
 // ── P2: the graph's order and its non-aborting edges, against pg_constraint ──────────────────────
 async function verifyCatalog(): Promise<void> {
-  const fks = rowsOf<{ fk: string; child: string; parent: string; rule: string }>(
-    await db.execute(sql`
+  const fks = knownRows(
+    rowsOf<{ fk: string; child: string; parent: string; rule: string }>(
+      await db.execute(sql`
       SELECT conname AS fk, conrelid::regclass::text AS child, confrelid::regclass::text AS parent,
              confdeltype AS rule
         FROM pg_constraint
        WHERE contype = 'f' AND connamespace = 'public'::regnamespace
        ORDER BY conname`),
+    ),
+    (f) => ({ table: f.child, key: f.fk, detail: `${f.child} → ${f.parent}, on delete ${f.rule}` }),
   );
   const intoGraph = fks.filter((f) => GRAPH_NAMES.includes(f.parent));
   // A self-FK (`workouts.copied_from_workout_id`) cannot be ordered against itself; it is a
@@ -1048,13 +1052,15 @@ const NO_PREFLIGHT = Object.fromEntries(PREFLIGHT_CHECKS.map((c) => [c, 0]));
 
 // ── The lock set and its order ───────────────────────────────────────────────────────────────────
 async function verifyLocks(): Promise<void> {
-  const parents = rowsOf<{ t: string }>(
+  const keys = rowsOf<{ fk: string; child: string; parent: string }>(
     await db.execute(sql`
-      SELECT DISTINCT confrelid::regclass::text AS t FROM pg_constraint
+      SELECT conname AS fk, conrelid::regclass::text AS child, confrelid::regclass::text AS parent
+        FROM pg_constraint
        WHERE contype = 'f' AND connamespace = 'public'::regnamespace`),
-  )
-    .map((r) => r.t)
-    .filter((t) => GRAPH_NAMES.includes(t));
+  );
+  const parents = [
+    ...new Set(knownRows(keys, (k) => ({ table: k.child, key: k.fk })).map((k) => k.parent)),
+  ].filter((t) => GRAPH_NAMES.includes(t));
   assert.deepEqual(
     sorted(PARENT_TABLES.map(graphTableName)),
     sorted(parents),
@@ -7055,7 +7061,10 @@ function printedCounts(lines: readonly string[]) {
 
 async function verifyLegacyMovementDeletion(): Promise<void> {
   // (1) The reader against this module's hand list: a new FK into movements turns both red together.
-  const fks = await foreignKeysIntoMovements(db);
+  const fks = knownRows(await foreignKeysIntoMovements(db), (fk) => ({
+    table: movementFkTable(fk),
+    key: fk.name,
+  }));
   assert.deepEqual(
     sorted(fks.map(movementFkTable)),
     sorted([...CENSUS_REFERENCE_TABLES, ...MOVEMENT_JOIN_TABLES]),
@@ -7082,12 +7091,15 @@ async function verifyLegacyMovementDeletion(): Promise<void> {
     "CAT-3 R1: CENSUS_REFERENCE_TABLES is exactly the tables the census's two joins read",
   );
   // Step 5 deletes join rows; a key INTO a join table would be a third level it does not read.
-  const intoJoins = rowsOf<{ n: number }>(
-    await db.execute(sql`
-      SELECT count(*)::int AS n FROM pg_constraint
+  const intoJoins = knownRows(
+    rowsOf<{ fk: string; child: string }>(
+      await db.execute(sql`
+      SELECT conname AS fk, conrelid::regclass::text AS child FROM pg_constraint
        WHERE contype = 'f'
          AND confrelid IN ('public.movement_equipment'::regclass, 'public.movement_muscles'::regclass)`),
-  )[0]!.n;
+    ),
+    (k) => ({ table: k.child, key: k.fk }),
+  ).length;
   assert.equal(
     intoJoins,
     0,

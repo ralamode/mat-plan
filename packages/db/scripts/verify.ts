@@ -167,6 +167,7 @@ import {
   rolledBack,
   type VerifyContext,
 } from './verify/harness';
+import { assertAllMet } from './verify/last-deploy';
 import { legacyStrengthFixture } from './verify/legacy-strength-fixture';
 
 /**
@@ -9316,4 +9317,6 @@ await verifyHouseholdRename();
 // Beta 1 G1 chunk 2w (2w8): extras and Clear this day, after Restore all's own proofs (B2-0). LAST.
 await verifyExtrasOnAClearedDay();
 
+// Only under `--last-deploy <file>` can this fail: an entry that matched nothing.
+assertAllMet();
 console.log('✓ verify passed');

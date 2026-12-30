@@ -80,6 +80,7 @@ import { reorderPrograms, saveWeek, saveWorkout } from '../../src/writers/progra
 import { insertEntrySetRows } from '../../src/writers/session-rows';
 import { activityTypeIdOf, entriesInAnotherProfilesSession, expectOk, inSavepoint } from './day';
 import { asDb, asTx, rolledBack, type VerifyTx } from './harness';
+import { accepts, indexIsGone } from './last-deploy';
 import { seedMoves, seedWeekdays } from './move-facts';
 import {
   ARCHIVE_ONLY_FIXTURES,
@@ -3035,7 +3036,10 @@ async function verifyDatedWeekdays(): Promise<void> {
       // An ended row beside an open one of the same weekday is legal once migration (h) replaces this
       // unique key with one that holds `effective_from`; dropped here as (h) will, as `seedWeekdays`
       // does. The savepoint rolls it back.
-      await sp.execute(sql`drop index uq_program_assignment_weekdays_assignment_weekday`);
+      const oldKey = 'uq_program_assignment_weekdays_assignment_weekday';
+      if (!accepts('day-plan-drops-old-weekday-key', await indexIsGone(sp, oldKey))) {
+        await sp.execute(sql`drop index ${sql.identifier(oldKey)}`);
+      }
       await sp
         .update(w)
         .set({ effectiveTo: FRIDAY })
