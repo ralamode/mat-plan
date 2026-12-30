@@ -2358,6 +2358,7 @@ describe("every fixture id lies in one lane's block (chunk 0 PR 10, P67 (b), (c)
     entry: (n) => inOneBlock('ordinals', n),
     moveClient: (n) => inOneBlock('ordinals', n),
     excusal: (n) => inOneBlock('ordinals', n),
+    session: (n) => inOneBlock('ordinals', n),
     prescription: (n) => prescriptionFault(n),
     prescriptionClient: (n) => prescriptionFault(n),
     item: () => undefined,
