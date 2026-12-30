@@ -34,7 +34,7 @@ import {
   programRowFixture,
   type ProgramRowFixture,
 } from './day';
-import { asDb, asTx, rolledBack, type VerifyTx } from './harness';
+import { asDb, asTx, orFail, rolledBack, type VerifyTx } from './harness';
 
 /**
  * **Beta 1 gate 2, S4 — what the Progress page reads**
@@ -517,11 +517,10 @@ async function verifyWeighIns(f: Fixture, tx: VerifyTx) {
     olderTo: null,
     newerTo: null,
   };
-  assert.deepEqual(
-    await read(),
-    empty,
-    'S4 7: a hidden, a sibling’s, a skipped and a later weigh-in, and a practice, are neither shown nor linked to',
-  );
+  // `orFail`: another athlete's row can hold a name the shape refuses, and that must fail here by name.
+  const kept =
+    'S4 7: a hidden, a sibling’s, a skipped and a later weigh-in, and a practice, are neither shown nor linked to';
+  assert.deepEqual(await orFail(kept, () => read()), empty, kept);
 
   // Both ends of the range, a change of unit, an empty name beside a morning one, and a note.
   await f.weighed({ valueNum: '81.5', notes: 'a private note' });
