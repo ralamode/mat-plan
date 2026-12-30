@@ -9,10 +9,8 @@ import { z } from 'zod';
  * between the app and a shared schema would be a validation that passes on one side of the wire and
  * fails on the other.
  *
- * ⚠️ **Only the schema moved.** The tz-aware helpers (`localDayIso`, `localMinutesSinceMidnight` and
- * the `formatToParts` primitive under them) stay in `apps/web/lib/date.ts`: they resolve the ACTIVE
- * timezone, which is a request concern, and V1-6c's rule that a calendar date comes from that
- * timezone — never `new Date().toISOString().slice(0, 10)` — is documented where they live.
+ * The day of an instant in a time zone is `./local-day` (`localDayIso`), where V1-6c's rule is: a
+ * calendar date comes from a time zone, never `new Date().toISOString().slice(0, 10)`.
  */
 export const isoDaySchema = z.iso.date();
 

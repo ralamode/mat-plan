@@ -1,8 +1,8 @@
 import { addDays, isMinuteOfDay, isoDaySchema, localWeekday } from '@mat-plan/shared';
+import { localDateParts } from '@mat-plan/shared/local-day';
 
 import { needsYear } from './entries/last-time';
 import { APP_LOCALE } from './i18n/locale';
-import { localDateParts } from './local-day';
 
 /**
  * Date helpers for the "declared date" of an entry (activity_date is a plain DATE,
@@ -26,8 +26,10 @@ import { localDateParts } from './local-day';
  */
 export { isoDaySchema };
 
+// Declared in `@mat-plan/shared/local-day`, so the database package reads the same rule.
+export { isIanaTimeZone, localDayIso } from '@mat-plan/shared/local-day';
 // Declared in `./local-day`, which loads no zod, for a client that may not (`/settings`).
-export { deviceToday, localDayIso } from './local-day';
+export { deviceToday } from './local-day';
 
 /**
  * Whole minutes since LOCAL midnight of `now` in `timeZone` (0–1439). The wall-clock projection
@@ -62,34 +64,6 @@ export function minutesToClock(minutes: number): string {
       // JS \s matches it, so normalize to a plain space -> display/test/e2e read "6:52 AM".
       .replace(/\s/g, ' ')
   );
-}
-
-/**
- * True iff `tz` is a resolvable IANA zone NAME. Dependency-free: the Intl constructor throws
- * `RangeError` on an unknown zone (more portable than `Intl.supportedValuesOf`). Used to validate
- * the client-supplied `tz` cookie before it's ever fed to date math.
- *
- * ⚠️ **A name, not a signed offset.** Intl also accepts a bare offset (`+05:00`, `-0500`).
- * Postgres reads a bare offset with the sign REVERSED (POSIX: `+05` is five hours WEST), so the same
- * cookie would name two different days on the two sides the moment a query does zone math with it.
- * So this passes an `Area/Location` name (which includes `Etc/GMT+5`, whose sign both sides read the
- * same way), exactly `UTC`, or a ZERO offset: a device set to GMT reports `+00:00`
- * (`resolvedOptions().timeZone`), and a zero offset has no sign to reverse. Abbreviations without a
- * `/` (`EST`, `GMT`) are refused too, not because their sign is reversed but because a real device
- * reports the canonical name instead. What a refusal means is the caller's: `active-timezone.ts`
- * falls back to the default zone, `screenshot-ephemeral.ts` exits.
- */
-const ZERO_OFFSET = /^[+-]00(?::?00)?$/;
-
-export function isIanaTimeZone(tz: string | null | undefined): tz is string {
-  if (!tz) return false;
-  if (tz !== 'UTC' && !ZERO_OFFSET.test(tz) && !tz.includes('/')) return false;
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: tz });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**
