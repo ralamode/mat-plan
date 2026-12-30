@@ -177,5 +177,6 @@ red "a proof that counts the planted table fails" 'knownRows'
 go probe-unmet probe-table
 red "a planted table that no proof met fails" 'proved nothing'
 
+scratch_git_unchanged || fails=$((fails + 1))
 [ "$fails" -eq 0 ] || { echo "$fails failed"; exit 1; }
 echo "last-deploy-run: all cases pass"
