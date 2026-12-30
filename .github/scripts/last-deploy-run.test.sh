@@ -27,7 +27,7 @@ case "$*" in
         selftest-green) exit 0 ;;
         selftest-other) echo 'some other error'; exit 1 ;;
       esac
-      echo 'null value in column "last_deploy_probe"'; exit 1
+      echo 'Failed query: insert into "profiles"'; exit 1
     fi
     if [ -e packages/db/migrations/9999_last_deploy_probe_table.sql ] && [ "${STUB:-}" != probe-unmet ]; then
       echo 'last-deploy: table last_deploy_probe is new to this code, so the lists leave it out'
@@ -155,7 +155,7 @@ go '' ci "$tmp/base"
 go selftest-green ci "$tmp/base"
 red "ci fails when the planted break passes" 'the old proofs passed'
 go selftest-other ci "$tmp/base"
-red "ci fails when the planted break is not what failed" 'not on the planted column'
+red "ci fails when the planted break is not what failed" 'not on an insert into profiles'
 clean base && ok "and the base is restored" || bad "restore after a red self-test"
 setup same
 go '' ci "$tmp/base"

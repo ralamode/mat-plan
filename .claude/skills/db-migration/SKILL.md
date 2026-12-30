@@ -184,6 +184,8 @@ regenerate). Each command is one line; run them from the repo root.
 - [ ] Seeds come from `packages/shared` consts and are idempotent.
 - [ ] Each new constraint has a `db:verify` proof.
 - [ ] The PR states the deploy order: expand before the app, contract after.
+- [ ] `migrate-upgrade` is green with the code in production on the new schema; what it accepts is named in `packages/db/scripts/last-deploy/` (its README).
+- [ ] At the merge, production serves the commit that run tested (`docs/runbooks.md` → "Before a migration merges").
 
 ## Red flags
 

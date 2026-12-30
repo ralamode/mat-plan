@@ -388,7 +388,8 @@ behind, and:
 
 - **Asks the author to merge `main` and wait for CI again** when any of these holds:
   - they share a file;
-  - the PR adds a **migration** (the journal is shared, and `0NNN` must be regenerated on top);
+  - the PR adds a **migration** (the journal is shared, and `0NNN` must be regenerated on top; and production
+    must serve the base CI tested: `docs/runbooks.md` → "Before a migration merges");
   - the PR touches a **high-stakes area** in [the table](../README.md#when-a-lens-runs-on-fable): a
     contract shape or a writer can break a disjoint caller without sharing a file with it;
   - `main`'s new commits change **the bar itself**: `package.json`, `pnpm-lock.yaml`, any

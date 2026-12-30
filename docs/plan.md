@@ -2108,7 +2108,8 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [deleting, restoring and erasing](./plans/beta1-g2-s3a-delete-and-restore.md), then
   [History and what was forgotten](./plans/beta1-g2-s3b-history-and-old-days.md).
   [Chunk S4's plan](./plans/beta1-g2-s4-progress.md) (Progress and the export) and
-  [S5's](./plans/beta1-g2-s5-last-time.md) (Last time and the note).
+  [S5's](./plans/beta1-g2-s5-last-time.md) (Last time and the note). Before any of its migrations,
+  [CI runs the code in production against each one](./plans/beta1-g2-cd5-last-deploy-run.md) (CD5).
 
 <a id="invite-1"></a>
 

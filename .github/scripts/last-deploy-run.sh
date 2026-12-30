@@ -167,8 +167,9 @@ selftest() {
     tail -n 5 "$log"
     fail "self-test: the old proofs passed on a migration that refuses every old insert"
   fi
-  grep -q 'null value in column "last_deploy_probe"' "$log" ||
-    { tail -n 40 "$log"; fail "self-test: the old proofs failed, but not on the planted column"; }
+  # The first thing the proofs do is seed, and their message names the refused insert, not the column.
+  grep -q 'Failed query: insert into "profiles"' "$log" ||
+    { tail -n 40 "$log"; fail "self-test: the old proofs failed, but not on an insert into profiles"; }
   # Back to the base's own migrations, for the real run.
   git -C "$base" checkout -q -- "$MIGRATIONS"
   git -C "$base" clean -fdq -- "$MIGRATIONS"
@@ -179,7 +180,7 @@ selftest() {
 probe_table() {
   local log="$WORK/probe.log" ddl
   edit_in_place "$HERE"
-  ddl="$(cd "$HERE" && pnpm --silent --filter @mat-plan/db exec tsx scripts/last-deploy/probe-table.ts)"
+  ddl="$(cd "$HERE" && pnpm --filter @mat-plan/db exec tsx scripts/last-deploy/probe-table.ts)"
   add_migration "$HERE/$MIGRATIONS" 9999_last_deploy_probe_table "$ddl"
   verify "$HERE" "$log" || {
     tail -n 40 "$log"
