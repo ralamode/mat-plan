@@ -244,7 +244,15 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     still stored at its old number (invariant 26). A failed save keeps the typed number, says "Couldn't save. Still
     30 lb." with Try again and the ✕, and counts as not saved (a failed Undo does not count: nothing typed
     is lost). A saved Change shows its numbers until the page's data shows them too (the `amended`
-    override in `use-row.ts`), and another phone's Change retires the line and its Undo. **A drafted
+    override in `use-row.ts`), and another phone's Change retires the line and its Undo. 🔴 **A Change
+    or Undo sends the numbers the row shows (`seenValues`), and `applied: false` means another phone's
+    are newer: nothing was saved.** `use-change.ts`'s `outOfDate` drops what was typed (or leaving the
+    row would send it over them) and Undo's baseline, and the row says "Not saved. Another device
+    changed this to 35 lb × 8." It is a line (`stale`), never `showError`: a row's message blocks
+    Collapse and brings Try again. It goes on the next key typed or the next stored change. **A refusal
+    by this phone's own number is not another phone's:** a save that landed with its answer lost
+    ("Couldn't save"), then corrected, comes back `applied: false` with a number this row sent and never
+    heard about (`unanswered` in `use-row.ts`), and is sent once more from there. **A drafted
     field that equals what is stored is not an edit:** when another phone changes that entry, each
     such field is dropped (`useChange`; a field really typed stays), never left to read "Not saved"
     over a number nobody meant, where a blur or ✓ would send it over that phone's (12c-iii

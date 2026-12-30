@@ -1971,8 +1971,9 @@ success.` Harmless there — nothing referenced the files yet.
   resolves correctly. The V1-9 set edit that first did this is deleted (LEGACY-1); 11c-ii's revive
   does the same (`logRow` in `writers/day/log-row.ts`: the entry it brings
   back and the set it soft-deletes); v1.5 sync must find all of them.
-- **Impact:** none today — there is a single ONLINE writer (no offline outbox until v1.5), so `now()` is
-  always `> created_at` and no two devices race an edit. Correct for the current deployment.
+- **Impact:** none today: every write is online (no offline outbox until v1.5), so `now()` is always
+  `> created_at`. Two devices can still edit one set, and an edit from the one showing older numbers is
+  not saved (`seenValues` in `amendRow`; [plan](./plans/td-stale-change.md)).
 - **Proposed fix:** at **v1.5** (offline + TanStack Query + the sync outbox), take the client `updated_at`
   in the row-amend schema, thread it into the writer, and add `.where(incoming >= stored)` to the UPDATE
   (the same LWW guard the sync path applies to every mutable row).

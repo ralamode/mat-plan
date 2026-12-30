@@ -3797,7 +3797,7 @@ async function verifyStaleChange(): Promise<void> {
   };
 
   await proof(
-    'stale Change 1: another phone’s number stays, whole',
+    '1: another phone’s number stays, whole',
     async (f, tx) => {
       for (const [what, seenValues] of [
         ['load', wr(8, 30)],
@@ -3822,7 +3822,7 @@ async function verifyStaleChange(): Promise<void> {
   );
 
   await proof(
-    'stale Change 2: what is still saved',
+    '2: what is still saved',
     async (f, tx) => {
       // The row is what the screen showed: saved, and the next Change from there too.
       const id = await loggedAt(f, tx, wr(8, 30));
@@ -3862,7 +3862,7 @@ async function verifyStaleChange(): Promise<void> {
   );
 
   await proof(
-    'stale Change 3: a refusal still comes first',
+    '3: a refusal still comes first',
     async (f, tx) => {
       const id = await loggedAt(f, tx, wr(8, 35));
       const seenValues = wr(8, 30);

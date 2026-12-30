@@ -233,6 +233,14 @@ IS NULL OR scoped_prescription.id IS NOT NULL)`. A foreign pointer (runbook (f),
       server `now()` on the set, its quantities and the entry (360–362). The text the row was logged
       against is kept. The unit conjunct is defence in depth: `amendRow` refuses another unit first,
       so no patch can redden it through Change.
+    - 🔴 **A Change from an out-of-date screen writes nothing** (`seenValues`, the numbers the row
+      showed; [plan](../plans/td-stale-change.md)). When the stored row is neither those nor the
+      numbers sent, the answer is the stored row with `applied: false`: after every refusal above, and
+      before any write, the `amended` mark included. The numbers sent being stored already is a retry
+      whose answer was lost, and is written as ever. The entry is locked before it is read, so two
+      Changes in flight cannot both pass. No `seenValues` (a page loaded before it shipped) is written
+      as it always was. The proof: `verifyStaleChange` (mutations 1220 to 1223) and the race in
+      `scripts/concurrency/amended-replay.ts` (1224).
 24. **The export carries the program (FAM-1 14a)** ([plan](../plans/fam-1-14-export.md); the fold and
     the file are `write-path.md`'s): `verifyExport` ticks every tracking type through `logRow`, then
     asserts the strength log's bytes as `strengthMonthRows` → `foldStrengthMonth` → `buildStrengthLog`
