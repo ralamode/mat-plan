@@ -27,7 +27,7 @@ import { DOUBLE_TAP_MS } from '@/components/ui/use-attempt';
 import { hydrate, reset as resetHydrated, serverRender } from '@/test/arrived-answer';
 
 import { ONBOARDING_COPY } from './onboarding-copy';
-import { SetupScreen, setupOutcome } from './setup-screen';
+import { CREATE_TRANSITION, SetupScreen, setupOutcome } from './setup-screen';
 
 /**
  * COMPONENT TIER for the setup screen (lane O's plan § O-6): one case per row of its results table,
@@ -155,6 +155,14 @@ describe('SetupScreen', () => {
     // Enter submits this form, so the phone's key says so.
     expect(input.getAttribute('enterkeyhint')).toBe('go');
     expect(describedBy(input)).toContain(COPY.nameHint);
+  });
+
+  it('Create never fades its opacity: served disabled, it steps to full at hydration (4.36:1 mid-fade)', () => {
+    mount(answering(SETUP_RESULTS.created));
+    const classes = submit().className.split(/\s+/);
+    expect(classes).toContain(CREATE_TRANSITION);
+    expect(classes).not.toContain('transition-all');
+    expect(CREATE_TRANSITION).not.toMatch(/opacity|\ball\b/);
   });
 
   it('posts nowhere before hydration: method post, no action, so the name never lands in a URL', () => {
