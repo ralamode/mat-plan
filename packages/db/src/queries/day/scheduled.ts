@@ -1,10 +1,12 @@
 import { addDays, localWeekday } from '@mat-plan/shared';
+import { workoutDueOn } from '@mat-plan/shared/program/dueness';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { schema } from '../../client';
 import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../../writers/executor';
 import { liveAthleteTemplateBlockIn } from '../../writers/ownership';
+import { isActiveMoveRow, scheduleFacts } from '../program/schedule-facts';
 import { assignmentCurrentAsOf, assignmentDueOn, assignmentOnDay } from '../program-assignments';
 
 /**
@@ -43,11 +45,18 @@ export function scheduledOn(blockId: number, workoutId: number, day: string) {
 }
 
 /**
- * `scheduledOn` as an answer: does a live week slot hold this workout on this day? The writer's ✓
- * and un-tick both ask it this way.
+ * **May a set of this workout stand on this day?** A live week slot holds the workout there
+ * (`scheduledOn`), **or an active move of the athlete's lands it there** (Beta 1 chunk 2w 2w6). An
+ * un-tick and a Change ask it, and a refused ✓ asks it for its word.
+ *
+ * It is wider than "due" (`isDueThatDay`) on purpose: it reads neither the assignment nor the
+ * athlete's weekdays, so a set already logged stays correctable after Change days or Take off, and
+ * after a week edit when it was logged on a move's destination (spec § Workout occurrences: a later
+ * edit never invalidates a logged destination).
  */
 export async function isScheduledOn(
   exec: Executor,
+  profileId: number,
   blockId: number,
   workoutId: number,
   day: string,
@@ -57,7 +66,21 @@ export async function isScheduledOn(
     .from(schema.blockDayWorkouts)
     .where(scheduledOn(blockId, workoutId, day))
     .limit(1);
-  return slot !== undefined;
+  if (slot) return true;
+  const m = schema.workoutMoves;
+  const [landing] = await exec
+    .select({ id: m.id })
+    .from(m)
+    .where(
+      and(
+        eq(m.profileId, profileId),
+        eq(m.workoutId, workoutId),
+        eq(m.toDay, day),
+        isActiveMoveRow(),
+      ),
+    )
+    .limit(1);
+  return landing !== undefined;
 }
 
 /**
@@ -71,8 +94,8 @@ export async function isScheduledOn(
  *
  * ⚠️ **On the program, not due on the weekday.** It uses `assignmentOnDay`, not `assignmentDueOn`:
  * a miss here is `program_changed` (the fake's answer for a workout missing from the athlete's day).
- * The weekday is the next step's, `isDueThatDay` (Beta 1 P1, chunk 2w 2w4), whose miss is
- * `not_scheduled` (spec K12).
+ * The ✓ asks it only once `isDueThatDay` has said no, to choose the word: an athlete on the program on
+ * a day the workout is not due is told `not_scheduled` (spec K12).
  */
 export async function isOnProgramThatDay(
   exec: Executor,
@@ -90,29 +113,19 @@ export async function isOnProgramThatDay(
 }
 
 /**
- * **Is this program due for this athlete on this day?** One of their assignment rows of it is due on
- * the day (`assignmentDueOn`, Beta 1 P1): on it that day, with a weekday row in effect that day. The ✓ asks it after
- * `isOnProgramThatDay`, so an athlete on the program on a weekday they don't train it is refused
- * `not_scheduled` (spec K12: one predicate, one code), not `program_changed`. The day resolver lists a
- * program's week slots only where the same predicate holds (`DayAssignment.dueOnDay`), so the page and
- * the ✓ agree.
- *
- * Until Change days (2w9) every assignment holds all seven weekdays from its first day, so this is
- * true wherever `isOnProgramThatDay` is.
+ * **Is this workout due for this athlete on this day?** `workoutDueOn` over the athlete's facts
+ * (`scheduleFacts`), the rule and the read the day resolver lists workouts by, so the page and the ✓
+ * agree: due on its own weekday and not moved away, or moved here (Beta 1 chunk 2w 2w6; spec K12: one
+ * predicate). The ✓ asks it under the athlete's profile lock, so no move lands between this answer
+ * and the set's insert.
  */
 export async function isDueThatDay(
   exec: Executor,
-  profileId: number,
-  blockId: number,
-  day: string,
+  scope: HouseholdScope,
+  ask: { profileId: number; workoutPublicId: string; day: string; today: string },
 ): Promise<boolean> {
-  const a = schema.programAssignments;
-  const [row] = await exec
-    .select({ id: a.id })
-    .from(a)
-    .where(and(eq(a.profileId, profileId), eq(a.blockId, blockId), assignmentDueOn(day)))
-    .limit(1);
-  return row !== undefined;
+  const facts = await scheduleFacts(exec, scope, [{ id: ask.profileId, current: [] }], ask.today);
+  return workoutDueOn(facts.get(ask.profileId)!, ask.workoutPublicId, ask.day);
 }
 
 /**
@@ -121,7 +134,7 @@ export async function isDueThatDay(
  * the block) and the day resolver (`dayAssignments`: `onProgram`, `programs` and `canGoForward`), so
  * the page and the ✓ agree on who is on what. **On, not due:** an athlete on a program is on it on a
  * weekday they don't train it too (the page lists the program, with nothing due from it); which
- * weekdays are due is `assignmentDueOn`'s, through `isDueThatDay` and `DayAssignment.dueOnDay`.
+ * weekdays are due is `assignmentDueOn`'s, through `DayAssignment.dueOnDay`.
  *
  * It judges the assignment row only; a reader adds the live parents and the scope (E1).
  */

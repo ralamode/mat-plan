@@ -91,6 +91,19 @@ export const DAY_COPY = {
   lastTime: 'Last time',
   logged: 'Logged',
   reload: 'Reload',
+  /** Beside a button whose sheet's code did not load. */
+  openFailed: 'Couldn’t open. Try again.',
+  /** The card's Move day button, and what it says while the sheet's code is still on its way. */
+  moveDay: {
+    open: 'Move day',
+    openLabel: (workout: string) => `Move day: ${workout}`,
+    opening: 'Opening…',
+    openingLabel: (workout: string) => `Opening… Move day: ${workout}`,
+    /** Said where the person has moved on, so the sheet does not open over them. */
+    ready: 'Move day is ready. Tap Move day.',
+    /** Said there too, when it could not load: the line beside the button is not shown. */
+    failedAway: 'Move day couldn’t open. Tap Move day to try again.',
+  },
   /** The set table (13b): its column headers, and what an empty Previous says to a screen reader. */
   set: 'Set',
   previous: 'Previous',
@@ -344,7 +357,7 @@ export const PROGRAM_COPY = {
    * code could not be loaded (a dropped connection on the gym floor): the button stays, and a tap
    * tries again. No existing line fits: `orderFailed` says a save failed, and nothing was saved.
    */
-  orderOpenFailed: 'Couldn’t open. Try again.',
+  orderOpenFailed: DAY_COPY.openFailed,
   done: DAY_COPY.done,
   switcher: ATHLETE_SWITCHER_LABEL,
   /**
@@ -366,9 +379,12 @@ export const PROGRAM_COPY = {
   /**
    * A future day (look-ahead), placed by the page in place of the read-only notice: v12's words
    * (`index.html:2605`; maintainer, 2026-11-17). A day that has not happened is not a missed one.
+   * `changed`: a workout was moved onto or off this day, so it is not what every such weekday has.
    */
-  comingUp: (athlete: string, day: string) =>
-    `Coming up. This is what ${athlete} has on ${weekdayName(localWeekday(day))}s. You can log it on the day.`,
+  comingUp: (athlete: string, day: string, changed = false) =>
+    changed
+      ? 'Coming up. You can log it on the day.'
+      : `Coming up. This is what ${athlete} has on ${weekdayName(localWeekday(day))}s. You can log it on the day.`,
   /** Every program the athlete is on rests this day. */
   restAll: (day: string) => `Rest day. Nothing is scheduled on ${weekdayName(localWeekday(day))}s.`,
   /** Some programs rest, on a day with two or more. */

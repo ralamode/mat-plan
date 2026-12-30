@@ -1700,6 +1700,10 @@ and can be restored again); a `reversed` one is skipped; a `pending` one with an
 by its hand procedure ("Remove one program, workout or typed item on request"). A fresh-start erasure's entry predates the target line; its retention has passed, so it is deleted, not backfilled. If any entry after the cut cannot be
 re-applied, **stop**: leave the app disabled and decide with the maintainer.
 
+⚠️ **A restore also brings back the reason of a workout move put back after the cut** (Move back erases
+it, and no ledger entry records that). Nothing re-applies it: tell the households that moving the workout
+back again erases the reason again.
+
 🔴 **After the fresh start's step 7, never restore to a point before its step 3** (§ "The fresh start").
 
 ⚠️ _Unverified against Neon's current docs:_ the reset operation's name and what it keeps. R1's PR
@@ -2242,7 +2246,8 @@ an export, since 2026-11-19). An adult who is not an owner may ask for the full 
 data, at the address their sign-in account uses; an under-18 athlete's copy goes only to an owner's channel.
 
 ⚠️ **That export is a partial copy** — no readiness colours, no "how it felt" notes (check-ins are in
-it since FAM-1 14b), no per-athlete prescribed targets
+it since FAM-1 14b), no per-athlete prescribed targets, no workout moves (`workout_moves` has no
+`deleted_at`: copy every row, superseded ones included)
 ([data-inventory.md](./privacy/data-inventory.md) §6). The notice promises a full copy on request, so
 **ask whether they want one**, and if they do, produce it by hand **before step 4**, **including
 hidden rows** (`deleted_at IS NOT NULL`: a cleared weigh-in is one, and it is in no export). An
