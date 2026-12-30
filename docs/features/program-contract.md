@@ -41,6 +41,12 @@ owns:
   # key proofs read (invariant 38).
   - packages/shared/src/test-support/contract-schemas.ts
   - packages/shared/src/test-support/deep-keys.ts
+  # Beta 1 gate 2, F0 group 1: the streak's words, shapes and fixtures, the one result helper, and
+  # what a write says about its caller (invariants 47 and 48).
+  - packages/shared/src/streak/
+  - packages/shared/src/result-of.ts
+  - packages/shared/src/result-of.test.ts
+  - packages/shared/src/caller-words.ts
   # Beta 1 chunk 0, PR 3: household setup's words (K13), the soft notes' graces and the weigh-in's
   # threshold (K8). Outside `program/`, and owned by no guide before; the contract owner's (spec).
   - packages/shared/src/movement-rename-words.ts
@@ -116,6 +122,11 @@ flowchart LR
 | `packages/shared/src/program/actions.ts`               | `ProgramActions` and `DayActions`: the only way a screen writes. `CHECK_WEIGHTS`, the word the workout save, Put on and Restore share (invariant 46).                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `packages/shared/src/test-support/contract-schemas.ts` | The one registry of the contract's schemas: each export once, classed `read`, `input`, `result` or `piece`, with an input it accepts. The read-shape proof (`read-shapes.test.ts`) fails on an export it does not list, and the id-case table (`id-case.test.ts`) is built from it (invariant 38).                                                                                                                                                                                                                                                                  |
 | `packages/shared/src/test-support/deep-keys.ts`        | The one deep walker: the property names a JSON Schema declares at any depth, the keys a value holds, and its key paths (`valuePaths`, `withoutPaths`). A key proof reads it, never a walker of its own.                                                                                                                                                                                                                                                                                                                                                             |
+| `packages/shared/src/streak/words.ts`                  | The streak's words, zod-free (its own subpath): outcomes, finality, the ten `because` words with the outcome each gives, the two policies, the states of a number, the excusal's two limits, the refusals                                                                                                                                                                                                                                                                                                                                                           |
+| `packages/shared/src/streak/facts.ts`                  | `DayFacts`: what one day is judged on. Facts only. The rule that judges them is S1's                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `packages/shared/src/streak/shapes.ts`                 | The four streak reads and six writes with their results, and what a late repeat of each answers (invariants 47, 48). `streak/fixtures.ts` holds one named value of each, an owner's and a member's where they differ                                                                                                                                                                                                                                                                                                                                                |
+| `packages/shared/src/result-of.ts`                     | `resultOf`: a write's result from its success, its refusal words and what each word carries. `carriedKeys` names what must reach no log                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `packages/shared/src/caller-words.ts`                  | `not_owner` and `confirm_again`, and which gate 2 writes answer them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `packages/shared/src/program/prescribed-text.ts`       | One renderer of a prescription as text, for all seven types. Its own subpath, not the root barrel.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `packages/shared/src/program/fixtures/`                | The named fixtures (`@mat-plan/shared/program/fixtures`): the prototype's data, transcribed in `world.ts`. `later-build.ts` holds a day as a later build serves it (invariant 36). Beta 1's pending maps, `READ_FIXTURE_MAPS`, `G1_READ_PATHS` and the named results are `pending.ts` (`/program/fixtures/pending`, never the barrel): invariant 43.                                                                                                                                                                                                                |
 | `packages/shared/src/program/owed.test.ts`             | The `it.todo` tests still owed by lane A and the contract owner. Each lane with a guide keeps its own list in its own directory (invariant 9). Beta 1's schema chain owes the `households.name` line; chunk 1 proved `1a` (`0033`, `verifyChunk1a`) and then `1e` (`0038`). FAM-1's lane A left none: 4a-i and 4b proved the constants' columns in `verify/schema.ts` (a legacy prescription's `target_reps` and `sets` stay unbounded on purpose, as the file says); step 3 wrote its three (in `units.test.ts` and `verify/schema.ts`) and re-pinned `mi`'s unit. |
@@ -273,10 +284,12 @@ a measurement asks for it.
 
 ### Who may call each write (K12)
 
-At G1 every write may be called by any member of the household, so this is a table, not a
-constant (chunk 0 plan P8): a constant with one value and no reader is ceremony. The column exists
-so that an owner-only write is a visible change here. **A write a caller's role does not permit
-answers the transport's `forbidden`** (ADR 0010 §6), never a new word in any refusal list. **What each refusal word means is `PROGRAM_REFUSALS`'
+At G1 a household's admin alone may rename it and archive an athlete; every other write is any member's, so this is a table. **Gate 2's
+owner-only writes are a list, `OWNER_ACTIONS` in `caller-words.ts`,** beside the list that needs a sign-in in
+the last 10 minutes. **A write a caller's role does not permit answers `not_owner` in its own result,** and
+one that needs a recent sign-in answers `confirm_again` (gate 2's spec, § Delta 1, item 24). Neither is said
+about another group's id, which is `not_found` as ever (ADR 0006), and neither joins `TRANSPORT_REFUSALS`. Over HTTP both are a 403, and what
+a refusal carries travels beside `reason` (ADR 0010, § Delta 2026-12-24, on §6). **What each refusal word means is `PROGRAM_REFUSALS`'
 docblock in `actions.ts`**, the one home; this table does not restate it.
 
 | Write                                                                                                                                                                    | Refusals                                                                               | Who may call it                                                                                                                                                                              |
@@ -286,6 +299,8 @@ docblock in `actions.ts`**, the one home; this table does not restate it.
 | An item's rename (`MOV-1`; `app/settings/movements/actions.ts`)                                                                                                          | `MOVEMENT_RENAME_REFUSALS`, and `MOVEMENT_RENAME_CONFLICTS` with the other item's name | Any household member                                                                                                                                                                         |
 | `setupHousehold`                                                                                                                                                         | `SETUP_PUBLIC_REFUSALS` (the writer's `SETUP_REFUSALS`, through `publicSetupRefusal`)  | A signed-in adult with no membership and a create admission, with the 13+ statement ticked; a member calling again is answered `existed: true` (K13's table, `setupResultSchema`'s docblock) |
 | `renameHousehold` (`GROUP-1`; `renameHouseholdSchema` in `writes.ts`)                                                                                                    | `RENAME_HOUSEHOLD_REFUSALS`; `stale` comes with the stored name                        | The group's admin; a member is answered `not_owner`                                                                                                                                          |
+| `setTrainingZone`, `setStreakPolicy`, `excuseDays`, `changeExcusal`, `revokeExcusal` (gate 2; no writer yet)                                                             | `streak/shapes.ts`, each result its own words                                          | The group's admin, signed in within 10 minutes (the first zone aside)                                                                                                                        |
+| `setHideCounters` (gate 2; no writer yet)                                                                                                                                | `invalid`, `not_found`, `retry`                                                        | Any household member                                                                                                                                                                         |
 
 The extras', the move's, Change days', the starter's and setup's members are optional on
 `DayActions` and `ProgramActions` (chunk 0, PR 8b), each with its fake; `SetupActions` is the setup
@@ -751,7 +766,8 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     (`test-support/contract-schemas.ts`) to `movedBy`, and every read, result and piece to
     `clientId`, at any depth, every fixture too; it finds no loose object in a read or a result; and
     it fails on a contract export the registry does not list, a `./program/*` subpath no proof
-    reads, or a `…ResultSchema` not classed a result. **It also loads every module of
+    reads, or a `…ResultSchema` not classed a result. **A module outside `MODULES_IN_THE_BARREL` is a subpath of its own,
+    and none of its schemas, reads included, is in the root barrel.** **It also loads every module of
     `packages/shared/src`** and fails on a schema exported by name that is neither the contract's nor named
     in its `NOT_THE_CONTRACT` list with a reason, so a new folder, or a schema added to a listed
     module, fails it. A schema inside an exported object, or built by a function, is not seen. The same file keeps ADR 0010 §5's `confirmed`
@@ -902,6 +918,19 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     - The fake compares with the workouts as it stores them (`weights.stored`): a save stores its
       draft, and `copyWorkout` stores the copy's cards under new ids, as the writer copies the rows,
       so a copy's first save and Put on see its weights.
+47. 🔴 **While counters are hidden, no streak number and no outcome is sent** (gate 2, ST15). A
+    read or a result returns `schema.parse(value)`: an object the schema never parsed keeps what it should not. `streakFor`
+    answers the state `hidden` with nothing beside it, and `streakCalendar` leaves out every day's
+    `verdict` and keeps its moves. The schema fails a calendar whose flag and days disagree. Two more
+    the shapes hold: today's "so far" is never `missed`, and a `because` word comes only with its own outcome.
+48. 🔴 **An excusal's reason has one key, `excusalReason`, in three schemas:** the two writes that take it and
+    `excusalsOf`, an owner's read. `streak/shapes.test.ts` walks the whole registry for the key, for any
+    other place typed as the whole five reasons, for a key that names a sign-in, an address or a deleter, and reads the named fixtures'
+    values for a sign-in provider's id. The walk proves names; a slice's database proof holds values. What a refusal
+    carries is as private as a read: only `reason` is logged.
+49. **`dayFinal: true` on a save means its day's streak result is final and did not change** (ST8). On a
+    row, extra, practice, clear and clear's undo; absent otherwise, and
+    while counters are hidden, the group has stopped or the day is untracked. No writer sets it before S1.
 
 ## Traps
 
