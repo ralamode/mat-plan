@@ -10,7 +10,7 @@ import { keyBySelf } from '../key-by-self';
  * (`../caller-words`). Every one means nothing was written.
  *
  * - `not_found`: a membership or an athlete that is not in the caller's group (ADR 0006). For `changeRole`, also a
- *   membership that has ended; `removeMember` and `leaveHousehold` answer `ok` for one. An archived athlete is found.
+ *   membership that has ended; `removeMember` and `leaveHousehold` answer `ok` for one (leaving, only the caller's own). An archived athlete is found.
  * - `last_owner`: the group would be left with no Admin.
  * - `retry`: over a limit, five open export requests included.
  */

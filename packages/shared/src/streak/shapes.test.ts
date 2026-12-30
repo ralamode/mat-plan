@@ -407,8 +407,8 @@ describe('a private value has one place', () => {
   };
   /** A sign-in's id, a person's address, a membership's id, or who did something. A slice that sends one names it here. */
   const PERSON_KEY =
-    /user|login|clerk|actor|auth|session(?!ClientId)|e-?mail|address|By$|member(ship)?(Public)?Id/i;
-  /** Who did something, with a word after it: `deletedById`, `removedByRole`. Not `standby`. */
+    /user|login|clerk|actor|auth|session(?!ClientId)|e-?mail|address|(deleted|hidden|removed)By|By$|member(ship)?(Public)?Id/i;
+  /** Who did something, with a word after it: `deletedById`, `removedByRole`. */
   const BY_KEY = /[a-z]By(?![a-z])/;
   const isPersonKey = (key: string) => PERSON_KEY.test(key) || BY_KEY.test(key);
   const CLIENT_KEYS = ['saveClientId', 'sessionClientId'];
@@ -533,6 +533,8 @@ describe('a private value has one place', () => {
       'untickedBy',
       'loggedBy',
       'membershipPublicId',
+      'removedByRole',
+      'untickedByRole',
     ])
       expect(isPersonKey(key), key).toBe(true);
   });
