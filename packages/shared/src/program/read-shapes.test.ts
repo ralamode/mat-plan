@@ -11,6 +11,8 @@ import * as sharedRoot from '../index';
 import * as practiceShapes from '../practice-shapes';
 import * as setupShapes from '../setup-shapes';
 import { quantitySlotSchema } from '../quantity-slots';
+import * as streakFacts from '../streak/facts';
+import * as streakShapes from '../streak/shapes';
 import { CONTRACT_SCHEMAS, contractSchemasOf } from '../test-support/contract-schemas';
 import {
   schemaNodesWhere,
@@ -66,7 +68,7 @@ const namesOf = (schema: z.ZodType) => schemaPropertyNames(jsonOf(schema));
  * `program/kept-weights-form` (chunk 9 plan R19, R20), nor `program/starters` (chunk 2w 2w10), listed
  * because each is a `./program/*` subpath and so a schema added there is held. The three older ones beside
  * `program/` (`hide`, `practice-shapes`, `clear-day-shapes`) and the movement library's two reads
- * (`catalog/option`) joined in Beta 1 gate 2, F0. A module added
+ * (`catalog/option`) joined in Beta 1 gate 2, F0, with the streak's two. A module added
  * to the contract is added here once; the walk below fails on one that is not.
  */
 const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
@@ -84,6 +86,8 @@ const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
   'program/kept-weights-form': keptWeightsForm,
   'program/writes': writes,
   'setup-shapes': setupShapes,
+  'streak/facts': streakFacts,
+  'streak/shapes': streakShapes,
 };
 
 /**
@@ -342,6 +346,48 @@ const WRITES_ALREADY_IN_THE_BARREL = new Set([
   'restoreClearSchema',
   'restoreClearResultSchema',
 ]);
+
+/** The contract modules the root barrel re-exports. Frozen: a new one is a subpath of its own. */
+const MODULES_IN_THE_BARREL = new Set([
+  'catalog/option',
+  'clear-day-shapes',
+  'hide',
+  'practice-shapes',
+  'program/index',
+]);
+
+describe('a contract module has one way in (Beta 1 gate 2, F0)', () => {
+  it('puts no schema of a module outside the frozen list in the root barrel, reads and pieces too', () => {
+    const inTheBarrel = new Set<unknown>(schemasIn(sharedRoot).map(([, schema]) => schema));
+    // The module's own schemas: `program/pieces`' ones reach several modules, and are the barrel's.
+    const listed = new Set<unknown>(
+      Object.entries(CONTRACT_MODULES)
+        .filter(([module]) => MODULES_IN_THE_BARREL.has(module))
+        .flatMap(([, exports]) => schemasIn(exports).map(([, schema]) => schema)),
+    );
+    for (const [module, exports] of Object.entries(CONTRACT_MODULES)) {
+      const shipped = schemasIn(exports).filter(([, schema]) => inTheBarrel.has(schema));
+      // The control: a listed module really is there, so the list cannot go stale.
+      if (MODULES_IN_THE_BARREL.has(module)) expect(shipped.length, module).toBeGreaterThan(0);
+      // 🔴 `@mat-plan/shared` is what a client component imports: a schema here ships to every route.
+      else
+        expect(
+          shipped.filter(([, s]) => !listed.has(s)).map(([name]) => name),
+          module,
+        ).toEqual([]);
+    }
+  });
+
+  it('publishes every module outside the barrel as a subpath of its own', () => {
+    const { exports } = JSON.parse(
+      readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+    ) as { exports: Record<string, string> };
+    for (const [module, own] of Object.entries(CONTRACT_MODULES)) {
+      if (MODULES_IN_THE_BARREL.has(module) || schemasIn(own).length === 0) continue;
+      expect(Object.keys(exports), module).toContain(`./${module}`);
+    }
+  });
+});
 
 describe('a write’s schemas are not client JavaScript (chunk 0 plan § Amendment, 2026-12-01)', () => {
   it('keeps every registered input and result out of the root barrel, the frozen list aside', () => {
