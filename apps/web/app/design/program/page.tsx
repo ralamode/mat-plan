@@ -70,7 +70,7 @@ export default async function ProgramPreviewPage({ searchParams }: Props) {
 
   if (selection) {
     return (
-      <AppShell nav={false}>
+      <AppShell nav={false} leavingLosesTyping={selection.screen === 'setup'}>
         {/* One link and a caption: not a navigation landmark (the rule at `app/p/new/page.tsx`). */}
         <div className="flex flex-col gap-1">
           <Link href={PROGRAM_PREVIEW_PATH} className={NAV_LINK_CLASS}>
