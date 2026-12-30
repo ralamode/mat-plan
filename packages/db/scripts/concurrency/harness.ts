@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -120,29 +119,4 @@ export async function waitUntilBlocked(
     }
     await sleep(BARRIER_POLL_MS);
   }
-}
-
-/** The prefix of every database the runner creates, so one left by a killed run is recognisable. */
-export const RACE_DATABASE_PREFIX = 'mat_plan_race_';
-const RACE_DATABASE_NAME = /^mat_plan_race_[0-9a-f]{16}$/;
-
-/** A fresh name for one run's database: the prefix and 16 random hex digits. */
-export function raceDatabaseName(): string {
-  return `${RACE_DATABASE_PREFIX}${randomBytes(8).toString('hex')}`;
-}
-
-/**
- * Whether `name` is one this runner made. The runner creates and drops a database by name, and an
- * identifier cannot be a bind parameter, so the name it splices (quoted by `escapeIdentifier`) is
- * checked against this exact shape first: nothing from a URL or an argument ever reaches the DDL.
- */
-export function isRaceDatabaseName(name: string): boolean {
-  return RACE_DATABASE_NAME.test(name);
-}
-
-/** `url` with its database replaced by `database`; user, host, port and parameters are kept. */
-export function withDatabase(url: string, database: string): string {
-  const parsed = new URL(url);
-  parsed.pathname = `/${database}`;
-  return parsed.toString();
 }

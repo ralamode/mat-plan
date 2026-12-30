@@ -82,8 +82,9 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   the statement is that adult's own, and the plan neither sets the two against each other nor
   records it for the future removal writer.
 - **Impact:** an adult who leaves has no request that removes their statement.
-- **Proposed fix:** record the question for `DEL-1`'s removal writer, or ask the maintainer with
-  the plan's other open questions.
+- **Proposed fix:** decided _(maintainer, 2026-12-29)_: the hidden membership, statement included, is
+  erased when that adult asks. Built in [`MEMBER-1`](./plans/member-1-remove-an-adult.md) PR 5, which
+  closes this row.
 - **Severity:** low (no writer exists yet).
 
 ### The create-household correction's refusal does not say what it reads to know the tick has shipped (added 2026-12-17, the 13+ statement plan's re-check)

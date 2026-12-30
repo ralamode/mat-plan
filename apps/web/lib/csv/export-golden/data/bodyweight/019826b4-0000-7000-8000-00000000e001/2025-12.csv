@@ -1,0 +1,5 @@
+date,weight_lb,context,notes
+2025-12-01,101,morning,
+2025-12-10,100,,
+2025-12-15,101.25,,'=1+1
+2025-12-31,101.9,morning,"Hotel scale; logged 46.2 kg"
