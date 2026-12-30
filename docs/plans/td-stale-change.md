@@ -107,7 +107,7 @@ seenValues: rowValuesSchema.optional(),
 The set shows 35 lb × 8 with its ✓ filled, and one line under it. No button: to change it anyway, type the
 number again.
 
-- **The line's words are the maintainer's to choose** (asked 2026-12-30). Proposed: **"Not saved. Another
+- **The line's words are the maintainer's choice** _(2026-12-30)_: **"Not saved. Another
   device changed this to 35 lb × 8."** The weigh-in's sentence ("That was changed on another device — the
   latest is showing now.") does not say the number was not saved, nor which number won.
 - **A screen reader hears words the app already has:** "Bench press set 1 was changed elsewhere to 35
@@ -170,8 +170,7 @@ only while the row still shows what it showed when that save was sent.
 
 ## Open questions
 
-1. The line's words (above). Built with the proposed sentence, and not merged before the answer.
-2. The shared shapes belong to the contract lane, so the desk is asked before they are edited.
+None. The line's words and the shared-shape edits were both answered on 2026-12-30.
 
 ## Review-response log (adversarial panel)
 
@@ -222,3 +221,9 @@ The fixes were re-checked by correctness (fable) at `d87275a43`: each closes its
 | --- | ----------------------------------------------------------------------------------------------------------- | -------- | ------------------------- |
 | C11 | Nothing tests what is remembered when the second try's answer is lost too                                   | P2       | Holds. Test added         |
 | C12 | After that, the row says "Still 27.5 lb" though the first refusal said otherwise; the next save corrects it | P2       | Holds. Filed as tech debt |
+
+An independent read of the changed test lines followed, on this branch joined with main:
+
+| #   | Finding                                                                               | Severity | Verdict                                    |
+| --- | ------------------------------------------------------------------------------------- | -------- | ------------------------------------------ |
+| X3  | The moved comparison test no longer compares a number with an empty row, with no reps | P2       | Holds. Assertion restored, both ways round |
