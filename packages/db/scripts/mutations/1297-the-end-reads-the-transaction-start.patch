@@ -1,5 +1,5 @@
 diff --git a/packages/db/src/queries/records-kept.ts b/packages/db/src/queries/records-kept.ts
-index 8ba885166..39a6fea65 100644
+index 03bceb1be..dda861044 100644
 --- a/packages/db/src/queries/records-kept.ts
 +++ b/packages/db/src/queries/records-kept.ts
 @@ -16,7 +16,7 @@ import { sql, type AnyColumn, type SQL } from 'drizzle-orm';

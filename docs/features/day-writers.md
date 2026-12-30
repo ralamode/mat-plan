@@ -566,6 +566,8 @@ same way, except:
     - **Un-tick and Change ask a wider one**, `isScheduledOn`: the workout's week has it on that
       weekday, **or** this athlete's active move lands it there. It reads neither the assignment nor
       their weekdays, so a set already logged stays correctable after Take off or a week edit.
+    - A re-tick, or an extra's Undo, of a delete more than 30 days old would answer `not_found`; neither
+      reaches past yesterday (delete-and-restore.md invariant 8).
     - A re-tick checks no schedule. An un-ticked set counts as started, so its workout cannot be moved
       away under it; Change days (2w9) owes the check.
     - ⚠️ **An accepted limit:** Restore all asks no schedule either. Clear a day, move its workout away, then

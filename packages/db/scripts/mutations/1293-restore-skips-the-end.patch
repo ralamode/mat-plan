@@ -1,5 +1,5 @@
 diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
-index 01d74f889..e1ba9c109 100644
+index 2bb79e2aa..2682fa200 100644
 --- a/packages/db/src/writers/hide.ts
 +++ b/packages/db/src/writers/hide.ts
 @@ -518,7 +518,6 @@ async function restoreOne(

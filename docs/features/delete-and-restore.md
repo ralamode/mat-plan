@@ -210,14 +210,17 @@ Use `keptDaysOver` or `keptDaysOverSql`, never another comparison: the purge mus
 or it takes a record a person could still put back. `restoreHidden` asks three times:
 
 - **with the row's lock,** of the delete the record is under NOW, before the token is compared. So a
-  newer delete that has run out too answers `expired`, and a purge never changes an answer;
+  newer delete that has run out too answers `expired`, and a purge never changes an answer (the plan's
+  _Reading_ of point 2, for the ADR's owner to confirm);
 - **in the restoring `UPDATE`,** because the locking read can take its clock before it waits. A restore
   held past midnight on day 30 is refused there (mutation **1294**);
 - **of the token alone, when the record is not there:** `expired` past its end, else `not_found`. A
   foreign id and a made-up one answer alike at every age.
 
-The day's writers (`RETICK_REFUSAL`, `RESTORE_REFUSAL`) answer `not_found` for it, and `restoreClear`
-passes no `expired` on: they reach today and yesterday only. Mutations 1290–1297.
+No screen reaches it: a re-tick, an extra's Undo and Restore all are bounded to today and yesterday. The
+first two would answer `not_found` (`RETICK_REFUSAL`, `RESTORE_REFUSAL`). `restoreClear` returns it per
+item like any reason, and the DAL's `restoreClearedDay` counts it in neither total, so the PR that opens
+older days (R5) must handle it there. Mutations 1290–1297.
 
 ## Traps
 

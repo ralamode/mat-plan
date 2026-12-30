@@ -31,7 +31,7 @@
     "./progress/shapes": "./src/progress/shapes.ts",
     "./progress/words": "./src/progress/words.ts",
     "./records-kept": "./src/records-kept.ts",
-    "./records-kept/cases": "./src/records-kept-cases.ts",
+    "./records-kept-cases": "./src/records-kept-cases.ts",
     "./result-of": "./src/result-of.ts",
     "./streak/facts": "./src/streak/facts.ts",
     "./streak/fixtures": "./src/streak/fixtures.ts",

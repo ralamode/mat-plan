@@ -11,6 +11,9 @@ import { isoDayDiff } from './iso-day-diff';
  * The database judges with this rule's SQL twin (`packages/db/src/queries/records-kept.ts`), on its own
  * clock. One table of cases holds the two together: `./records-kept-cases`.
  *
+ * A date to show (the last day it can be put back) is worked out here too, when a screen needs one, with
+ * its own column in the cases: a second `+ 1` elsewhere is the mistake the table exists to catch.
+ *
  * Zod-free, on its own subpath, `@mat-plan/shared/records-kept`.
  */
 export const RECORDS_KEPT_DAYS = 30;

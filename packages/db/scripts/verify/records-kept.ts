@@ -8,7 +8,7 @@ import {
   SEED_METRIC_KEYS,
 } from '@mat-plan/shared';
 import { RECORDS_KEPT_DAYS } from '@mat-plan/shared/records-kept';
-import { RECORDS_KEPT_CASES } from '@mat-plan/shared/records-kept/cases';
+import { RECORDS_KEPT_CASES } from '@mat-plan/shared/records-kept-cases';
 import { eq, sql, type SQL } from 'drizzle-orm';
 
 import { schema } from '../../src/client';

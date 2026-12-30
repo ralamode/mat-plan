@@ -19,7 +19,7 @@ import {
   PRACTICE_DAY_UNIQUE_INDEX,
 } from '../schema';
 import { bodyweightSlot } from './bodyweight';
-import { setLocalLockTimeout, type Executor } from './executor';
+import { rowsOf, setLocalLockTimeout, type Executor } from './executor';
 import { isLiveProfile, lockProfileExclusive } from './ownership';
 import { isUniqueViolationOn } from './unique-violation';
 
@@ -505,12 +505,12 @@ async function restoreOne(
   // already erased. The token's own day decides which (ADR 0008, Amendment 3, point 2), and nothing
   // about the id does, so the answer never says whether the id exists somewhere else.
   if (!item) {
-    const {
-      rows: [token],
-    } = await exec.execute<{ over: boolean }>(
-      sql`select ${keptDaysOverSql(sql`${args.hiddenAt}::timestamptz`)} as over`,
+    const [token] = rowsOf<{ over: boolean }>(
+      await exec.execute(
+        sql`select ${keptDaysOverSql(sql`${args.hiddenAt}::timestamptz`)} as over`,
+      ),
     );
-    return answer(token.over ? RESTORE_REASON.expired : RESTORE_REASON.not_found);
+    return answer(token!.over ? RESTORE_REASON.expired : RESTORE_REASON.not_found);
   }
 
   // 2 · Already live. A replay: one effect, identical response.
