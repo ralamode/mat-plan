@@ -295,7 +295,7 @@ export const ADMISSION_JOIN_SHAPE_CHECK = 'admissions_join_shape_check';
  * **Two kinds, told apart by state, with no kind column.** A _create_ admission is unused with
  * `household_id` NULL: its email may set up a new household. A _join_ admission, an invite, is issued
  * with `household_id`, `public_id` and `invited_by_member_id` all set (`admissions_join_shape_check`;
- * `docs/plans/beta1-join.md` J1). **Nothing writes a join yet:** that plan's PR 3 does.
+ * `docs/plans/beta1-join.md` J1). **Nothing makes a join yet:** that plan's PR 3 does.
  *
  * **`public_id` is what a screen sends** to cancel, join or decline an invite; a create has none. It
  * stays after use, so a used row with a public id was a join: that is how a replay tells them apart.
@@ -320,7 +320,7 @@ export const ADMISSION_JOIN_SHAPE_CHECK = 'admissions_join_shape_check';
  * ahead `expires_at` may be set is the admit correction's (chunk 2w), not the table's.
  *
  * **No `client_id`, no `deleted_at`:** no offline client writes an admission (ADR 0010 §5 does not
- * apply), and it is hard-deleted, by the admit correction's weekly purge (once 30 days past expiry) or with its household (`HOUSEHOLD_GRAPH`).
+ * apply), and it is hard-deleted, by the admit correction's weekly purge (30 days past expiry, an invite 7) or with its household (`HOUSEHOLD_GRAPH`).
  * The purge is `db:correct admit --purge`, run weekly by the operator (`docs/runbooks.md` → "Purge
  * expired admissions"); which rows are due is one predicate, `queries/setup/purge.ts`.
  * `used_client_id` is the setup call's own client id, unique and NOT partial (ADR 0008 3.4).

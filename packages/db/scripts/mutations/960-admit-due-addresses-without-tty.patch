@@ -1,11 +1,11 @@
 diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index 390e7191a..4959ff9c7 100644
+index aefabfb..0d1934d 100644
 --- a/packages/db/scripts/corrections/admit.ts
 +++ b/packages/db/scripts/corrections/admit.ts
-@@ -596,7 +596,7 @@ async function dryRun(deps: AdmitDeps, mode: Mode): Promise<CorrectionLine[]> {
-     ];
+@@ -605,7 +605,7 @@ async function dryRun(deps: AdmitDeps, mode: Mode): Promise<CorrectionLine[]> {
      if (deps.flags.has(ADMIT_FLAG.showDueAddresses)) {
-       // The consent-form step needs the addresses; only to a terminal nothing captures (D7).
+       // The consent-form step needs the addresses; only to a terminal nothing captures (D7). Never an
+       // invite's: a group's admin typed it, and the operator has no step that needs it (J4).
 -      if (!deps.isTTY || deps.env.ci) {
 +      if (deps.env.ci) {
          throw new CorrectionRefusal(

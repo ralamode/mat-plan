@@ -532,16 +532,31 @@ address, so neither can collide under a key without it. It states the rule and k
 
 ### PR 2 — `feat(db)`: joining and declining, with no screen
 
-| Path                                                                     | Change | What & why                                                                                                              |
-| ------------------------------------------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `packages/shared/src/setup-shapes.ts`                                    | EDIT   | `joinHouseholdSchema`, `declineInviteSchema` (strict objects), `in_another_group`. Agreed with the contract's lane      |
-| `packages/db/src/queries/setup/admission.ts`                             | EDIT   | `isUsableJoinAdmission`, `usableInvitesFor`                                                                             |
-| `packages/db/src/writers/setup/join-household.ts`                        | NEW    | J2                                                                                                                      |
-| `packages/db/src/writers/setup/{setup-household,scope}.ts`               | EDIT   | The replay's `public_id IS NULL`; `joinScope`, pinned to one caller                                                     |
-| `packages/db/src/queries/setup/purge.ts`, `scripts/corrections/admit.ts` | EDIT   | J4: the join arm, with `extraDays` guarded against each arm's own number of days; the count's wording; the address list |
-| `packages/db/scripts/{verify,concurrency}/`, `mutations/`                | EDIT   | § Tests; the proof that a join is due at 30 days is rewritten                                                           |
-| G1 spec, K13 and § Delta 4; ADR 0010's replay table                      | EDIT   | Dated deltas: the join row is built, its replay key, the new word, what a join-only adult sees (J6)                     |
-| `docs/privacy/data-inventory.md`, `docs/runbooks.md`                     | EDIT   | The join's retention; the purge steps                                                                                   |
+| Path                                                                     | Change | What & why                                                                                                                                                                     |
+| ------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/shared/src/setup-shapes.ts`                                    | EDIT   | The word `in_another_group`                                                                                                                                                    |
+| `packages/shared/src/program/writes.ts`                                  | EDIT   | `joinHouseholdSchema`, `declineInviteSchema` (strict objects), beside setup's; the registry and `program-contract.md` with them. Agreed for the contract's files on 2026-12-30 |
+| `packages/db/src/queries/setup/admission.ts`                             | EDIT   | `isUsableJoinAdmission`, `usableInvitesFor`                                                                                                                                    |
+| `packages/db/src/writers/setup/join-household.ts`                        | NEW    | J2                                                                                                                                                                             |
+| `packages/db/src/writers/setup/{setup-household,scope}.ts`               | EDIT   | The replay's `public_id IS NULL`; `joinScope`, pinned to one caller                                                                                                            |
+| `packages/db/src/queries/setup/purge.ts`, `scripts/corrections/admit.ts` | EDIT   | J4: the join arm, with `extraDays` guarded against each arm's own number of days; the count's wording; the address list                                                        |
+| `packages/db/scripts/{verify,concurrency}/`, `mutations/`                | EDIT   | § Tests; the proof that a join is due at 30 days is rewritten                                                                                                                  |
+| G1 spec, K13 and § Delta 4; ADR 0010's replay table                      | EDIT   | Dated deltas: the join row is built, its replay key, the new word, what a join-only adult sees (J6)                                                                            |
+| `docs/privacy/data-inventory.md`, `docs/runbooks.md`                     | EDIT   | The join's retention; the purge steps                                                                                                                                          |
+
+**As built (2026-12-30, on PR 1's branch).** What differs from J2 or § Tests:
+
+- **"No deletion is pending" is not checked yet,** because nothing records a pending deletion.
+  `writers/setup/owed.test.ts` holds the line for whichever of `DEL-1` and this row lands second (J8).
+- **Declining does the first half of what Cancel does:** the invite is dead, under a new id, and
+  `declineInvite` answers the row it ended. Deleting that row and Clerk's invitation needs the admit
+  lock's new form, which PR 3 builds, and **PR 3 runs it for a decline too**, before PR 4 shows one.
+- **`FOR SHARE` is pinned by a race,** not by reading the source: a soft delete that commits while a
+  join waits. Under `FOR KEY SHARE` the join never waits, and patch `1249` shows it.
+- **Patches `1240` to `1249`.** There is none for "expiry dropped", since `1241` (the transaction's
+  clock) fails the same proof sooner, nor for "unused" or "has a household": the table's CHECKs already
+  leave a used row no address and a create no public id. The one live-membership helper covers a removed
+  sender and a deleted group together (`1244`); each has its own proof.
 
 ### PR 3 — `feat(db)`: sending and cancelling, with no screen
 
@@ -567,6 +582,17 @@ Live at once, and shown to nobody until an invite exists.
 | `apps/web/app/p/{page,new/page}.tsx`, `app/settings/page.tsx`                   | EDIT   | The third branch and its title; the joined line; the two redirects                                                                 |
 | `app/design/program/preview-harness.tsx`, `e2e/onboarding.a11y.spec.ts`         | EDIT   | One, several and long-named invites, a group name written to look like an address, and each refusal: light, dark, 360px, 200% text |
 | `docs/privacy/{notice,data-inventory}.md`, `docs/plan.md` (`INVITE-1`)          | EDIT   | The invited adult's half; `INVITE-1` hands over "join with your invite"                                                            |
+
+**Owed from PR 2's review (2026-12-30):**
+
+- **Decline gets its own result schema:** `ok`, or `not_found`, `invalid` or `retry`. `endedAdmissionId`
+  never leaves the DAL, and a failed read at Clerk is `retry`, never a decline with no address.
+- **`in_another_group` can be sent for the person's own group:** they were added by hand, and the invite
+  was then cancelled, so its id is unknown. The word can't say so without telling whether an id exists,
+  so the copy says only that they already belong to a group.
+- The sender's Clerk id never reaches the browser, pinned by a test of the DTO. All four calls run
+  inside `quietDbErrors`, pinned in `writes-quiet-errors.test.ts`: a failed query's parameters hold the
+  address.
 
 ### PR 5 — `feat(web)`: Settings shows a group's adults and open invites
 

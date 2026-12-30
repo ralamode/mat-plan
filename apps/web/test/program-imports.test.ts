@@ -183,6 +183,7 @@ const OVERRIDES: Record<string, readonly string[]> = {
   setupAnswerWithoutClerk: [SETUP_DAL],
   setupHousehold: [SETUP_DAL],
   // JOIN-1 PR 2: the join and the decline, for the join screen's DAL (PR 4). Nothing imports them yet.
+  // A decline has no importer until PR 3 also deletes the admission and Clerk's invitation.
   joinHousehold: [],
   joinAnswerWithoutClerk: [],
   declineInvite: [],

@@ -7,6 +7,19 @@ plan. **Backlog id:** `API-1`. **Relates:** [ADR 0006](./0006-household-addressi
 403), [plan.md → SCALE-1](../plan.md#scale-1), [plan.md → v1.5](../plan.md) (the sync route),
 [SECURITY.md](../../.github/SECURITY.md) → "API shape" and "Tokens / secrets" (amended with this ADR).
 
+## Delta 2026-12-30
+
+**Source.** [`JOIN-1`](../plans/beta1-join.md) PR 2's contract, checked against §1 to §6. It fits, and
+three lines are recorded:
+
+- **§1: joining and declining stay on the web, beside setup.** Both need the caller's verified primary
+  address read from Clerk, and an adult in no group has nothing else a native client could show.
+- **§5: `joinHousehold` is replayed by two ids,** its `clientId` (the admission's `used_client_id`) and
+  the invite's id. `declineInvite` carries no `clientId`: a repeat finds nothing to end and answers the
+  same success.
+- **§6: `in_another_group` is a word about the caller, not the resource,** as `not_linked` is
+  (§ Delta 2026-12-09). Only the join answers it, so no API route maps it.
+
 ## Delta 2026-12-24
 
 **Source.** [BETA1-G2](../plan.md#beta1-g2)'s contract, checked against §1 to §6 before its freeze, as

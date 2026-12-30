@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/setup/join-household.ts b/packages/db/src/writers/setup/join-household.ts
+index a7197b8..762d569 100644
+--- a/packages/db/src/writers/setup/join-household.ts
++++ b/packages/db/src/writers/setup/join-household.ts
+@@ -218,7 +218,7 @@ async function consumeInvite(
+     .select({ id: schema.households.id })
+     .from(schema.households)
+     .where(eq(schema.households.id, householdId))
+-    .for('share');
++    .for('key share');
+   const [used] = await tx
+     .update(schema.admissions)
+     .set({

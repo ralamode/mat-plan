@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/setup/admission.ts b/packages/db/src/queries/setup/admission.ts
+index 6ab7c1d..5f6f73c 100644
+--- a/packages/db/src/queries/setup/admission.ts
++++ b/packages/db/src/queries/setup/admission.ts
+@@ -155,7 +155,6 @@ export function isUsableJoinAdmission(email: string): SQL {
+         eq(schema.householdMembers.id, schema.admissions.invitedByMemberId),
+         eq(schema.householdMembers.householdId, schema.admissions.householdId),
+         eq(schema.householdMembers.role, HOUSEHOLD_ROLE.owner),
+-        isLiveMembership(),
+       )})`,
+   )!;
+ }

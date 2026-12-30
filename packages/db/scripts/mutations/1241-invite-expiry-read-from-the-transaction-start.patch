@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/setup/admission.ts b/packages/db/src/queries/setup/admission.ts
+index 6ab7c1d..c58231b 100644
+--- a/packages/db/src/queries/setup/admission.ts
++++ b/packages/db/src/queries/setup/admission.ts
+@@ -148,7 +148,7 @@ export function unusedJoinAdmissionFor(email: string): SQL {
+ export function isUsableJoinAdmission(email: string): SQL {
+   return and(
+     unusedJoinAdmissionFor(email),
+-    gt(schema.admissions.expiresAt, sql`clock_timestamp()`),
++    gt(schema.admissions.expiresAt, sql`now()`),
+     sql`EXISTS (SELECT 1 FROM ${schema.householdMembers}
+       JOIN ${schema.households} ON ${schema.households.id} = ${schema.householdMembers.householdId}
+       WHERE ${and(

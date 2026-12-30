@@ -503,8 +503,15 @@ flowchart TD
       `uq_household_members_clerk_user` is answered the same way, never thrown.
     - The races run on a real Postgres in `scripts/concurrency/setup.ts` (both orders), staged on
       PGlite in `scripts/verify/setup.ts`.
+    - **Joining is a write of its own** (`join-household.ts`, `JOIN-1` PR 2; no screen or action calls it
+      yet). `isUsableJoinAdmission` is an invite's one predicate, and it reads `clock_timestamp()`, never
+      `now()`: a join that waited for a cancel would otherwise compare with its own start. It locks the
+      household `FOR SHARE`, then the invite, in that order for every writer of an invite. The household
+      it joins is the one the consuming `UPDATE` returns. A used row with a `public_id` was a join, so
+      setup's replay skips it. `declineInvite` only ends the invite; PR 3 deletes the row and Clerk's
+      invitation. Proofs: `scripts/verify/join.ts`, `scripts/concurrency/join.ts`.
     - **When an admission is purged is one predicate too** (`queries/setup/purge.ts`, chunk 2w 2w2):
-      `isPurgeDue` (unused and expired more than `ADMISSION_PURGE_AFTER_DAYS` ago; a used one goes
+      `isPurgeDue` (unused and expired more than `ADMISSION_PURGE_AFTER_DAYS` ago, or `JOIN_PURGE_AFTER_DAYS` for an invite; a used one goes
       with its household instead), with `countDue` and
       `countOverdue` for PURGE-1's reminder. It imports nothing from Clerk: the admit correction's
       `--purge` deletes the Clerk invitation first, then the row this predicate selects.

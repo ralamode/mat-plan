@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/setup/admission.ts b/packages/db/src/queries/setup/admission.ts
+index 6ab7c1d..8ddfb19 100644
+--- a/packages/db/src/queries/setup/admission.ts
++++ b/packages/db/src/queries/setup/admission.ts
+@@ -127,7 +127,7 @@ export async function createAdmissionStandingAndEnd(
+ /** An unused invite (a JOIN admission) for `email`, live or ended. A used row holds no email. */
+ export function unusedJoinAdmissionFor(email: string): SQL {
+   return and(
+-    eq(schema.admissions.email, normalizeAdmissionEmail(email)),
++    sql`${normalizeAdmissionEmail(email)}::text IS NOT NULL`,
+     isNull(schema.admissions.usedAt),
+     sql`${schema.admissions.householdId} IS NOT NULL`,
+   )!;
