@@ -50,41 +50,59 @@ const handlers = handlerFiles(APP_DIR);
 const app = (pattern: string) => appFiles(APP_DIR, pattern);
 
 /**
- * Is `name` given to anything here besides the import: a local, a parameter, a destructured value?
- * Any other node that carries the name counts, so an odd case is refused, not missed.
- */
-function isRebound(src: string, name: string): boolean {
-  const visit = (node: ts.Node): boolean => {
-    const own = (node as { name?: ts.Node }).name;
-    return (
-      (!ts.isImportSpecifier(node) && !!own && ts.isIdentifier(own) && own.text === name) ||
-      !!ts.forEachChild(node, (child) => visit(child) || undefined)
-    );
-  };
-  return visit(
-    ts.createSourceFile('page.tsx', src, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX),
-  );
-}
-
-/**
- * Is every `requireSession` call in this source awaited, with no argument or one route constant
- * imported from `lib/constants.ts`? Counted over every call, so one good call cannot cover a bad one.
+ * Is every use of `requireSession` in this source a plain `await requireSession()`, or one with a
+ * route constant from `lib/constants.ts`? Read from the syntax tree, not the text, and closed: any
+ * use it does not recognise (an alias, a wrapped or unawaited call, the function passed on) refuses
+ * the file, and so does a constant whose name is given to anything besides its own import.
  * The run-time list in `lib/sign-in-return.ts` is the boundary; this keeps a request's value from
  * being handed to it at all.
  */
 function sessionCallsAreSafe(src: string): boolean {
-  const all = src.match(/\brequireSession\s*\(/g) ?? [];
-  const good = [...src.matchAll(/\bawait\s+requireSession\(\s*([A-Z][A-Z0-9_]*_PATH)?\s*\)/g)];
-  const imported = [...src.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]@\/lib\/constants['"]/g)]
-    .flatMap(([, names]) => names!.split(','))
-    .map((name) => name.trim());
-  return (
-    all.length > 0 &&
-    all.length === good.length &&
-    good.every(
-      ([, name]) => name === undefined || (imported.includes(name) && !isRebound(src, name)),
-    )
+  const file = ts.createSourceFile(
+    'page.tsx',
+    src,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
   );
+  const identifiers: ts.Identifier[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isIdentifier(node)) identifiers.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  const named = (name: string) => identifiers.filter((id) => id.text === name);
+
+  /** This identifier is `{ name }` in an import from exactly that module, with no alias. */
+  const importedFrom = (id: ts.Identifier, module: string): boolean => {
+    const specifier = id.parent;
+    if (!ts.isImportSpecifier(specifier) || specifier.propertyName) return false;
+    const from = specifier.parent.parent.parent.moduleSpecifier;
+    return ts.isStringLiteral(from) && from.text === module;
+  };
+  /** This identifier gives its name to something: a declaration, a parameter, a binding, a key. */
+  const names = (id: ts.Identifier) => (id.parent as { name?: ts.Node }).name === id;
+
+  const isRouteConstant = (arg: ts.Expression): boolean => {
+    if (!ts.isIdentifier(arg) || !/^[A-Z][A-Z0-9_]*_PATH$/.test(arg.text)) return false;
+    const bindings = named(arg.text).filter(names);
+    return bindings.length === 1 && importedFrom(bindings[0]!, '@/lib/constants');
+  };
+  const isSafeCall = (id: ts.Identifier): boolean => {
+    const call = id.parent;
+    return (
+      ts.isCallExpression(call) &&
+      call.expression === id &&
+      ts.isAwaitExpression(call.parent) &&
+      (call.arguments.length === 0 ||
+        (call.arguments.length === 1 && isRouteConstant(call.arguments[0]!)))
+    );
+  };
+
+  const uses = named('requireSession');
+  const imports = uses.filter((id) => importedFrom(id, '@/lib/dal/session'));
+  const calls = uses.filter((id) => !imports.includes(id));
+  return imports.length === 1 && calls.length > 0 && calls.every(isSafeCall);
 }
 
 describe('every page requires a session or is deliberately public', () => {
@@ -111,12 +129,13 @@ describe('every page requires a session or is deliberately public', () => {
 
 describe('nothing from a request can become the way back after sign-in (JOIN-1)', () => {
   const IMPORT = "import { SETTINGS_PATH } from '@/lib/constants';\n";
+  const HELPER = "import { requireSession } from '@/lib/dal/session';\n";
 
   it.each([
     ['no argument', 'await requireSession();'],
     ['an imported route constant', `${IMPORT}await requireSession(SETTINGS_PATH);`],
   ])('accepts %s', (_name, src) => {
-    expect(sessionCallsAreSafe(src)).toBe(true);
+    expect(sessionCallsAreSafe(HELPER + src)).toBe(true);
   });
 
   it.each([
@@ -149,19 +168,41 @@ describe('nothing from a request can become the way back after sign-in (JOIN-1)'
       `${IMPORT}async function go() { const [SETTINGS_PATH] = values as never; await requireSession(SETTINGS_PATH); }`,
     ],
     [
+      'an import that exists only inside a string',
+      `const text = "import { SETTINGS_PATH } from '@/lib/constants'";\nimport { next as SETTINGS_PATH } from './other';\nawait requireSession(SETTINGS_PATH);`,
+    ],
+    [
+      'a constant of the same name from another module',
+      "import { SETTINGS_PATH } from './other';\nawait requireSession(SETTINGS_PATH);",
+    ],
+    [
+      'a wrapped bad call beside a good one',
+      `${IMPORT}await requireSession(SETTINGS_PATH);\nawait (requireSession)(next);`,
+    ],
+    [
+      'the helper under another name beside a good call',
+      'const check = requireSession;\nawait requireSession();\nawait check(next);',
+    ],
+    ['a call that exists only inside a string', "const text = 'await requireSession()';"],
+    [
       'a bad call beside a good one',
       `${IMPORT}await requireSession(SETTINGS_PATH);\nawait requireSession(next);`,
     ],
   ])('🔴 refuses %s', (_name, src) => {
-    expect(sessionCallsAreSafe(src)).toBe(false);
+    expect(sessionCallsAreSafe(HELPER + src)).toBe(false);
   });
 
   const sources = globSync('{app,components,lib}/**/*.{ts,tsx,js,jsx,mjs,cjs}', { cwd: WEB_DIR })
     .filter((f) => !/\.test\.[jt]sx?$/.test(f))
     .map((f) => ({ file: f, src: code(join(WEB_DIR, f)) }));
 
+  it('🔴 refuses a helper of the same name from another module', () => {
+    const src = "import { requireSession } from './other';\nawait requireSession();";
+    expect(sessionCallsAreSafe(src)).toBe(false);
+  });
+
   it('🔴 only pages call requireSession, so the check above sees every call', () => {
-    const callers = sources.filter(({ src }) => /\brequireSession\s*\(/.test(src));
+    const callers = sources.filter(({ src }) => /\brequireSession\b/.test(src));
     expect(callers.length).toBeGreaterThan(MIN_PROTECTED_PAGES);
     expect(callers.map(({ file }) => file).filter((f) => !/(^|\/)page\.[jt]sx?$/.test(f))).toEqual([
       'lib/dal/session.ts',

@@ -167,3 +167,11 @@ P2 0.
 | --- | -------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------- |
 | 19  | A parameter or destructured value that shadows the imported constant passed the scan         | **holds**, fixed | The scan reads the syntax tree and refuses any rebinding, with four new cases |
 | 20  | The browser sweep built its expected address with the app's helper (raised beside that read) | **holds**, fixed | The address is written out                                                    |
+
+The re-check of those two fixes, at `7579358e9`: both closed; P0 0 · P1 0 · P2 2. Both were fixed here, because
+the base refused these cases too.
+
+| #   | Finding                                                                                                            | Verdict          | What changed                                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------ | ---------------- | ------------------------------------------------------------------------- |
+| 21  | An import that exists only inside a string could satisfy the scan, and an aliased import could carry another value | **holds**, fixed | The import itself is read from the syntax tree, module and name           |
+| 22  | A wrapped call, `(requireSession)(next)`, beside a good one was not counted                                        | **holds**, fixed | Every use of the helper must be a recognised call, or the file is refused |
