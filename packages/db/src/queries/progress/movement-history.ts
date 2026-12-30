@@ -7,7 +7,7 @@ import {
   movementHistorySchema,
 } from '@mat-plan/shared/progress/shapes';
 import { MOVEMENT_HISTORY_PAGE_SIZE } from '@mat-plan/shared/progress/words';
-import { and, asc, desc, eq, exists, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lt, ne, or, sql } from 'drizzle-orm';
 
 import { schema } from '../../client';
 import type { HouseholdScope } from '../../scope';
@@ -61,18 +61,15 @@ export async function movementHistory(
         isLiveProfile(args.profilePublicId, args.scope),
         movementIsReadableBy(args.scope),
         // Hidden ones count: "you deleted them all" is not "never logged". One only ever skipped does not.
-        exists(
-          exec
-            .select({ one: sql`1` })
-            .from(e)
-            .where(
-              and(
-                eq(e.profileId, p.id),
-                eq(e.movementId, m.id),
-                ne(e.status, ENTRY_STATUS.skipped),
-              ),
-            ),
-        ),
+        // ⚠️ Not `exists`: Postgres answers that by reading every group's entries, whatever the index. This
+        // form it asks of the one athlete (`docs/performance-ledger/movement-history.md`).
+        sql`${exec
+          .select({ one: sql`1` })
+          .from(e)
+          .where(
+            and(eq(e.profileId, p.id), eq(e.movementId, m.id), ne(e.status, ENTRY_STATUS.skipped)),
+          )
+          .limit(1)} is not null`,
       ),
     );
   if (!asked) return null;
