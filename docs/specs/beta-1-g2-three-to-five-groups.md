@@ -240,7 +240,7 @@ on the day twice, any excusal, and any qualifying activity. It takes the first l
   its own right, is two commitments: done once, it counts for the one it replaced (Delta 2, item 11).
   A finished replacement of either version finishes the one commitment (Delta 5, item 7).
 - **A workout withdrawn for safety whose replacement is finished** is a done commitment for line 3. With the replacement unfinished it
-  is a withdrawn one, for line 7, and never owed (Delta 5, item 7).
+  is a withdrawn one and never owed: line 7, or line 4 when there is qualifying activity (Delta 5, item 7).
 - **Line 8 asks whether the workout counted before any safety withdrawal,** so a withdrawal never turns that neutral
   day into a missed one (Delta 5, item 7).
 - **Line 3 before line 4** is what stops extra work covering an open commitment.
@@ -469,7 +469,7 @@ kept beside the thing it saved), **state** (already so, answered with the same r
 | Amend, un-tick, delete, restore, Clear this day and Restore all: today's actions, with no day limit but one: a practice's "completed" tick (Delta 3) | any   | —                          | as today         | `slot_taken`, `changed`, `expired`; `started`, to restore a set only the other version holds; `program_changed`, to restore the original's sets while something stands in for it (Delta 5, item 8); for a completed practice, `bad_value` and `closed_day` |
 | A set of one of two versions of a workout; the first one saves the pick (Delta 3, item 8)                                                            | any   | —                          | row              | `started`, for the other version                                                                                                                                                                                                                           |
 | `setItemNote`, `removeItemNote`                                                                                                                      | any   | —                          | last; state      | `not_started` (set only), `stale`                                                                                                                                                                                                                          |
-| `saveWorkout`, `saveRotation`                                                                                                                        | any   | —                          | last             | `stale` (what it carries: Delta 5, item 4); asks before emptying a replacement (Delta 2)                                                                                                                                                                   |
+| `saveWorkout`, `saveRotation`                                                                                                                        | any   | —                          | last             | `stale` (what it carries: Delta 5, item 4); an order also `invalid` (the same item); asks before emptying a replacement (Delta 2)                                                                                                                          |
 | The switch between set days and turns, either way (F0's PR 9 names it)                                                                               | any   | —                          | last             | `stale`, `invalid`; with a week, `saveWeek`'s own (Delta 5, item 4)                                                                                                                                                                                        |
 | `saveWeek`, as on `main`                                                                                                                             | any   | —                          | as today         | `stale`, while workouts take turns (Delta 5, item 4)                                                                                                                                                                                                       |
 | `setStartingSlot`                                                                                                                                    | any   | —                          | state            | `started`, `stale` (Delta 5, item 4)                                                                                                                                                                                                                       |
@@ -737,7 +737,7 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 | ST4  | **When** a workout is moved, the old day **shall** be judged on what is left there and the new day **shall** owe the moved workout                                                                                                                                                                                                                                                                                          |
 | ST5  | **When** a workout first due before tracking started is done on a tracked day, that day **shall** be able to earn, and the old day **shall** have no verdict                                                                                                                                                                                                                                                                |
 | ST6  | **When** a program, its week, a rotation or a counting switch is edited, or an athlete is taken off, no ended day's outcome **shall** change. The fixtures include a rest day that gains a workout, a day whose workout was moved away and then stopped counting, an athlete whose last day was yesterday, and a replacement from a program the athlete is not on picked the morning after, that later gains a required row |
-| ST7  | **When** `today` is the day before `settlesOn(day)`, a move, an excusal and forgotten work that reach that day **shall** each be accepted; one day later each **shall** be refused, for each of ST21's fixtures. After a move home, an edit that removes a row **shall** change what the home day asks for, on the page and in the verdict alike                                                                            |
+| ST7  | **When** `today` is the day before `settlesOn(day)`, a move, an excusal and forgotten work that reach that day **shall** each be accepted; one day later each **shall** be refused, for each of ST21's fixtures (in the replaced one, once the replacement is taken off). After a move home, an edit that removes a row **shall** change what the home day asks for, on the page and in the verdict alike                   |
 | ST8  | **When** a day is settled, a correction, a deletion, a restore or a purge **shall not** change its outcome, History and Progress **shall** show the change, and the save **shall** say the day's streak result is final                                                                                                                                                                                                     |
 | ST9  | **When** an operator repairs a verdict, `streakFor` **shall** return the numbers the repaired day gives, the old revision **shall** remain, and the calendar **shall** mark the day corrected                                                                                                                                                                                                                               |
 | ST10 | For every day of a generated year of edits, moves and logs, the verdict a read computes just before `bringUpToDate` **shall** equal the one it stores                                                                                                                                                                                                                                                                       |
@@ -793,11 +793,11 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 | PG23 | **When** a replacement with nothing logged in it is taken off, it **shall** go at once, with no question. **When** a partly logged one is taken off, it **shall** ask as PG17 does and keep its sets as activity; its other sets **shall** then answer `not_scheduled` to a ✓, and `addForgottenSets` on it `not_started`, unless that workout is due that day in its own right. Put back, its unlogged sets **shall** take a ✓ again while the day is today or yesterday. **If** nothing is logged in it any more, **then** putting it back **shall** answer `not_started` (Delta 3, item 2)                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | PG24 | **When** a practice standing in is ticked as completed with no minutes, or with minutes outside 10 to 300, the write **shall** answer `bad_value` and the workout **shall** still be owed. Correcting a completed one's minutes to blank, or outside 10 to 300, **shall** answer `bad_value` at any age. From two days after, un-ticking it **shall** answer `closed_day`, and taking the replacement off **shall** still work until the day is official. A walk, or any activity but wrestling practice, **shall** be refused as a replacement with `invalid` (Delta 3, item 2)                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | PG25 | **When** a day offers two versions of a workout, the pick **shall** be changeable until a set of the picked one is logged; then a set of the other **shall** answer `started` until the picked one's last set is un-ticked. A forgotten set, up to seven days back, **shall** save the pick as a set logged on the day does; at eight it **shall** answer `closed_day`. Clearing a finished day and restoring it **shall** leave its outcome as it was, with a set only the other version holds logged and un-ticked in between too; one fixture's finished version is the other with a set fewer. An unfinished day, cleared and restored with nothing logged in between, **shall** get its pick and its outcome back, also when its sets finish the other version. Restoring a deleted set that the picked version doesn't hold **shall** answer `started` while the picked one has a set. On two connections, a first set of each version **shall** leave one pick and one `started` (Delta 3, items 2 and 8) |
-| PG26 | **When** an order is saved, or a program switched either way, after someone else saved or switched, it **shall** answer `stale` with the program's mode, its order and its `editVersion`, also when an athlete's day moved on too. **When** only an athlete's day moved on, or who is on the program changed, it **shall** answer `stale` with the new preview, and sent again with that preview it **shall** save. Fixture: the place moves between two slots of one workout. **When** a week that differs from the kept one is saved while workouts take turns, it **shall** answer `stale`. Going back when no workout has a day in the kept week **shall** answer `invalid` without a week. Each refusal **shall** write nothing (Delta 5, item 4)                                                                                                                                                                                                                                                           |
+| PG26 | **When** an order is saved, or a program switched either way, after someone else saved or switched, it **shall** answer `stale` with the program's mode, its order and its `editVersion`, also when an athlete's day moved on too. **When** only an athlete's day moved on, or who is on the program changed, it **shall** answer `stale` with the new preview, and sent again with that preview it **shall** save. Fixture: the place moves between two slots of one workout. **When** a week that differs from the kept one is saved while workouts take turns, it **shall** answer `stale`. Going back when no workout has a day in the kept week **shall** answer `invalid` without a week. **When** the `editVersion` matches, an order for a program on set days, and a switch to the mode it already has, **shall** answer `invalid`. Each refusal **shall** write nothing (Delta 5, item 4)                                                                                                              |
 | PG27 | Every edit of an archived program, and Put on, **shall** answer `archived` and write nothing. A repeat of the last save by its id, or an edit whose result is already so, **shall** answer `ok`. `restoreProgram`, `removeTarget`, a copy of the program, and any write to what was logged under it **shall** still work (Delta 5, item 5)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | PG28 | An athlete's own number **shall** apply on the program's last day, and a kept copy of any day it applied to **shall** still show it. After `removeTarget`, the item's removal or the removal of a start, or once the last day has ended and the athlete's days are next kept, `prescription_targets` **shall** hold none of it. Put on again the same day **shall** keep it; on a later day it **shall not** come back. `removeTarget` **shall** work for an archived athlete and on an archived program (Delta 5, item 6)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | PG29 | **When** the old session index is gone, a second live session of one workout for an athlete and day **shall** be refused when both stand in, and when neither does, and accepted when one does. A session written without the two columns **shall** read as the workout in its own right, and a ✓ **shall** add to it. On a day with two different versions, a ✓ that names neither **shall** answer `program_changed` (Delta 5, items 1 and 2)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| PG30 | **While** something stands in for a workout, a ✓, a forgotten set and a restore of a set of that workout, in either of its versions, **shall** answer `program_changed`, and replacing or putting back on its other version, or moving either, **shall** answer `replaced`. Fixture: log it, un-tick it, replace it, then Undo. Once it is taken off, each **shall** work again. Once the day is official, a restore **shall** work and leave the outcome as it was (Delta 5, item 8)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| PG30 | **While** something stands in for a workout, a ✓, a forgotten set and a restore of a set of that workout, in either of its versions, **shall** answer `program_changed`, and replacing its other version, or putting back on or moving either, **shall** answer `replaced`. Fixture: log it, un-tick it, replace it, then Undo. Once it is taken off, each **shall** work again. Once the day is official, a restore **shall** work and leave the outcome as it was (Delta 5, item 8)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 ### Logging (LG)
 
@@ -893,59 +893,61 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 
 ### Vectors
 
-| #   | Situation                                                                | Schedule               | Daily                  |
-| --- | ------------------------------------------------------------------------ | ---------------------- | ---------------------- |
-| 1   | Every commitment done                                                    | earned                 | earned                 |
-| 2   | Required work left                                                       | missed                 | missed                 |
-| 3   | Recognized rest, no activity                                             | neutral                | missed                 |
-| 4   | Recognized rest, with activity                                           | earned                 | earned                 |
-| 5   | On no program, with activity                                             | earned                 | earned                 |
-| 6   | On no program, no activity                                               | missed                 | missed                 |
-| 7   | Everything moved away, no activity                                       | neutral                | missed                 |
-| 8   | Everything moved away, with activity                                     | earned                 | earned                 |
-| 9   | One of several moved, another left undone                                | missed                 | missed                 |
-| 10  | On programs with no counting workout on any day, none done               | missed                 | missed                 |
-| 11  | Excused, work left undone                                                | excused                | excused                |
-| 12  | Excused, work done anyway                                                | earned                 | earned                 |
-| 13  | The only commitment withdrawn, no activity                               | neutral                | neutral                |
-| 14  | Before tracking started                                                  | untracked              | untracked              |
-| 15  | Rest, with an optional stretch due and skipped                           | neutral                | missed                 |
-| 16  | A workout with only optional rows, on a rest day, done                   | earned                 | earned                 |
-| 17  | One row withdrawn, the others done                                       | earned                 | earned                 |
-| 18  | One commitment withdrawn, another open                                   | missed                 | missed                 |
-| 19  | Excused, unrelated activity, a commitment open                           | excused                | excused                |
-| 20  | Two commitments on one day, one done                                     | missed                 | missed                 |
-| 21  | A workout moved onto a rest day, not done                                | missed                 | missed                 |
-| 22  | A replacement with no required rows, nothing confirmed                   | missed                 | missed                 |
-| 23  | One set of a required row missing                                        | missed                 | missed                 |
-| 24  | Between an athlete's archive and restore                                 | untracked              | untracked              |
-| 25  | Today, everything done                                                   | pending, so far earned | pending, so far earned |
-| 26  | Yesterday, work left undone                                              | pending, so far missed | pending, so far missed |
-| 27  | Today, work left undone                                                  | pending, nothing said  | pending, nothing said  |
-| 28  | A replacement done, the original not                                     | earned                 | earned                 |
-| 29  | A practice standing in, ticked completed                                 | earned                 | earned                 |
-| 30  | A practice standing in, minutes without the tick                         | missed                 | missed                 |
-| 31  | A done replacement taken off, the original not done                      | missed                 | missed                 |
-| 32  | One workout in two matching versions, done                               | earned                 | earned                 |
-| 33  | One workout in two different versions, the picked one done               | earned                 | earned                 |
-| 34  | One workout in two different versions, neither done                      | missed                 | missed                 |
-| 35  | Rest, a workout whose counting switch is off done                        | neutral                | missed                 |
-| 36  | Rest, that workout's replacement done                                    | neutral                | missed                 |
-| 37  | A day a moved workout passed through, nothing else due                   | neutral                | missed                 |
-| 38  | Standing in and due in its own right, done once                          | missed                 | missed                 |
-| 39  | Two different versions, only the one not picked done                     | missed                 | missed                 |
-| 40  | A replacement with only optional rows, one set confirmed                 | earned                 | earned                 |
-| 41  | Excused, nothing due, with activity                                      | earned                 | earned                 |
-| 42  | One commitment withdrawn, another moved away, no activity                | neutral                | neutral                |
-| 43  | A switched-off stand-in for a counting workout, done                     | earned                 | earned                 |
-| 44  | A workout moved away, then withdrawn, no activity                        | neutral                | missed                 |
-| 45  | A replacement whose required rows are all withdrawn, nothing confirmed   | missed                 | missed                 |
-| 46  | One workout in two different versions, the replacement of one done       | earned                 | earned                 |
-| 47  | One workout in two matching versions, the replacement of the second done | earned                 | earned                 |
-| 48  | The only workout withdrawn, its switched-off replacement done            | earned                 | earned                 |
-| 49  | The only workout withdrawn, its replacement not done, no activity        | neutral                | neutral                |
+| #   | Situation                                                                         | Schedule               | Daily                  |
+| --- | --------------------------------------------------------------------------------- | ---------------------- | ---------------------- |
+| 1   | Every commitment done                                                             | earned                 | earned                 |
+| 2   | Required work left                                                                | missed                 | missed                 |
+| 3   | Recognized rest, no activity                                                      | neutral                | missed                 |
+| 4   | Recognized rest, with activity                                                    | earned                 | earned                 |
+| 5   | On no program, with activity                                                      | earned                 | earned                 |
+| 6   | On no program, no activity                                                        | missed                 | missed                 |
+| 7   | Everything moved away, no activity                                                | neutral                | missed                 |
+| 8   | Everything moved away, with activity                                              | earned                 | earned                 |
+| 9   | One of several moved, another left undone                                         | missed                 | missed                 |
+| 10  | On programs with no counting workout on any day, none done                        | missed                 | missed                 |
+| 11  | Excused, work left undone                                                         | excused                | excused                |
+| 12  | Excused, work done anyway                                                         | earned                 | earned                 |
+| 13  | The only commitment withdrawn, no activity                                        | neutral                | neutral                |
+| 14  | Before tracking started                                                           | untracked              | untracked              |
+| 15  | Rest, with an optional stretch due and skipped                                    | neutral                | missed                 |
+| 16  | A workout with only optional rows, on a rest day, done                            | earned                 | earned                 |
+| 17  | One row withdrawn, the others done                                                | earned                 | earned                 |
+| 18  | One commitment withdrawn, another open                                            | missed                 | missed                 |
+| 19  | Excused, unrelated activity, a commitment open                                    | excused                | excused                |
+| 20  | Two commitments on one day, one done                                              | missed                 | missed                 |
+| 21  | A workout moved onto a rest day, not done                                         | missed                 | missed                 |
+| 22  | A replacement with no required rows, nothing confirmed                            | missed                 | missed                 |
+| 23  | One set of a required row missing                                                 | missed                 | missed                 |
+| 24  | Between an athlete's archive and restore                                          | untracked              | untracked              |
+| 25  | Today, everything done                                                            | pending, so far earned | pending, so far earned |
+| 26  | Yesterday, work left undone                                                       | pending, so far missed | pending, so far missed |
+| 27  | Today, work left undone                                                           | pending, nothing said  | pending, nothing said  |
+| 28  | A replacement done, the original not                                              | earned                 | earned                 |
+| 29  | A practice standing in, ticked completed                                          | earned                 | earned                 |
+| 30  | A practice standing in, minutes without the tick                                  | missed                 | missed                 |
+| 31  | A done replacement taken off, the original not done                               | missed                 | missed                 |
+| 32  | One workout in two matching versions, done                                        | earned                 | earned                 |
+| 33  | One workout in two different versions, the picked one done                        | earned                 | earned                 |
+| 34  | One workout in two different versions, neither done                               | missed                 | missed                 |
+| 35  | Rest, a workout whose counting switch is off done                                 | neutral                | missed                 |
+| 36  | Rest, that workout's replacement done                                             | neutral                | missed                 |
+| 37  | A day a moved workout passed through, nothing else due                            | neutral                | missed                 |
+| 38  | Standing in and due in its own right, done once                                   | missed                 | missed                 |
+| 39  | Two different versions, only the one not picked done                              | missed                 | missed                 |
+| 40  | A replacement with only optional rows, one set confirmed                          | earned                 | earned                 |
+| 41  | Excused, nothing due, with activity                                               | earned                 | earned                 |
+| 42  | One commitment withdrawn, another moved away, no activity                         | neutral                | neutral                |
+| 43  | A switched-off stand-in for a counting workout, done                              | earned                 | earned                 |
+| 44  | A workout moved away, then withdrawn, no activity                                 | neutral                | missed                 |
+| 45  | A replacement whose required rows are all withdrawn, nothing confirmed            | missed                 | missed                 |
+| 46  | One workout in two different versions, the replacement of one done                | earned                 | earned                 |
+| 47  | One workout in two matching versions, the replacement of the second done          | earned                 | earned                 |
+| 48  | The only workout withdrawn, its switched-off replacement done                     | earned                 | earned                 |
+| 49  | The only workout withdrawn, its replacement not done, no activity                 | neutral                | neutral                |
+| 50  | The only workout withdrawn, its counting replacement half done                    | earned                 | earned                 |
+| 51  | Two different versions, only the replaced one withdrawn, its replacement not done | missed                 | missed                 |
 
-Rows 44 to 49 are Delta 5's (item 7). They join `vectors.json` in the change after rows 39 to 43, and before `judgeDay` merges. Rows 39 to 43 are Delta 4's (item 6). `vectors.json` gains them in a pull request of its own, approved by
+Rows 44 to 51 are Delta 5's (item 7). They join `vectors.json` in the change after rows 39 to 43, and before `judgeDay` merges. Rows 39 to 43 are Delta 4's (item 6). `vectors.json` gains them in a pull request of its own, approved by
 someone who builds none of the rule, before S1's `judgeDay` merges.
 
 ## Chunks and order
@@ -1745,9 +1747,10 @@ and what an order's `stale` carries.
    | The same two writes                          | **Then:** what the preview showed isn't so any more                                    | The new preview only                                       |
    | Saving a week that differs from the kept one | The program's workouts take turns                                                      | Nothing: the page reads again                              |
    | `setStartingSlot`                            | The program is on set days, or the slot is gone                                        | Nothing: the page reads again                              |
-   - **The order of checks:** a repeat, `archived`, then the rows above. Nothing is written, and the draft stays. A page shows Keep mine only for the first row.
+   - **The order of checks:** a repeat, `archived`, then the rows above. Nothing is written, and the draft stays. A page shows Keep mine only for the first row, and only while the mode held now still fits what is being saved: turns for an
+     order, the other mode for a switch. Otherwise it shows the latest.
    - **Saving an order** never switches. The program is on turns already; if it isn't, someone switched, and the first row answers.
-     With the version matching, an order sent for a program on set days, or a switch to the mode it already has, answers `invalid`: no page sends either.
+     With the version matching, an order sent for a program on set days, or a switch to the mode it already has, answers `invalid`: with the line above, no page sends either.
    - **Switching to turns** sends the whole order, which holds at least one slot, or it answers `invalid`. **Switching to set days** sends no
      order. It sends a week only when no workout has a day in the kept week: without one it answers `invalid`, and so does a week sent when the kept one has a day. That week answers as
      `saveWeek` does (`once_per_day`, `limit_reached`, `not_found`).
@@ -1783,8 +1786,10 @@ and what an order's `stale` carries.
      row, so one confirmed set finishes it, a set confirmed before the withdrawal included. If the original's own required rows are all withdrawn too, the next case applies. Vector 45.
    - **A workout withdrawn for safety, with a replacement standing in**. A finished
      replacement earns the day by line 3, whatever its own switch says, as it would with no withdrawal (Delta 4, item 1): a
-     withdrawal never makes a day worse. An unfinished one leaves the day neutral by line 7, because nothing withdrawn is
-     owed. Another commitment left undone still makes the day missed. Vectors 48 and 49.
+     withdrawal never makes a day worse. With an unfinished one nothing is owed: the day is neutral by line 7, or earned by line 4 when
+     there is qualifying activity, which a confirmed set of the replacement is when its switch is on. Another commitment left undone still makes the day missed. Vectors 48 to 50.
+     Of two different versions, when only the replaced one is withdrawn and its replacement isn't finished, the other version is
+     still owed, as it is with no replacement, so the day is missed. Vector 51.
    - **A workout pulled forward, whose replacement is finished when the day ends.** It still holds the settling date back, a practice standing in
      included. Example: Run, first due on the 15th, is pulled forward to the 9th and Bike is done in its place. The day is final from the 23rd, not
      the 17th: Bike can be taken off until the day is official, and Run could then be moved until the 22nd, which would change a settled day
@@ -1794,7 +1799,7 @@ and what an order's `stale` carries.
 8. **While something stands in for a workout, that workout is closed, in both its versions.** Otherwise a day could hold a replacement
    and a finished original at once, and read as missed. Example: a workout is logged, un-ticked and replaced, and then someone presses Undo.
    - A ✓, a forgotten set and a restore of its sets answer `program_changed`, with the words "Go back to it first". Delta 1, item 15 had the ✓ only.
-   - One replacement for the two versions: replacing the other one, or putting one back on it, answers `replaced`. So does moving either version, or a finished day's workout would be owed again.
+   - One replacement for the two versions: replacing the other one, or putting one back on either, answers `replaced`. So does moving either version, or a finished day's workout would be owed again.
    - Taking the replacement off opens them again. Once the day is official a restore works again: the outcome is stored, so nothing can change it.
 
 ## Review-response log
