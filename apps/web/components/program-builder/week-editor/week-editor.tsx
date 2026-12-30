@@ -274,7 +274,8 @@ export function WeekEditor({
    * Opens a slot's label under it, focused in the same tap so a phone raises its keyboard. The text
    * stays under the thumb when a label open above it closes. The tap is recorded even when nothing
    * moved: the keyboard can move the page after this returns. Its own text again, once the field
-   * changed, keeps what was typed and the cursor where it was.
+   * changed, keeps what was typed and the cursor where it was. Another label's text saves the open
+   * one first, in the same update (maintainer, 2026-12-29).
    */
   function openLabel(day: Weekday, workout: string, label: string | null, at: number) {
     if (isSameTap(lastShiftAt.current, at)) return;
@@ -283,16 +284,29 @@ export function WeekEditor({
     if (lastLabel.current?.key !== key && isSameTap(lastLabel.current?.at, at)) return;
     lastLabel.current = { at, key };
     labelOpenedAt.current = at;
-    const typed = editing?.day === day && editing.workout === workout && editing.touched;
+    const own = editing?.day === day && editing.workout === workout;
+    const typed = own && editing.touched;
+    const left = editing?.touched && !own ? labelDraft(editing) : null;
+    if (left && !left.ok) {
+      // As a refused Save: the tap is recorded, since the message moves the rows below it.
+      formTapped(at);
+      return refuseLabel();
+    }
+    const saved = left?.saved;
     if (!typed) {
       holdUnderThumb(
         () => control(day, workout, 'text'),
-        () => setEditing({ day, workout, value: label ?? '', error: null, touched: false }),
+        () => {
+          if (saved) show(saved.week);
+          setEditing({ day, workout, value: label ?? '', error: null, touched: false });
+        },
       );
     }
     const field = document.getElementById(labelFieldId(day, workout)) as HTMLInputElement | null;
     field?.focus();
     if (!typed) field?.select();
+    // After the focus, so a screen reader is less likely to cut the message short.
+    if (saved) commit(saved.week, saved.message);
   }
 
   function openAdd(day: Weekday, at: number) {
@@ -312,21 +326,34 @@ export function WeekEditor({
     addButtons.current.get(day)?.focus();
   }
 
-  function saveLabel() {
-    if (!editing) return;
-    const { day, workout, value } = editing;
+  /** The open label, checked: `saved` is null when nothing changed, or its slot has gone. */
+  function labelDraft({ day, workout, value }: NonNullable<typeof editing>) {
+    // The slot first: a refusal needs its field on screen, or no other label could open.
+    const index = week[day].findIndex((slot) => slot.workoutPublicId === workout);
+    if (index < 0) return { ok: true as const, saved: null };
     // The endpoint's own rule, so a label it would refuse never costs the week.
     const parsed = slotLabelSchema.safeParse(value);
-    if (!parsed.success) {
-      flushSync(() => setEditing({ ...editing, error: WEEK_COPY.labelInvalid }));
-      return focusField(document.getElementById(labelFieldId(day, workout)));
-    }
-    const index = week[day].findIndex((slot) => slot.workoutPublicId === workout);
+    if (!parsed.success) return { ok: false as const };
     const label = parsed.data;
+    if (week[day][index]!.label === label) return { ok: true as const, saved: null };
+    const message = labelSetText(nameOf(workout), day, label);
+    return { ok: true as const, saved: { week: setLabel(week, day, index, label), message } };
+  }
+
+  /** Keeps the open label open, and says why it can't be saved. */
+  function refuseLabel() {
+    if (!editing) return;
+    flushSync(() => setEditing({ ...editing, error: WEEK_COPY.labelInvalid }));
+    focusField(document.getElementById(labelFieldId(editing.day, editing.workout)));
+  }
+
+  function saveLabel() {
+    if (!editing) return;
+    const { day, workout } = editing;
+    const draft = labelDraft(editing);
+    if (!draft.ok) return refuseLabel();
     flushSync(() => setEditing(null));
-    if (index >= 0 && week[day][index]!.label !== label) {
-      change(setLabel(week, day, index, label), labelSetText(nameOf(workout), day, label));
-    }
+    if (draft.saved) change(draft.saved.week, draft.saved.message);
     control(day, workout, 'text')?.focus();
   }
 
@@ -530,7 +557,14 @@ export function WeekEditor({
                   onCancel={() => closeAdd(day)}
                   onAdd={(slot, days) => {
                     const result = addToDays(week, slot, days);
-                    flushSync(() => setOpenDay(null));
+                    // A label left open when this workout was removed: the one just given wins.
+                    const back =
+                      editing?.workout === slot.workoutPublicId &&
+                      result.added.includes(editing.day);
+                    flushSync(() => {
+                      setOpenDay(null);
+                      if (back) setEditing(null);
+                    });
                     change(
                       result.week,
                       addedOnText(nameOf(slot.workoutPublicId), result.added, result.skipped),
