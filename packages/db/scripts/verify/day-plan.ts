@@ -800,6 +800,9 @@ async function verifyMoveRules(): Promise<void> {
       'G1 2w5 calibration: Heavy A is moved onto the day',
     );
 
+    const active = (await factsFor(tx))?.moves;
+    assert.equal(active?.length, 1, 'G1 2w5 calibration: the seeded move is the active one');
+
     // ── A superseded row is history: only the active one is read ──
     await inSavepoint(tx, async (sp) => {
       await sp.insert(schema.workoutMoves).values({
@@ -821,6 +824,30 @@ async function verifyMoveRules(): Promise<void> {
         await raw(sp),
         calibration,
         'G1 2w5: a superseded move changes nothing on the active move’s day',
+      );
+      // The rules drop a marked row too, so the page can't show that the read left it out.
+      assert.deepEqual(
+        (await factsFor(sp))?.moves,
+        active,
+        'G1 2w5: a page’s facts hold no superseded move',
+      );
+    });
+
+    // ── Nor is a cleared one ──
+    await inSavepoint(tx, async (sp) => {
+      await sp.insert(schema.workoutMoves).values({
+        ...row,
+        changeId: newId(),
+        firstDueDay: YESTERDAY,
+        fromDay: YESTERDAY,
+        toDay: addDays(day, 1),
+        clearedAt: new Date(),
+        clearedByClientId: newId(),
+      });
+      assert.deepEqual(
+        (await factsFor(sp))?.moves,
+        active,
+        'G1 2w5: a page’s facts hold no cleared move',
       );
     });
 
