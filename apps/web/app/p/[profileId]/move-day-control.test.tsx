@@ -17,7 +17,7 @@ import { createFakeDayActions } from '@/app/design/program/fakes';
 import { DAY_COPY } from '@/components/day/day-copy';
 import { moveDayLabel, moveSheetTitle } from '@/components/program-builder/move-copy';
 
-import { DayWithMoves } from './move-day-control';
+import { DayWithMoves, moveDaySheet } from './move-day-control';
 
 /**
  * Move day on the day page (Beta 1 chunk 2w 2w6): the card's button opens the sheet for its own
@@ -27,7 +27,9 @@ import { DayWithMoves } from './move-day-control';
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 
-beforeAll(() => {
+beforeAll(async () => {
+  // As the idle prefetch leaves it: a tap opens at once. The wait is `move-day-loading.test.tsx`'s.
+  await moveDaySheet.get();
   Element.prototype.scrollIntoView ??= () => {};
 });
 beforeEach(() => {

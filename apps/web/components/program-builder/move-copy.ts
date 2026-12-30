@@ -20,7 +20,7 @@ import {
 } from '@/lib/date';
 import { formatList } from '@/lib/i18n/plural';
 
-import { startingNamesText } from './builder-text';
+import { startingNamesText } from './starting-text';
 
 /**
  * **The program page's words for moving a workout and for an athlete's days** (BETA1-G1 chunk 0

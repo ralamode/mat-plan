@@ -91,6 +91,17 @@ export const DAY_COPY = {
   lastTime: 'Last time',
   logged: 'Logged',
   reload: 'Reload',
+  /** Beside a button whose sheet's code did not load. */
+  openFailed: 'Couldn’t open. Try again.',
+  /** The card's Move day button, and what it says while the sheet's code is still on its way. */
+  moveDay: {
+    open: 'Move day',
+    openLabel: (workout: string) => `Move day: ${workout}`,
+    opening: 'Opening…',
+    openingLabel: (workout: string) => `Opening… Move day: ${workout}`,
+    /** Said where the person has moved on, so the sheet does not open over them. */
+    ready: 'Move day is ready. Tap Move day.',
+  },
   /** The set table (13b): its column headers, and what an empty Previous says to a screen reader. */
   set: 'Set',
   previous: 'Previous',
@@ -344,7 +355,7 @@ export const PROGRAM_COPY = {
    * code could not be loaded (a dropped connection on the gym floor): the button stays, and a tap
    * tries again. No existing line fits: `orderFailed` says a save failed, and nothing was saved.
    */
-  orderOpenFailed: 'Couldn’t open. Try again.',
+  orderOpenFailed: DAY_COPY.openFailed,
   done: DAY_COPY.done,
   switcher: ATHLETE_SWITCHER_LABEL,
   /**
