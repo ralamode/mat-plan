@@ -15,6 +15,109 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### Six streak rules have no expected result that would catch them broken (added 2026-12-29, the vectors' review)
+
+- **What & why it's debt:** the 38 rows of `packages/shared/src/streak/vectors.json` are the spec's, and these
+  need a row of their own, which is a change to the spec's § Vectors first. (1) Of two different versions of a workout, only the
+  one not picked is done: the day is missed. (2) Two matching versions are one commitment: `DayFacts` does not say
+  whether both carry the sets they share, and row 32 assumes they do. (3) A replacement with only optional rows is
+  done by one confirmed set. (4) An excused day with activity and nothing owed is earned. (5) One workout withdrawn
+  and another moved away: the reason is the withdrawal. (6) A switched-off workout stands in for a counting one
+  and is done: the spec does not say what the day comes to, and `vectors.test.ts` would refuse that row, because it holds an activity's switch to the replaced workout's.
+- **Impact:** S1's `judgeDay` could get one of these wrong and still match every row.
+- **Proposed fix:** the spec's owner adds the rows, or S1 tests each beside `judgeDay`, one line in `facts.ts` settles (2), and
+  the test takes `false` for a workout standing in (6).
+- **Severity:** medium, before S1's `judgeDay` merges.
+
+### The check that finds unregistered shared schemas misses three kinds of export (added 2026-12-29, #1346's review)
+
+- **What & why it's debt:** the walk in `packages/shared/src/program/read-shapes.test.ts` keeps only a
+  top-level export that is a `z.ZodType`, in a `.ts` file. It does not see a schema inside an exported
+  object or array, a `zod/mini` schema, or one in a `.mts` or `.tsx` file. No module has any of these
+  today, the test's own registry aside. Nor does it hold the listed exemptions to the `movedBy` and
+  reserved-name proofs.
+- **Impact:** a shape added in one of those forms would skip the proofs with nothing failing. Invariant
+  38 of the [contract's guide](./features/program-contract.md) says what is not seen.
+- **Proposed fix:** match `z.core.$ZodType`, descend one level into plain objects and arrays, widen the
+  file pattern, and plant one of each in the walk's control.
+- **Severity:** low.
+
+### The control-character check exempts a whole input by its name (added 2026-12-29, #1346's review)
+
+- **What & why it's debt:** `HELD` in `packages/shared/src/program/control-chars.test.ts` names
+  schemas, not fields, so a second text field added to an input already named there passes untested.
+- **Impact:** a new field could take a control character, which Postgres refuses for text (NUL) with an
+  error page instead of a message.
+- **Proposed fix:** key the list by the field paths the discovery already finds.
+- **Severity:** low.
+
+### A weigh-in's note accepts a control character (added 2026-12-29, #1346's review)
+
+- **What & why it's debt:** `freeTextNoteSchema` (`packages/shared/src/text.ts`) refuses a line break
+  and no other control character, and `logBodyweightSchema` takes its `notes` through it. Postgres cannot
+  store a NUL in text, so the insert would throw rather than refuse. No form sends a weigh-in note, so
+  it takes a hand-made request. Not tried against a database.
+- **Impact:** an error page for the sender; nothing is stored and no one else is affected.
+- **Proposed fix:** refuse `hasControlChar` in `freeTextNoteSchema`, as `shortTextSchema` does, with a
+  test per schema built on it.
+- **Severity:** low.
+
+### A revoked excusal can keep a reason no screen shows (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `excusalsOf` (`packages/shared/src/streak/shapes.ts`) leaves out a revoked
+  excusal that keeps no final day. Its row stays, so a repeated revoke is known, and its reason with it.
+- **Impact:** the reason stays stored where its owner cannot see it, except in a full copy. No writer exists yet.
+- **Proposed fix:** before S2's writer, decide: clear the reason when no final day is kept
+  (recommended), or list the excusal. Then add the answer to the data inventory.
+- **Severity:** medium, before S2.
+
+### The streak's lists have no page size, and today carries no date (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `excusalsOf.excusals` has no limit or cursor, which ADR 0010 §1 asks of a list.
+  `streakFor`'s `today` and `yesterday` do not say which day they mean, and no read gives the
+  group's zone by name without an athlete.
+- **Impact:** none on the web in S1. A cached read, or an athlete with their own zone (S2), could be misread.
+- **Proposed fix:** three additive keys, each added by the first slice that needs it.
+- **Severity:** low.
+
+### Streak word and fixture guards are lists kept by hand (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `streak/words.ts` and `caller-words.ts` are zod-free by convention: the guard in
+  `apps/web/test/client-routes-are-zod-free.test.ts` checks them only once a guarded route imports them. The
+  sign-in id scan in `streak/shapes.test.ts` reads the fixture modules it names. The proof of
+  `OWNER_ACTIONS` sits in the streak's test, and `DAY_FINAL` in `hide.ts`, though other groups use both.
+  The fixture-id walk in `fixtures.test.ts` does not read `streak/fixtures`, so its excusal rule has no id to
+  check yet; and the root-barrel check lets through a schema that a module already in the barrel also exports.
+- **Impact:** a later group's fixtures could go unscanned, or zod could enter a words module, with no test failing.
+- **Proposed fix:** name the two words modules in the guard, find fixture modules by walking the
+  folder, and move the two shared pieces beside `result-of.ts` when the next group needs them.
+- **Severity:** low.
+
+### The form of a time zone's name is written in two places (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `zoneNameSchema` (`packages/shared/src/streak/shapes.ts`) and `isIanaTimeZone`
+  (`apps/web/lib/date.ts`) each say which names are taken. They agree today.
+- **Impact:** a change to one could let a zone through that the other refuses.
+- **Proposed fix:** S1 moves the rule beside the training day in `packages/shared`, and both read it.
+- **Severity:** low.
+
+### The archive action spells `not_owner` itself (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `apps/web/app/p/profile-actions.ts` compares with the literal, while the DAL answers
+  with `NOT_OWNER` (`packages/shared/src/caller-words.ts`). The module's imports are pinned in
+  `apps/web/test/server-actions.json`, so importing the word there is a change the maintainer releases.
+- **Impact:** none today: the union types the literal, so a renamed word fails the typecheck.
+- **Proposed fix:** import the word, and pin it, the next time that action's imports change.
+- **Severity:** low.
+
+### A day's facts allow two picked versions of one workout (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `dayFactsSchema` (`packages/shared/src/streak/facts.ts`) takes two versions both
+  marked `picked`, or one picked with no other version beside it.
+- **Impact:** a wrong builder would not be caught by the shape; the vectors judge only legal days.
+- **Proposed fix:** one refinement, with S1's builder.
+- **Severity:** low.
+
 ### A program can ask the athlete to note something, and the day page has nowhere to write it (added 2026-12-23, seen on a phone)
 
 - **What & why it's debt:** an item's instructions are free text, so a program can say "floor or
@@ -350,8 +453,10 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Impact:** bytes on every first load; no correctness risk. Some ARE parsed on the client today
   (`editor-draft.ts`, `item-picker.tsx` parse with input schemas), so those keep a client import.
 - **Proposed fix:** measure first (`next build --analyze`); move the schemas no client parses to
-  `/program/writes` with their types left in the barrel; shrink `FAM1_WRITES_IN_THE_BARREL` in
-  `packages/shared/src/program/read-shapes.test.ts`, which freezes the list until then.
+  `/program/writes` with their types left in the barrel; shrink
+  `WRITES_ALREADY_IN_THE_BARREL` in `packages/shared/src/program/read-shapes.test.ts`, which freezes the
+  list until then. The same list holds nine older practice, hide and clear schemas (`practice-shapes.ts`,
+  `hide.ts`, `clear-day-shapes.ts`), owed the same measurement.
 - **Severity:** low.
 
 ### `/settings` ships without zod only because the bundler drops unused barrel modules; no guard holds it (added 2026-12-01, shared `sideEffects: false`) — ✅ CLOSED 2026-12-04

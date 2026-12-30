@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { isoDaySchema } from '../date';
-import { hiddenAtSchema } from '../hide';
+import { DAY_FINAL, hiddenAtSchema } from '../hide';
 import { AUDIENCE_STATEMENT_VERSIONS } from '../audience-statement';
 import {
   MOVEMENT_RENAME_CONFLICTS,
@@ -122,7 +122,7 @@ export const extraResultSchema = z.discriminatedUnion('ok', [
   z
     .object(dayExtraSchema.shape)
     .pick({ entryPublicId: true, sets: true, amount: true, unit: true })
-    .extend({ ok: z.literal(true), hiddenAt: hiddenAtSchema.optional() })
+    .extend({ ok: z.literal(true), hiddenAt: hiddenAtSchema.optional(), ...DAY_FINAL })
     .refine(SETS_WITH_AMOUNT.check, { message: SETS_WITH_AMOUNT.message }),
   z.object({ ok: z.literal(false), reason: rowRefusalSchema }),
 ]);

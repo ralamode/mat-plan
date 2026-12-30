@@ -1,7 +1,36 @@
 import type { z } from 'zod';
 
 import { CURRENT_AUDIENCE_STATEMENT_VERSION } from '../audience-statement';
+import { CATALOG_FIXTURE } from '../catalog/fixture';
+import { catalogHowToOf, catalogHowToSchema, listedItemsSchema } from '../catalog/option';
+import { ACTIVITY_TYPE_KEYS } from '../catalog-activity-types';
+import {
+  CLEAR_DAY_CONFIRM_WORD,
+  clearDayResultSchema,
+  clearDaySchema,
+  clearEventSchema,
+  DAY_CLEAR_REFUSAL,
+  dayClearRefusalSchema,
+  restoreClearResultSchema,
+  restoreClearSchema,
+} from '../clear-day-shapes';
 import { addDays, WEEKDAYS } from '../day';
+import {
+  HIDE_REASON,
+  hiddenAtSchema,
+  hideEntriesSchema,
+  hideReasonSchema,
+  RESTORE_REASON,
+  restoreHiddenSchema,
+  restoreReasonSchema,
+} from '../hide';
+import {
+  editPracticeSchema,
+  logPracticeSchema,
+  PRACTICE_AMEND_REFUSAL,
+  practiceAmendRefusalSchema,
+  practiceAmendResultSchema,
+} from '../practice-shapes';
 
 import {
   assignDraftSchema,
@@ -109,6 +138,40 @@ import {
   setupResultSchema,
   starterSlugSchema,
 } from '../program/writes';
+import { dayFactsSchema } from '../streak/facts';
+import {
+  CHANGE_EXCUSAL_RESULTS,
+  dayFactsWorkLeft,
+  EXCUSE_DAYS_RESULTS,
+  excusalsOfOne,
+  REVOKE_EXCUSAL_RESULTS,
+  SET_HIDE_COUNTERS_RESULTS,
+  SET_STREAK_POLICY_RESULTS,
+  SET_TRAINING_ZONE_RESULTS,
+  streakCalendarOwner,
+  streakForOwner,
+  streakSettingsOwner,
+} from '../streak/fixtures';
+import {
+  dayVerdictSchema,
+  athleteStreakSchema,
+  streakForSchema,
+  streakCalendarSchema,
+  streakSettingsSchema,
+  excusalsOfSchema,
+  setTrainingZoneSchema,
+  setTrainingZoneResultSchema,
+  setStreakPolicySchema,
+  setStreakPolicyResultSchema,
+  setHideCountersSchema,
+  setHideCountersResultSchema,
+  excuseDaysSchema,
+  excuseDaysResultSchema,
+  changeExcusalSchema,
+  changeExcusalResultSchema,
+  revokeExcusalSchema,
+  revokeExcusalResultSchema,
+} from '../streak/shapes';
 import { HOUSEHOLD_DEFAULT_NAME } from '../enums';
 import { TRACKING_TYPE } from '../movements';
 import { QUANTITY_SLOT } from '../quantity-slots';
@@ -118,8 +181,9 @@ import { QUANTITY_SLOT } from '../quantity-slots';
  * contract exports is here once, with its class and an input it accepts. The read-shape proof
  * (`program/read-shapes.test.ts`) and the id-case table (`program/id-case.test.ts`) read it, so a
  * schema added to the contract is added here, and both reach it without an edit of their own.
- * `read-shapes.test.ts` fails on a contract export that is missing, and on a `…ResultSchema`
- * classed as anything but a result. (`value-origins.test.ts`'s strip test keeps its own two
+ * `read-shapes.test.ts` fails on a contract export that is missing, on a module of this package
+ * whose schemas are neither here nor on its list of those that are not the contract, and on a
+ * `…ResultSchema` classed as anything but a result. (`value-origins.test.ts`'s strip test keeps its own two
  * writes: it needs a payload carrying origins at three depths, not an example.)
  *
  * - `read`: what a screen loads (a day, a program page, the Programs list).
@@ -184,6 +248,10 @@ const aPrescription = present(
 );
 const aCard = present(heavyADraft.items[0], 'heavy-a-draft has no card');
 const aProgram = present(programsList[0], 'programs-list has no program');
+const aHowTo = present(
+  CATALOG_FIXTURE.map(({ slug }) => catalogHowToOf(CATALOG_FIXTURE, slug)).find(Boolean),
+  'the test library has no movement with instructions',
+);
 
 const A_QUANTITY = { slot: QUANTITY_SLOT.primary, unit: 'lb', value: 25 } as const;
 const aKeptWeight = {
@@ -215,6 +283,9 @@ const AN_OCCURRENCE = {
 } as const;
 const AN_UNTICK = { profilePublicId: A_PROFILE, day: A_DAY, entryPublicId: AN_ENTRY };
 
+const AN_EXCUSAL = fixtureIds.excusal(1);
+const EXCUSED_DAYS = { fromDay: A_DAY, toDay: A_DAY, excusalReason: MOVE_REASON.travel } as const;
+
 export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
   // Reads
   { name: 'dayPlanSchema', schema: dayPlanSchema, class: 'read', example: todayTwoPrograms },
@@ -227,6 +298,25 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
   },
   { name: 'programListSchema', schema: programListSchema, class: 'read', example: programsList },
   { name: 'programViewSchema', schema: programViewSchema, class: 'read', example: familyProgram },
+  // What `GET /programs/items` and `GET /programs/how-to/[optionId]` answer.
+  {
+    name: 'listedItemsSchema',
+    schema: listedItemsSchema,
+    class: 'read',
+    example: {
+      options: [
+        {
+          publicId: AN_ITEM,
+          owner: 'household',
+          name: 'Grip',
+          trackingType: TRACKING_TYPE.check,
+          unitDefault: null,
+          isBodyweight: false,
+        },
+      ],
+    },
+  },
+  { name: 'catalogHowToSchema', schema: catalogHowToSchema, class: 'read', example: aHowTo },
 
   // Inputs
   // Also what the workout editor LOADS. Its `workoutClientId` and `prescriptionClientId` are the
@@ -406,6 +496,55 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     class: 'input',
     example: { name: 'Mat Rats', seenName: HOUSEHOLD_DEFAULT_NAME },
   },
+  // Hiding and restoring named entries. No action takes either yet.
+  {
+    name: 'hideEntriesSchema',
+    schema: hideEntriesSchema,
+    class: 'input',
+    example: { profilePublicId: A_PROFILE, day: A_DAY, entryPublicIds: [AN_ENTRY] },
+  },
+  {
+    name: 'restoreHiddenSchema',
+    schema: restoreHiddenSchema,
+    class: 'input',
+    example: {
+      profilePublicId: A_PROFILE,
+      day: A_DAY,
+      hiddenAt: A_HIDE_TOKEN,
+      entryPublicIds: [AN_ENTRY],
+      keepInsteadOf: fixtureIds.entry(2),
+    },
+  },
+  {
+    name: 'logPracticeSchema',
+    schema: logPracticeSchema,
+    class: 'input',
+    example: {
+      activityKey: ACTIVITY_TYPE_KEYS.wrestling_practice,
+      profileId: A_PROFILE,
+      clientId: A_CLIENT_ID,
+      day: A_DAY,
+      minutes: '90',
+    },
+  },
+  {
+    name: 'editPracticeSchema',
+    schema: editPracticeSchema,
+    class: 'input',
+    example: { profilePublicId: A_PROFILE, entryId: AN_ENTRY, value: '90', seenValue: 60 },
+  },
+  {
+    name: 'clearDaySchema',
+    schema: clearDaySchema,
+    class: 'input',
+    example: { profilePublicId: A_PROFILE, day: A_DAY, confirm: CLEAR_DAY_CONFIRM_WORD },
+  },
+  {
+    name: 'restoreClearSchema',
+    schema: restoreClearSchema,
+    class: 'input',
+    example: { profilePublicId: A_PROFILE, day: A_DAY, hiddenAt: A_HIDE_TOKEN },
+  },
 
   // Results
   {
@@ -467,6 +606,24 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     schema: renameHouseholdResultSchema,
     class: 'result',
     example: { ok: false, reason: 'stale', current: 'Mat Rats' },
+  },
+  {
+    name: 'practiceAmendResultSchema',
+    schema: practiceAmendResultSchema,
+    class: 'result',
+    example: { ok: false, reason: PRACTICE_AMEND_REFUSAL.stale },
+  },
+  {
+    name: 'clearDayResultSchema',
+    schema: clearDayResultSchema,
+    class: 'result',
+    example: { ok: true, count: 3 },
+  },
+  {
+    name: 'restoreClearResultSchema',
+    schema: restoreClearResultSchema,
+    class: 'result',
+    example: { ok: true, restored: 2, keptHidden: 1 },
   },
 
   // Pieces
@@ -613,6 +770,138 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     schema: programRefSchema,
     class: 'piece',
     example: { programPublicId: aProgram.programPublicId, name: aProgram.name },
+  },
+  { name: 'hiddenAtSchema', schema: hiddenAtSchema, class: 'piece', example: A_HIDE_TOKEN },
+  {
+    name: 'hideReasonSchema',
+    schema: hideReasonSchema,
+    class: 'piece',
+    example: HIDE_REASON.clear_day,
+  },
+  {
+    name: 'restoreReasonSchema',
+    schema: restoreReasonSchema,
+    class: 'piece',
+    example: RESTORE_REASON.slot_taken,
+  },
+  {
+    name: 'practiceAmendRefusalSchema',
+    schema: practiceAmendRefusalSchema,
+    class: 'piece',
+    example: PRACTICE_AMEND_REFUSAL.stale,
+  },
+  // One clear, as the day's read and the banner hold it.
+  {
+    name: 'clearEventSchema',
+    schema: clearEventSchema,
+    class: 'piece',
+    example: { hiddenAt: A_HIDE_TOKEN, count: 3 },
+  },
+  {
+    name: 'dayClearRefusalSchema',
+    schema: dayClearRefusalSchema,
+    class: 'piece',
+    example: DAY_CLEAR_REFUSAL.closed_day,
+  },
+  // Beta 1 gate 2, F0 group 1: the streak (`/streak/facts`, `/streak/shapes`).
+  { name: 'dayFactsSchema', schema: dayFactsSchema, class: 'piece', example: dayFactsWorkLeft },
+  {
+    name: 'dayVerdictSchema',
+    schema: dayVerdictSchema,
+    class: 'piece',
+    example: { outcome: 'earned', finality: 'provisional', because: 'all_done' },
+  },
+  {
+    name: 'athleteStreakSchema',
+    schema: athleteStreakSchema,
+    class: 'piece',
+    example: present(streakForOwner.athletes[0], 'streak-for-owner has no athlete'),
+  },
+  { name: 'streakForSchema', schema: streakForSchema, class: 'read', example: streakForOwner },
+  {
+    name: 'streakCalendarSchema',
+    schema: streakCalendarSchema,
+    class: 'read',
+    example: streakCalendarOwner,
+  },
+  {
+    name: 'streakSettingsSchema',
+    schema: streakSettingsSchema,
+    class: 'read',
+    example: streakSettingsOwner,
+  },
+  { name: 'excusalsOfSchema', schema: excusalsOfSchema, class: 'read', example: excusalsOfOne },
+  {
+    name: 'setTrainingZoneSchema',
+    schema: setTrainingZoneSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, zone: 'America/New_York' },
+  },
+  {
+    name: 'setTrainingZoneResultSchema',
+    schema: setTrainingZoneResultSchema,
+    class: 'result',
+    example: SET_TRAINING_ZONE_RESULTS.saved,
+  },
+  {
+    name: 'setStreakPolicySchema',
+    schema: setStreakPolicySchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, profilePublicId: A_PROFILE, policy: 'daily_activity' },
+  },
+  {
+    name: 'setStreakPolicyResultSchema',
+    schema: setStreakPolicyResultSchema,
+    class: 'result',
+    example: SET_STREAK_POLICY_RESULTS.saved,
+  },
+  {
+    name: 'setHideCountersSchema',
+    schema: setHideCountersSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, profilePublicId: A_PROFILE, hidden: true },
+  },
+  {
+    name: 'setHideCountersResultSchema',
+    schema: setHideCountersResultSchema,
+    class: 'result',
+    example: SET_HIDE_COUNTERS_RESULTS.hidden,
+  },
+  {
+    name: 'excuseDaysSchema',
+    schema: excuseDaysSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, profilePublicId: A_PROFILE, ...EXCUSED_DAYS },
+  },
+  {
+    name: 'excuseDaysResultSchema',
+    schema: excuseDaysResultSchema,
+    class: 'result',
+    example: EXCUSE_DAYS_RESULTS.overlaps,
+  },
+  {
+    name: 'changeExcusalSchema',
+    schema: changeExcusalSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, excusalPublicId: AN_EXCUSAL, ...EXCUSED_DAYS },
+  },
+  {
+    name: 'changeExcusalResultSchema',
+    schema: changeExcusalResultSchema,
+    class: 'result',
+    example: CHANGE_EXCUSAL_RESULTS.saved,
+  },
+  {
+    name: 'revokeExcusalSchema',
+    schema: revokeExcusalSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, excusalPublicId: AN_EXCUSAL },
+  },
+  {
+    name: 'revokeExcusalResultSchema',
+    schema: revokeExcusalResultSchema,
+    class: 'result',
+    example: REVOKE_EXCUSAL_RESULTS.revoked,
   },
 ];
 

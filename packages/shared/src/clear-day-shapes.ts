@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { keyBySelf } from './enums';
-import { hiddenAtSchema } from './hide';
+import { DAY_FINAL, hiddenAtSchema } from './hide';
 import { TRANSPORT_REFUSALS } from './program/actions';
 import { rowRetickSchema, type RowRefusal } from './program/day-shapes';
 
@@ -79,6 +79,7 @@ export const restoreClearResultSchema = z.discriminatedUnion('ok', [
     restored: z.number().int().nonnegative(),
     keptHidden: z.number().int().nonnegative(),
     pastLimit: z.number().int().positive().optional(),
+    ...DAY_FINAL,
   }),
   dayClearRefusedSchema,
 ]);
@@ -123,7 +124,7 @@ export type ClearDayInput = z.input<typeof clearDaySchema>;
  * that did what they wanted had failed (the reasoning of Restore all's 0 and 0). No token leaves here.
  */
 export const clearDayResultSchema = z.discriminatedUnion('ok', [
-  z.object({ ok: z.literal(true), count: z.number().int().nonnegative() }),
+  z.object({ ok: z.literal(true), count: z.number().int().nonnegative(), ...DAY_FINAL }),
   dayClearRefusedSchema,
 ]);
 export type ClearDayActionResult = z.infer<typeof clearDayResultSchema>;

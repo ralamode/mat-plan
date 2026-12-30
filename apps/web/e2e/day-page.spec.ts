@@ -459,6 +459,38 @@ test('tomorrow is look-ahead: Coming up, no ✓, no Bodyweight', async ({ page }
   await expect(bodyweightSection(page)).toHaveCount(0);
 });
 
+// The two round trips of a move, on a real page: the card leaves with the re-read, focus lands on the
+// line that says so, and Move back brings the card home, so the day is left as it was. Which day it can
+// go to and what each answer says are proven lower (`move-day-model.test.ts`, the case table).
+test('a workout moves to another day from its card, and Move back brings it home', async ({
+  page,
+}) => {
+  // The seeded week has nothing on a Sunday; a workout ahead is never started, so it can move.
+  const tomorrow = addDays(today(), 1);
+  const day = localWeekday(tomorrow) === 0 ? addDays(tomorrow, 1) : tomorrow;
+  await page.goto(`${SEED_PROFILE_ROUTE}?d=${day}`);
+  await expectHydrated(page);
+  const open = page.getByRole('button', { name: /^Move day: / }).first();
+  const label = (await open.getAttribute('aria-label'))!;
+  const card = page.getByRole('button', { name: label, exact: true });
+  await expect(card).toHaveCount(1);
+  await card.click();
+  const sheet = page.getByRole('dialog');
+  // The days come first in the sheet, the reasons after.
+  await sheet.getByRole('radio').first().check();
+  await sheet.getByRole('button', { name: /^Move to / }).click();
+
+  await expect(sheet).toHaveCount(0);
+  const back = page.getByRole('button', { name: /^Move back to / });
+  await expect(back).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('group').filter({ has: back })).toBeFocused();
+
+  await back.click();
+  await expect(card).toBeVisible();
+  await expect(back).toHaveCount(0);
+});
+
 test('more than the look-ahead ahead renders today', async ({ page }) => {
   await page.goto(`${SEED_PROFILE_ROUTE}?d=${addDays(today(), LOOK_AHEAD_DAYS + 1)}`);
   await expect(dayLineText(page, /^Today ·/)).toBeVisible();

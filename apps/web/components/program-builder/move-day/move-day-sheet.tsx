@@ -43,6 +43,7 @@ import {
   movedText,
   moveLeadText,
   moveSheetTitle,
+  notHereToMoveText,
   notListedYetText,
   nothingToMoveText,
   onlyThisText,
@@ -87,6 +88,8 @@ export type MoveDaySheetProps = {
    * Move back (`moveBackOffer`) and to word its own line (P2b).
    */
   onDone(done: SheetDone): void;
+  /** The sheet closed with nothing to say (Cancel, Escape), once focus is back. */
+  onCancelled?(): void;
 };
 
 /** A success that moved the workout: the request's occurrence, its name and the receipt's days. */
@@ -130,7 +133,7 @@ const TEXT_ROW_CLASS = `text-muted-foreground rounded-lg px-3 py-2 text-sm ${NAM
 /**
  * **Move day** (BETA1-G1 P2a; spec P2, P3; the prototype's `moveSheet`): move one of an athlete's
  * coming workouts to another day this week or next. One component, crossing 1's interface: the
- * program page opens it from an athlete's row with a program's `from`; the day card will open it
+ * program page opens it from an athlete's row with a program's `from`; the day card opens it
  * with one occurrence fixed. The rules are `./move-day-model`; the guide's invariants say which.
  *
  * - **It offers no choice the write is sure to refuse**: such an entry or day is text saying why
@@ -151,6 +154,7 @@ export function MoveDaySheet({
   from,
   moveWorkout,
   onDone,
+  onCancelled,
 }: MoveDaySheetProps) {
   const router = useRouter();
   const ids = useId();
@@ -309,8 +313,8 @@ export function MoveDaySheet({
     focusGroup(lost.group);
   });
 
-  const title = fixed
-    ? moveSheetTitle({ workout: entries[0]?.occurrence.name ?? '' })
+  const title = !('programPublicId' in from)
+    ? moveSheetTitle({ workout: entries[0]?.occurrence.name ?? from.name ?? 'this workout' })
     : moveSheetTitle({ name: athlete.name });
 
   function pickWorkout(key: string) {
@@ -481,6 +485,7 @@ export function MoveDaySheet({
         const done = said.current;
         said.current = null;
         if (done) onDone(done);
+        else onCancelled?.();
       }}
       footer={
         showFooter ? (
@@ -596,8 +601,8 @@ export function MoveDaySheet({
             </fieldset>
           )}
 
-          {fixed && !entries.length ? (
-            <p className={NAME_WRAP_CLASS}>{nothingToMoveText(athlete.name, false)}</p>
+          {!('programPublicId' in from) && !entries.length ? (
+            <p className={NAME_WRAP_CLASS}>{notHereToMoveText(from.name)}</p>
           ) : null}
 
           {picked ? (

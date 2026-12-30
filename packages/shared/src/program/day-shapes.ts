@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { supervisionSchema } from '../catalog/vocabulary';
 import { isoDaySchema } from '../date';
 import { keyBySelf } from '../enums';
-import { hiddenAtSchema } from '../hide';
+import { DAY_FINAL, hiddenAtSchema } from '../hide';
 import {
   movementLabelSchema,
   TRACKING_TYPE,
@@ -712,6 +712,7 @@ export const rowResultSchema = z.discriminatedUnion('ok', [
     values: rowValuesSchema,
     hiddenAt: hiddenAtSchema.optional(),
     applied: z.literal(false).optional(),
+    ...DAY_FINAL,
   }),
   z.object({ ok: z.literal(false), reason: rowRefusalSchema }),
 ]);

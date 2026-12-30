@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/program/move-workout.ts b/packages/db/src/writers/program/move-workout.ts
+index a14bd764e..156229fb6 100644
+--- a/packages/db/src/writers/program/move-workout.ts
++++ b/packages/db/src/writers/program/move-workout.ts
+@@ -81,7 +81,6 @@ export async function moveWorkout(
+       );
+       if (!write) return result;
+       await store(tx, write, { profileId: athleteId, workoutId: workout.id });
+-      await purgeScheduleHistory(tx, [athleteId]);
+       return result;
+     });
+   } catch (error) {
