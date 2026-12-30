@@ -104,6 +104,16 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   shows an extra's amount.
 - **Severity:** low.
 
+### A role change that changed nothing is not remembered (added 2026-12-30, the group shapes' review)
+
+- **What & why it's debt:** `group/shapes.ts` gives a `changeRole` that asks for the role already held no audit row, and
+  that row is where a repeat's `clientId` is known from.
+- **Impact:** none yet, with no writer. Later: an Admin asks for Member on a Member, another Admin then makes them an
+  Admin, and a late copy of the first request makes them a Member again.
+- **Proposed fix:** the slice that builds `changeRole` either sends the role the page showed and refuses when it has
+  changed, or keeps the id of a change that changed nothing.
+- **Severity:** medium, before S7.
+
 ### Small helpers written again in each contract module (added 2026-12-30, the group shapes' review)
 
 - **What & why it's debt:** `APPLIED`, the common refusals and the `TRANSPORT_REFUSALS satisfies` line are in
