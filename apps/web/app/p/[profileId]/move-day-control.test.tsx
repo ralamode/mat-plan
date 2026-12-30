@@ -269,7 +269,12 @@ describe('today’s "Move a missed workout…"', () => {
       firstDueDay: missed.firstDueDay,
       toDay: day,
     });
-    await waitFor(() => expect(document.activeElement!.contains(line)).toBe(true));
+    // Not the page itself, which contains every line.
+    await waitFor(() =>
+      expect(
+        document.activeElement !== document.body && document.activeElement!.contains(line),
+      ).toBe(true),
+    );
   });
 
   it('says a workout is due again today, and what is usually done then', () => {

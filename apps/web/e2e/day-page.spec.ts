@@ -506,6 +506,8 @@ test('🔴 a missed workout can be picked from today at every phone width and at
     await button.click();
     // Its two questions in order: which workout, then which day.
     const which = sheet.getByRole('group', { name: MOVE_SHEET_COPY.missedWhich });
+    // The sheet loads on demand: wait for its list, or "none checked" holds before it is there.
+    await expect(which.getByRole('radio').first()).toBeVisible();
     await expect(which.getByRole('radio', { checked: true })).toHaveCount(0);
     await which.getByRole('radio').first().check();
     await sheet.getByRole('group', { name: MOVE_SHEET_COPY.to }).getByRole('radio').first().check();
