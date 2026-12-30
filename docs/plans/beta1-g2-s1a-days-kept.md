@@ -94,10 +94,9 @@ second step. `lockAthletes` skips archived athletes and refuses when one is miss
   `retry`.
 - **The time.** Assumption 4's fixture, ten athletes each a year behind, owes 3,650 athlete-days: 16 batches (ten of 300, then six of 65)
   and 260 left for the final transaction. A batch of up to 300 athlete-days commits in under 0.5 s on real Postgres, with each table's rows
-  in one multi-row insert, and the whole call, edit included, in under 10 s. A call starts no new batch once 20 s have passed since it began,
-  so ST22's fixture applies in one call with room to spare. A8 times one batch and the catch-up, A9 the save, on CI's Postgres and once on a
+  in one multi-row insert, and the whole call, edit included, in under 10 s. So ST22's fixture applies in one call with room to spare. A8 times one batch and the catch-up, A9 the save, on CI's Postgres and once on a
   preview database through the pooler. If the call misses 10 s, the inserts get faster or Assumption 4 changes; smaller batches would only
-  lengthen it. A batch starts only while the time the call has run plus the measured batch ceiling is under 20 s, and A9 sets the program pages'
+  lengthen it. A batch starts only while the time the call has run plus the slowest batch so far in this call (at least 0.5 s) is under 20 s, and A9 sets the program pages'
   `maxDuration` with a stated margin above that, from the measured times; a source pin holds it.
 - **An edit copies a workout started today before it applies** (the spec's Delta 2, item 10; PG20). Today still asks for what it asked,
   and the edit applies from the next occurrence. The edit copies, never the ✓, so logging today or yesterday still captures nothing, and a
@@ -105,7 +104,7 @@ second step. `lockAthletes` skips archived athletes and refuses when one is miss
   and the edit, reading `started` in a statement after its locks, sees it.
 - **That copy is not the day's copy.** It holds the started occurrence's rows only, with no `day_captures` row, so the day stays owed. When the
   day has ended, its capture inserts the `day_captures` row and the other occurrences with `ON CONFLICT DO NOTHING`, and never updates the
-  copied one. A4's pull request sets the key that lets an occurrence's copy exist before its day's row. Rows are inserted only with
+  copied one. `captured_occurrences` is unique on athlete, day and occurrence and has no foreign key to `day_captures`, so the copy can exist before its day's row, and both inserts use that key. Rows are inserted only with
   their occurrence, so a row the edit added never joins the earlier copy. A12's page and ✓ read that copy for the rest of today.
 - **One day for the whole transaction.** The zone is read once, after the lock, and that day is passed to `bringUpToDate` and to the write. Read twice,
   a zone confirmed between the two would give one save two todays. A race case commits a zone in between.
@@ -316,3 +315,6 @@ P0 0 · P1 1 · P2 1.
 | Correctness | P2       | The early copy's mark named no column, so nothing showed the day's capture only inserts                                                                                                                    | **Folded.** The copy has no `day_captures` row; the day's capture inserts around it with `ON CONFLICT DO NOTHING`        |
 | Database    | P2       | A statement bound does not bound a transaction, so `maxDuration` had no real ceiling                                                                                                                       | **Folded.** A batch starts only if the measured ceiling still fits; `maxDuration` from the measured times, with a margin |
 | Database    | P2       | No source holds an athlete's own time or distance; the reps check holds only where `workout_id` is set                                                                                                     | **Folded.** `captured_quantities` holds the program's; the reps check keeps its condition                                |
+
+**Correctness re-check 2, on `175419c88`.** P0 0 · P1 0 · P2 2. The P1 is closed. Both P2s are folded: one cut-off rule, timed from the
+slowest batch in the call; and the key `captured_occurrences` shares with the day's later capture.
