@@ -184,6 +184,15 @@ describe('the deleted records', () => {
     };
     const read = shapes.deletedRecordsSchema.parse({ ...list, records: [sent] });
     expect(read.records).toEqual([{ ...first, deletedBy: { who: 'left' } }]);
+    // Every key the whole read can ever have: no value, unit or note among them.
+    const keys = schemaPropertyNames(z.toJSONSchema(shapes.deletedRecordsSchema));
+    expect([...keys].sort()).toEqual(
+      (
+        'activity archived at athleteName canRestore count day deletedBy entryPublicId hiddenAt joinedOn ' +
+        'kind name next profilePublicId publicId records restoreUntil role set total unticked weighInName ' +
+        'what who'
+      ).split(' '),
+    );
     // Every key "who" can ever have.
     const [deletedBy] = schemaPropertiesNamed(
       z.toJSONSchema(shapes.deletedRecordsSchema),
@@ -327,6 +336,28 @@ describe('the day read', () => {
     expect(parses(dayPlanSchema, deleted)).toBe(false);
   });
 
+  it('🔴 shows no note on a planned workout with no live set (LT7)', () => {
+    const at = read.workouts.findIndex((one) => one.items.some((i) => i.itemNotes?.length));
+    const noted = read.workouts[at]!;
+    const withWorkout = (one: object) => ({
+      ...read,
+      workouts: read.workouts.map((was, i) => (i === at ? one : was)),
+    });
+    const untick = (keepNotes: boolean) =>
+      noted.items.map(({ itemNotes, ...one }) => ({
+        ...one,
+        ...(keepNotes && { itemNotes }),
+        rows: one.rows.map((row) => ({ ...row, logged: null })),
+      }));
+    const { sessionPublicId: _, ...noSession } = noted;
+    expect(parses(dayPlanSchema, withWorkout(noted))).toBe(true);
+    expect(parses(dayPlanSchema, withWorkout(noSession))).toBe(false);
+    // The session's id alone is not enough: a read that forgot the deleted ones would still send it.
+    expect(parses(dayPlanSchema, withWorkout({ ...noted, items: untick(true) }))).toBe(false);
+    // The premise: without the notes, that same workout is still listed.
+    expect(parses(dayPlanSchema, withWorkout({ ...noSession, items: untick(false) }))).toBe(true);
+  });
+
   it('🔴 keeps a deleted record’s place with no value and not who', () => {
     const common = ['canRestore', 'entryPublicId', 'hiddenAt', 'kind'];
     const keysOf: Record<string, string[]> = {
@@ -351,6 +382,14 @@ describe('the day read', () => {
       const keys = Object.keys(one.kind === 'set' ? { unticked: undefined, ...one } : one);
       expect(keys.sort()).toEqual([...(keysOf[one.kind] ?? [])].sort());
     }
+    // Every key the schema can have, so one added to it fails here, not only one added to the fixture.
+    const [deleted] = schemaPropertiesNamed(
+      z.toJSONSchema(dayPlanSchema, { io: 'input' }),
+      'deleted',
+    );
+    expect([...schemaPropertyNames(deleted)].sort()).toEqual(
+      [...new Set(Object.values(keysOf).flat())].sort(),
+    );
   });
 
   it('shows what is missing on a day a forgotten set can be added to', () => {

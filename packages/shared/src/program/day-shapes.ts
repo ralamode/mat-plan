@@ -585,7 +585,17 @@ export const dayPlanSchema = z.object({
    * athlete came off and is on again has its `order` on a day of the earlier stretch too.
    */
   programs: z.array(programRefSchema.extend({ order: z.number().int().min(0).nullable() })),
-  workouts: z.array(dayWorkoutSchema),
+  workouts: z.array(dayWorkoutSchema).refine(
+    // With no live set the workout's record is deleted, and its notes leave every screen with it (LT7).
+    (workouts) =>
+      workouts.every(
+        ({ sessionPublicId, items }) =>
+          items.every((item) => (item.itemNotes?.length ?? 0) === 0) ||
+          (sessionPublicId !== undefined &&
+            items.some((item) => item.rows.some((row) => row.logged !== null))),
+      ),
+    'a note is on a workout with a live set',
+  ),
   /**
    * The extras logged on this day (K9), in the order they were logged. Produced since chunk 2w
    * 2w8; still optional (chunk 0 plan P2): absent reads as none, so the FAM-1 fixtures keep

@@ -66,6 +66,18 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   test per schema built on it.
 - **Severity:** low.
 
+### What a deleted set or note still shows on a day (added 2026-12-30, the History shapes' privacy review)
+
+- **What & why it's debt:** three gaps. (1) A note on a planned item whose own sets were all deleted, while the workout
+  keeps another, has no screen on a day over seven days old: three docblocks in `program/day-shapes.ts` say an item with
+  no logged row is absent, so nobody could remove the note once the sets are erased. (2) An un-ticked set's numbers stay
+  on its row for seven days where a forgotten set can be added, not two, and no spec line decides that. (3) `PERSON_KEY`
+  in `streak/shapes.test.ts` (#1360) misses `untickedBy`, `clearedBy`, `restoredBy`, `loggedBy` and a membership's id.
+- **Impact:** none yet. No writer stores a note, and no read sends these.
+- **Proposed fix:** before S5 stores a note, list an item with a note and no row, with a fixture. S3b keeps `unticked` to
+  `writable` days or the spec states the exception. F0's groups shapes widen the pattern, `endedBy` allowed by name.
+- **Severity:** medium, before S5.
+
 ### Two reads gate 2's History screens need have no shape yet (added 2026-12-30, the History shapes' review)
 
 - **What & why it's debt:** "Forgot to log something?" lists the last seven days' workouts with sets missing, and

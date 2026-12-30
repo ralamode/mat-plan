@@ -942,7 +942,7 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     while counters are hidden, the group has stopped or the day is untracked. No writer sets it before S1.
 50. 🔴 **A note on an item has one key, `noteWords`, and one address, `itemKey`** (gate 2, D31). Its holders are the day
     read, Last time's detail and the write, listed by name in `streak/shapes.test.ts`. History's card says only that there is one, and
-    Progress and the deleted records hold none. `stale` carries nothing: the page reads the newer note.
+    Progress and the deleted records hold none. The day read refuses a note on a workout with no logged set (LT7). `stale` carries nothing: the page reads the newer note.
 51. **Who deleted a record is in `deletedRecords` alone** (LG7), an owner's read: a role and the day they joined, never
     a login. No value and no note is in it. `sessionPublicId` names a recorded workout, and its holders are listed too.
 
