@@ -668,6 +668,10 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
   'packages/db/src/writers/setup/setup-household.ts': {
     'packages/db/src/writers/setup/index.ts': 're-export',
   },
+  // JOIN-1 PR 2: the join and the decline, through the same barrel.
+  'packages/db/src/writers/setup/join-household.ts': {
+    'packages/db/src/writers/setup/index.ts': 're-export',
+  },
   'packages/db/src/writers/setup/index.ts': { [DB_INDEX]: 'star' },
   'packages/db/src/queries/setup/admission.ts': { [DB_INDEX]: 're-export' },
   // GROUP-1 PR 1: the group's rename, and the read of its name, which the rename also reads.

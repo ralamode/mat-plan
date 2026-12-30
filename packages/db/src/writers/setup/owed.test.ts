@@ -6,7 +6,7 @@ import { describe, it } from 'vitest';
  * plan). Each line is turned into a real test by the PR that proves it, and deleted here in the same
  * PR, so what is left is what has not been proved yet. A to-do list, not skipped tests.
  *
- * JOIN-1 PR 2 proved the join writer's two lines in `scripts/verify/join.ts`, and added its own two.
+ * JOIN-1 PR 2 proved the join writer's two lines in `scripts/verify/join.ts`, and added its own.
  *
  * Granted to the migrations lane by the board (lane/migrations/a13m-setup-owed): only `it.todo`
  * lines live here.
@@ -22,4 +22,8 @@ describe('joining a group: owed by whichever of DEL-1 and JOIN-1 lands second (b
 
 describe('declining an invite: owed by JOIN-1 PR 3, before a screen offers one', () => {
   it.todo('a decline deletes its admission and the invitation at Clerk');
+});
+
+describe('joining a group: owed by the first writer that removes or demotes an adult (MEMBER-1)', () => {
+  it.todo('a join waits for the removal of the admin who sent the invite, then refuses');
 });

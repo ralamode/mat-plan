@@ -142,8 +142,7 @@ export function unusedJoinAdmissionFor(email: string): SQL {
  * (`writers/setup/join-household.ts`).
  *
  * 🔴 **`clock_timestamp()`, never `now()`.** `now()` is when the transaction began, so a join that
- * waited for a cancel or a decline to commit would compare against the earlier time and still succeed
- * (mutation 1241).
+ * began before the invite ended, and reads it after, would still succeed (mutation 1241).
  */
 export function isUsableJoinAdmission(email: string): SQL {
   return and(

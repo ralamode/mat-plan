@@ -34,7 +34,9 @@ import { clientIdSpent } from './setup-household';
  * here: the DAL hands in the verified primary email.
  *
  * **Lock order, for every writer of an invite: the household, then the admission.** The erasure takes
- * the household before it reaches admissions, so the reverse order would deadlock.
+ * the household before it reaches admissions, so the reverse order would deadlock. **A writer that
+ * removes or demotes a member takes the household first too:** a join asks whether the sender is still
+ * an owner, and only that lock makes it wait for the answer.
  */
 
 /** What a join answers: setup's public words, since nothing about an invite has a word of its own. */
@@ -62,8 +64,9 @@ const NOT_LINKED = { ok: false, reason: SETUP_PUBLIC_REFUSAL.not_linked } as con
  *    memberships → the identical first answer. The same `clientId` with another `inviteId` is not one
  *    (mutation 1246).
  * 2. **An adult who already belongs to a group:** the invite's → `existed: true`, nothing written, so
- *    their role is untouched; any other → `in_another_group`. A membership whose household is
- *    soft-deleted counts, because `uq_household_members_clerk_user` still holds it.
+ *    their role is untouched; anything else → `in_another_group`. A membership whose household is
+ *    soft-deleted counts, because `uq_household_members_clerk_user` still holds it. If that household
+ *    is the invite's own, the answer is `in_another_group` too: there is no group left to open.
  *
  * Otherwise `null`. One statement, so one snapshot answers both (`setupAnswerWithoutClerk` has why).
  */
@@ -111,7 +114,9 @@ export async function joinAnswerWithoutClerk(
  * 4. **The household, locked `FOR SHARE`,** which a soft delete and an erasure wait for. ⚠️ Not
  *    `FOR KEY SHARE`: that lets a soft delete through (mutation 1249, a race patch).
  * 5. **The invite, consumed in one conditional statement** that asks {@link isUsableJoinAdmission}
- *    again, under the lock and by the clock. It clears the address and the sender, and keeps
+ *    again, under the lock and by the clock. Postgres asks again after a wait only if the row changed,
+ *    as every cancel does; an invite that simply runs out while an unchanged row is held can still be
+ *    used, late by `LOCK_TIMEOUT` at most. It clears the address and the sender, and keeps
  *    `public_id`, by which a replay knows a join.
  * 6. **The membership,** an owner's, with the ticked statement, in the household step 5 returned. The
  *    request never names a household.
