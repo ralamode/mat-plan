@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button';
 import { PENDING_CLASS } from '@/components/ui/pending-class';
 import { useAttempt } from '@/components/ui/use-attempt';
 import { UndoLine } from '@/components/undo-line';
-import { isNowhere } from '@/lib/a11y/focus-handoff';
 import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
 import type { MovementPickerData } from '@/lib/movements/movement-option';
 import { cn } from '@/lib/utils';
@@ -23,6 +22,7 @@ import type { AddNext, AddStep, Added } from './add-extra-sheet';
 import { athleteNameOf, DAY_COPY, EXTRA_COPY, type RefusalCopy } from './day-copy';
 import { useDay } from './day-context';
 import { extraText } from './extra-values';
+import { SHEET_WAIT_MS, watchForMoveOn } from './load-on-demand';
 import { CARD_CLASS, LOGGED_CARD_CLASS } from './row-parts';
 import { EXTRAS_UNDO_ATTR, UNDO_AT, useExtras } from './use-extras';
 
@@ -176,7 +176,7 @@ export type LoadItems = (signal: AbortSignal) => Promise<MovementPickerData | nu
 const loadSheets = () => import('./add-extra-sheet');
 
 /** How long a tap on Add waits for the items and the sheets before it says they did not load. */
-export const ITEMS_WAIT_MS = 10_000;
+export const ITEMS_WAIT_MS = SHEET_WAIT_MS;
 
 /** What the sheets need: their code, and the items to pick from. */
 type Ready = {
@@ -201,27 +201,6 @@ async function loadAdd(loadItems: LoadItems): Promise<Ready | null> {
   } finally {
     clearTimeout(timer);
   }
-}
-
-/**
- * Watches for the person moving on from `opener`: a tap anywhere else, or focus going anywhere
- * else. Both, because iOS Safari does not focus a tapped button. Returns the answer, and stops.
- */
-function watchForMoveOn(opener: HTMLElement | null): () => boolean {
-  let moved = false;
-  const onTap = (event: Event) => {
-    if (!(event.target instanceof Node && opener?.contains(event.target))) moved = true;
-  };
-  const onFocus = (event: Event) => {
-    if (!isNowhere(event.target instanceof Element ? event.target : null, opener)) moved = true;
-  };
-  document.addEventListener('pointerdown', onTap, true);
-  document.addEventListener('focusin', onFocus, true);
-  return () => {
-    document.removeEventListener('pointerdown', onTap, true);
-    document.removeEventListener('focusin', onFocus, true);
-    return moved;
-  };
 }
 
 /**

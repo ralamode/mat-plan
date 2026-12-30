@@ -1,4 +1,10 @@
-import { HOUSEHOLD_ROLE, newId, SEED_HOUSEHOLD_PUBLIC_ID } from '@mat-plan/shared';
+import {
+  HOUSEHOLD_ROLE,
+  newId,
+  PROFILE_KIND,
+  SEED_HOUSEHOLD_PUBLIC_ID,
+  WEEKDAYS,
+} from '@mat-plan/shared';
 import { DAY_PLAN_FIXTURE_SOURCES } from '@mat-plan/shared/program/fixtures';
 import { eq, isNotNull, sql } from 'drizzle-orm';
 
@@ -171,6 +177,76 @@ export async function storedCounts(
     select (select count(*) from entries)::int as entries,
            (select count(*) from program_assignments)::int as assignments`);
   return result.rows[0]!;
+}
+
+/** One stored row of `workout_moves` (chunk 2w 2w6), as a move case reads it. */
+export type StoredMove = {
+  /** The `clientId` of the move that wrote it (`change_id`). */
+  changeId: string;
+  firstDueDay: string;
+  fromDay: string;
+  toDay: string;
+  reason: string | null;
+  superseded: boolean;
+  /** The `clientId` of the move home that cleared it. */
+  clearedBy: string | null;
+};
+
+/** Every move row of one athlete, dead ones included, in write order. Plain SQL. */
+export async function storedMovesOf(db: PgliteDb, profilePublicId: string): Promise<StoredMove[]> {
+  const result = await db.execute<StoredMove>(sql`
+    select m.change_id as "changeId", m.first_due_day::text as "firstDueDay",
+      m.from_day::text as "fromDay", m.to_day::text as "toDay", m.reason,
+      m.superseded_at is not null as superseded, m.cleared_by_client_id as "clearedBy"
+    from workout_moves m join profiles p on p.id = m.profile_id
+    where p.public_id = ${profilePublicId}
+    order by m.id`);
+  return result.rows;
+}
+
+/**
+ * **A new athlete of the seed household, on one program every weekday since `from`, with nothing
+ * logged** (chunk 2w 2w6): a move case's own, so the days it fills and the workouts it starts are no
+ * other case's. Written directly, as Put on leaves it: Put on itself takes no past day.
+ */
+export async function addCaseAthlete(
+  db: PgliteDb,
+  programPublicId: string,
+  from: string,
+): Promise<string> {
+  assertPglite(db);
+  const [block] = await db
+    .select({ id: schema.programBlocks.id, householdId: schema.programBlocks.householdId })
+    .from(schema.programBlocks)
+    .where(eq(schema.programBlocks.publicId, programPublicId));
+  if (!block?.householdId) throw new Error('addCaseAthlete: no such household program');
+  const publicId = newId();
+  const [profile] = await db
+    .insert(schema.profiles)
+    .values({
+      publicId,
+      name: 'Case Athlete',
+      kind: PROFILE_KIND.kid,
+      householdId: block.householdId,
+    })
+    .returning({ id: schema.profiles.id });
+  const [assignment] = await db
+    .insert(schema.programAssignments)
+    .values({
+      publicId: newId(),
+      profileId: profile!.id,
+      blockId: block.id,
+      idx: 0,
+      activeFrom: from,
+      activeTo: null,
+    })
+    .returning({ id: schema.programAssignments.id });
+  await db
+    .insert(schema.programAssignmentWeekdays)
+    .values(
+      WEEKDAYS.map((weekday) => ({ assignmentId: assignment!.id, weekday, effectiveFrom: from })),
+    );
+  return publicId;
 }
 
 /** How many live households `clerkUserId` is a live member of. */

@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/day/scheduled.ts b/packages/db/src/queries/day/scheduled.ts
+--- a/packages/db/src/queries/day/scheduled.ts
++++ b/packages/db/src/queries/day/scheduled.ts
+@@ -80,7 +80,7 @@
+       ),
+     )
+     .limit(1);
+-  return landing !== undefined;
++  return landing !== undefined && false;
+ }
+ 
+ /**

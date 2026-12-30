@@ -176,6 +176,20 @@ export async function reportAssignMiss(
 }
 
 /**
+ * A Move day (Beta 1 chunk 2w), in the writer's order: the athlete (`lockAthletes`), then the
+ * workout. A workout of this household the athlete is not on is found, so it is not reported.
+ */
+export async function reportMoveMiss(
+  scope: HouseholdScope | null,
+  move: { profilePublicId: string; workoutPublicId: string },
+): Promise<void> {
+  await reportFirstMiss(scope, [
+    ...athleteProbes(scope, [move.profilePublicId]),
+    workoutProbe(scope, move.workoutPublicId),
+  ]);
+}
+
+/**
  * A Program order (FAM-1 step 15c): the athlete alone, the one id `reorderPrograms` answers
  * `not_found` for (`lockAthletes`). A program id the household does not have is the writer's
  * `invalid`, not a miss, so no program is probed. The same probe as Put on's (`athleteProbes`): an
