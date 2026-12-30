@@ -947,7 +947,10 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
         : route.continue(),
     );
     await page.getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM), exact: true }).click();
-    await page.getByText(RENAME_COPY.undoLost, { exact: true }).first().waitFor();
+    await page
+      .getByText(RENAME_COPY.undoLost(OWN_ITEM_FIXED, OWN_ITEM), { exact: true })
+      .first()
+      .waitFor();
     await page
       .getByRole('button', { name: RENAME_COPY.renameFor(OWN_ITEM_FIXED), exact: true })
       .click();
