@@ -238,7 +238,7 @@ describe('Progress', () => {
     expect(heaviest(lb(95), lb(0, 'vest'))).toBe(true);
     expect(heaviest(lb(0))).toBe(false);
     // A sled: its distance beside its weight.
-    expect(heaviest(lb(95), q('primary', 'm', 20))).toBe(true);
+    expect(heaviest(lb(95), q('distance', 'm', 20))).toBe(true);
     expect(heaviest(lb(95), lb(20, 'vest'))).toBe(false);
     expect(heaviest(q('primary', 'kg', 95))).toBe(false);
     const other = (

@@ -50,7 +50,8 @@ export const DELETED_PAGE_SIZE = 50;
  *   workout has no live set.
  * - `started`: the day already has the other version of this workout.
  * - `day_taken`: that day already has a practice. Until its one-a-day index is dropped (S3).
- * - `limit_reached`: that movement already has `MAX_SETS_PER_MOVEMENT` sets there, deleted ones included.
+ * - `limit_reached`: that movement already has `MAX_SETS_PER_MOVEMENT` sets there, deleted ones included. On
+ *   a restore, the day already has `MAX_DAY_EXTRAS` extras.
  * - `changed`: it is not what the sender saw. Nothing was written.
  * - `expired`: its 30 days are over, judged from the day in the token.
  * - `stale`: the note there now is not the one the sender saw. It carries nothing: the page reads the

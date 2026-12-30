@@ -143,7 +143,7 @@ own package subpath and stays out of the barrel.** If that takes PR 4 past about
 answers it, with the edits to `use-row.ts` and `log-row.ts` that needs.
 
 **One helper for results.** `resultOf(success, words, carries)` builds a result schema from its success, its
-refusal words and what each word carries, so the five data-carrying words are written one way. It starts
+refusal words and what each word carries, so the six data-carrying words are written one way. It starts
 in PR 4 with `settled` and `overlaps`.
 
 | Group | Module (`packages/shared/src/`)                          | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |

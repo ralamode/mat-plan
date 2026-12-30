@@ -479,6 +479,11 @@ describe('a private value has one place', () => {
   it('names no sign-in id, address or deleter anywhere, and no save’s id in what is sent back', () => {
     for (const { name, schema, class: schemaClass } of CONTRACT_SCHEMAS) {
       const keys = [...schemaPropertyNames(jsonOf(schema))];
+      // `holdersOf` joins keys into a path, so a key with a `.` or a `[` could pass for another place.
+      expect(
+        keys.filter((key) => !/^\w+$/.test(key)),
+        name,
+      ).toEqual([]);
       expect(
         keys.filter(
           (key) =>

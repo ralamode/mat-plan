@@ -70,7 +70,8 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 - **What & why it's debt:** "Forgot to log something?" lists the last seven days' workouts with sets missing, and
   a cleared day's Restore all says which records did not come back. No read holds the first, and
-  `restoreClearResultSchema` only counts. A day's deleted weigh-ins have no shape either: H9 shows them with Put back. `canAddForgotten` is also accepted on a `writable` day, which its docblock rules out.
+  `restoreClearResultSchema` only counts. A day's deleted weigh-ins have no shape either: H9 shows them with Put back, and
+  needs `canCorrect` on a live one. `canAddForgotten` is also accepted on a `writable` day, which its docblock rules out.
 - **Impact:** none until S3b. Each is an added read or an added key.
   `showsOnlyLogged` reads the flag, but its callers in `queries/day/day-plan.ts` and `program/fixtures/build.ts` pass two
   others, so setting it on the plan alone would drop the unlogged workouts.
@@ -84,7 +85,8 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   reading before it for "From the one before". `program/` reads `ACTIVITIES` from `history/words`, the one import that
   way round. The restore's answers have no maximum, one workout card may be sent twice, and the spec orders a day's
   sets by when they were made while the history cursor orders them by workout. `progress/shapes.ts` is tested from
-  `history/shapes.test.ts`.
+  `history/shapes.test.ts`. Correcting an unplanned set or an activity answers no stored values, unlike
+  `rowResultSchema`. No test holds Last time's `noteWords` to its own type.
 - **Impact:** none yet. No native client exists and nothing sends these.
 - **Proposed fix:** S4 adds the earlier reading and settles the order; S3b moves the activity words to their own
   file and splits the test; the tolerant reader drops a member it does not know before the first native client.
