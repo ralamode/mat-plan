@@ -408,6 +408,9 @@ describe('a private value has one place', () => {
   /** A sign-in's id, a person's address, a membership's id, or who did something. A slice that sends one names it here. */
   const PERSON_KEY =
     /user|login|clerk|actor|auth|session(?!ClientId)|e-?mail|address|By$|member(ship)?(Public)?Id/i;
+  /** Who did something, with a word after it: `deletedById`, `removedByRole`. Not `standby`. */
+  const BY_KEY = /[a-z]By(?![a-z])/;
+  const isPersonKey = (key: string) => PERSON_KEY.test(key) || BY_KEY.test(key);
   const CLIENT_KEYS = ['saveClientId', 'sessionClientId'];
   /** The keys that pattern catches and a schema may have, each with who has it and where. Nothing else may. */
   const HOLDERS: Record<string, Record<string, readonly string[]>> = {
@@ -514,7 +517,7 @@ describe('a private value has one place', () => {
       expect(
         keys.filter(
           (key) =>
-            (PERSON_KEY.test(key) && HOLDERS[key]?.[name] === undefined) ||
+            (isPersonKey(key) && HOLDERS[key]?.[name] === undefined) ||
             (schemaClass !== 'input' && CLIENT_KEYS.includes(key)),
         ),
         name,
@@ -531,7 +534,7 @@ describe('a private value has one place', () => {
       'loggedBy',
       'membershipPublicId',
     ])
-      expect(key).toMatch(PERSON_KEY);
+      expect(isPersonKey(key), key).toBe(true);
   });
 
   const holdersOf = (key: string, schemas: ReadonlyArray<{ name: string; schema: z.ZodType }>) =>

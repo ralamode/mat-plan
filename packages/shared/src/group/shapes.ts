@@ -43,6 +43,7 @@ const inOrder = (adults: readonly Adult[]) =>
   adults.every((one, i) => i === 0 || adults[i - 1]!.joinedOn <= one.joinedOn);
 const hasAnAdmin = (adults: readonly Adult[]) =>
   adults.some((one) => one.role === HOUSEHOLD_ROLE.owner);
+const eachOnce = (ids: readonly string[]) => new Set(ids).size === ids.length;
 const newestFirst = (changes: ReadonlyArray<{ day: string }>) =>
   changes.every((one, i) => i === 0 || changes[i - 1]!.day >= one.day);
 
@@ -92,6 +93,10 @@ export const groupPeopleForOwnerSchema = z
       adults.every((one) => (one.membershipPublicId === yourMembershipPublicId) === !!one.you),
     'the reader’s own id is on their own row and no other',
   )
+  .refine(
+    ({ adults }) => eachOnce(adults.map((one) => one.membershipPublicId)),
+    'a membership is listed once',
+  )
   .refine(({ adults }) => inOrder(adults) && hasAnAdmin(adults), LIST)
   .refine(({ changes }) => newestFirst(changes), NEWEST);
 export type GroupPeopleForOwner = z.infer<typeof groupPeopleForOwnerSchema>;
@@ -101,19 +106,24 @@ export type GroupPeopleForOwner = z.infer<typeof groupPeopleForOwnerSchema>;
 /*
  * What a late repeat answers, the same `clientId` arriving again after something else changed what it
  * wrote. A repeat never answers `confirm_again` or `last_owner`. An id that another group's write used,
- * or that this group used on another membership or athlete, answers `not_found` (ADR 0006).
+ * or that this group used on another membership, athlete or action, answers `not_found` (ADR 0006).
  *
  * - `changeRole` (its id is its audit row's): nothing is written. The first answer again, or, when the role
- *   has been changed since, the role now with `applied: false`. After the audit row is purged the id is
- *   free, and it is a new change.
+ *   has been changed since, the role now with `applied: false`; removed since, `not_found`. After the audit
+ *   row is purged the id is free, and it is a new change. A new id asking for the role already held is `ok`
+ *   with `applied: false`, no audit row and no line for the group.
  * - `removeMember` (the same, and by state): already removed answers the same success.
  * - `leaveHousehold` (by state, on the membership's id): already left answers the same success, so leaving
  *   one group never answers for another.
  * - `askForExport` (its id is on the request, matched with the login and the session): the first answer
- *   again, even once it was used or ran out. "Ask again" sends a new `clientId`.
+ *   again, even once it was used or ran out. From another login or session, or once the request's row is
+ *   purged (the audit row still holds the id), `not_found`. "Ask again" sends a new `clientId`.
  *
  * The caller's role is read first, so someone who has been removed is refused, a repeat or not. The two
  * exceptions are a repeat of leaving, and of making yourself a Member: known first, answered `ok`.
+ *
+ * No word here says that the adult has asked for a deletion that is still open. The slice that builds these
+ * writes adds it if it refuses that (spec § Delta 1, item 25).
  */
 
 const APPLIED = { applied: z.literal(false).optional() };
@@ -136,7 +146,7 @@ export const changeRoleResultSchema = resultOf(
 );
 export type ChangeRoleResult = z.infer<typeof changeRoleResultSchema>;
 
-/** End an adult's membership, and cancel the invites they sent. No athlete's history changes. */
+/** End an adult's membership. No athlete's history changes. Which invites end with it is the writer's to settle. */
 export const removeMemberSchema = z.strictObject(membershipWrite);
 export type RemoveMember = z.infer<typeof removeMemberSchema>;
 export const removeMemberResultSchema = resultOf({}, [...OWNERS, GROUP_REFUSAL.last_owner], {});

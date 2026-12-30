@@ -29,7 +29,10 @@ export const OWNER_ACTIONS = [
 ] as const;
 export type OwnerAction = (typeof OWNER_ACTIONS)[number];
 
-/** The writes that need a recent sign-in: the owners', and leaving a group. Each can answer `confirm_again`. */
+/**
+ * The writes that need a recent sign-in: the owners', and leaving a group. Each can answer `confirm_again`.
+ * Archiving and restoring an athlete need one too, and say it as the page's `confirmAgain`.
+ */
 export const RECENT_SIGN_IN_ACTIONS = [...OWNER_ACTIONS, 'leaveHousehold'] as const;
 
 export const CALLER_WORD = keyBySelf([NOT_OWNER, CONFIRM_AGAIN] as const);

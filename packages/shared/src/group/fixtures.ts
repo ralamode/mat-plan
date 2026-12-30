@@ -19,7 +19,8 @@ const SECOND = fixtureIds.membership(2);
 const THIRD = fixtureIds.membership(3);
 
 const changes: GroupPeopleForOwner['changes'] = [
-  { change: 'made_admin', day: '2026-11-12' },
+  { change: 'made_owner', day: '2026-11-12' },
+  { change: 'made_member', day: '2026-11-12' },
   { change: 'removed', day: '2026-11-03' },
 ];
 

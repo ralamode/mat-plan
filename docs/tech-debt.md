@@ -94,6 +94,15 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   shows an extra's amount.
 - **Severity:** low.
 
+### Small helpers written again in each contract module (added 2026-12-30, the group shapes' review)
+
+- **What & why it's debt:** `APPLIED`, the common refusals and the `TRANSPORT_REFUSALS satisfies` line are in
+  `group/shapes.ts`, `streak/shapes.ts` and `history/writes.ts`; the owners' refusals are in two of them; `refused` is in
+  two fixture files.
+- **Impact:** a transport refusal added later is edited in three places. The `satisfies` line catches a missed one.
+- **Proposed fix:** one shared module beside `result-of.ts`, with the owners' list in `caller-words.ts`.
+- **Severity:** low.
+
 ### What a deleted set or note still shows on a day (added 2026-12-30, the History shapes' privacy review)
 
 - **What & why it's debt:** two gaps. (1) A note on a planned item whose own sets were all deleted, while the workout

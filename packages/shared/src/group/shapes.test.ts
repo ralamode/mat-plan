@@ -45,6 +45,11 @@ describe('the fixtures', () => {
 });
 
 describe('groupPeople', () => {
+  const FORMS = [
+    [ownerForm, owner],
+    [memberForm, member],
+  ] as const;
+
   it('🔴 drops an address, an invite and another adult’s id sent to a Member', () => {
     const sent = {
       ...member,
@@ -66,23 +71,41 @@ describe('groupPeople', () => {
     expect(parses(ownerForm, { ...rest, adults: asMember })).toBe(false);
     const promoted = member.adults.map((one) => (one.you ? { ...one, role: 'owner' } : one));
     expect(parses(memberForm, { ...member, adults: promoted })).toBe(false);
-    expect(parses(memberForm, { ...member, canRemoveMembers: true })).toBe(false);
+    for (const can of ['canChangeRoles', 'canRemoveMembers']) {
+      expect(parses(memberForm, { ...member, [can]: true }), can).toBe(false);
+      expect(parses(ownerForm, { ...owner, [can]: false }), can).toBe(false);
+    }
   });
 
   it('marks the reader once, and on their own row', () => {
-    const everyone = owner.adults.map((one) => ({ ...one, you: true }));
-    const nobody = owner.adults.map(({ you: _, ...one }) => one);
-    for (const adults of [everyone, nobody])
-      expect(parses(ownerForm, { ...owner, adults })).toBe(false);
+    for (const [schema, form] of FORMS) {
+      const everyone = form.adults.map((one) => ({ ...one, you: true }));
+      const nobody = form.adults.map(({ you: _, ...one }) => one);
+      for (const adults of [everyone, nobody])
+        expect(parses(schema, { ...form, adults })).toBe(false);
+    }
     const other = owner.adults[1]!.membershipPublicId;
     expect(parses(ownerForm, { ...owner, yourMembershipPublicId: other })).toBe(false);
+  });
+
+  it('lists a membership once', () => {
+    const [first, second, third] = owner.adults;
+    const twice = [first, second, { ...third, membershipPublicId: second!.membershipPublicId }];
+    expect(parses(ownerForm, { ...owner, adults: twice })).toBe(false);
+  });
+
+  it('takes an invited address only in the shape an invite is sent to', () => {
+    const invites = [{ ...owner.invites[0], invitedAddress: 'not an address' }];
+    expect(parses(ownerForm, { ...owner, invites })).toBe(false);
   });
 
   it('has an Admin, the longest here first, and the newest change first', () => {
     const noAdmin = member.adults.map((one) => ({ ...one, role: 'member' }));
     expect(parses(memberForm, { ...member, adults: noAdmin })).toBe(false);
-    expect(parses(memberForm, { ...member, adults: [...member.adults].reverse() })).toBe(false);
-    expect(parses(memberForm, { ...member, changes: [...member.changes].reverse() })).toBe(false);
+    for (const [schema, form] of FORMS) {
+      expect(parses(schema, { ...form, adults: [...form.adults].reverse() })).toBe(false);
+      expect(parses(schema, { ...form, changes: [...form.changes].reverse() })).toBe(false);
+    }
   });
 });
 
@@ -96,19 +119,21 @@ describe('the writes', () => {
     }
     expect(parses(shapes.changeRoleSchema, { ...input, role: 'member' })).toBe(true);
     expect(parses(shapes.changeRoleSchema, { ...input, role: 'admin' })).toBe(false);
+    expect(parses(shapes.changeRoleSchema, { ...input, role: 'member', by: 'x' })).toBe(false);
+    const ask = { clientId, profilePublicId: membershipPublicId };
+    expect(parses(shapes.askForExportSchema, ask)).toBe(true);
+    expect(parses(shapes.askForExportSchema, { ...ask, by: 'x' })).toBe(false);
   });
 
-  it('answer `last_owner` for a role, a removal and leaving, and `not_owner` never to leaving', () => {
-    const says = (reason: string) =>
-      [
-        shapes.changeRoleResultSchema,
-        shapes.removeMemberResultSchema,
-        shapes.leaveHouseholdResultSchema,
-        shapes.askForExportResultSchema,
-      ].map((schema) => parses(schema, { ok: false, reason }));
-    expect(says('last_owner')).toEqual([true, true, true, false]);
-    expect(says('not_owner')).toEqual([true, true, false, true]);
-    expect(says('confirm_again')).toEqual([true, true, true, true]);
+  it.each([
+    ['changeRole', shapes.changeRoleResultSchema, ['last_owner', 'not_owner']],
+    ['removeMember', shapes.removeMemberResultSchema, ['last_owner', 'not_owner']],
+    ['leaveHousehold', shapes.leaveHouseholdResultSchema, ['last_owner']],
+    ['askForExport', shapes.askForExportResultSchema, ['not_owner']],
+  ] as const)('%s refuses with its own words and no other', (_name, schema, its) => {
+    const every = [...words.GROUP_REFUSALS, 'not_owner', 'confirm_again', 'stale', 'settled'];
+    const said = every.filter((reason) => parses(schema, { ok: false, reason }));
+    expect(said.sort()).toEqual(['confirm_again', 'invalid', 'not_found', 'retry', ...its].sort());
   });
 });
 
@@ -116,18 +141,18 @@ describe('the audit', () => {
   it('🔴 has these columns and no other', () => {
     expect(words.AUDIT_COLUMNS).toEqual({
       id: 'bigint',
-      event: 'AUDIT_EVENTS',
+      event: words.AUDIT_EVENTS,
       event_version: 'smallint',
       operation_id: 'uuid',
-      phase: 'AUDIT_PHASES',
-      outcome: 'AUDIT_OUTCOMES',
-      actor_kind: 'AUDIT_ACTORS',
+      phase: words.AUDIT_PHASES,
+      outcome: words.AUDIT_OUTCOMES,
+      actor_kind: words.AUDIT_ACTORS,
       actor_user_id: 'text',
       household_id: 'bigint',
       profile_id: 'bigint',
-      target_kind: 'AUDIT_TARGETS',
+      target_kind: words.AUDIT_TARGETS,
       target_public_id: 'uuid',
-      created_at: 'timestamptz',
+      created_at: 'timestamp with time zone',
     });
   });
 
@@ -137,7 +162,29 @@ describe('the audit', () => {
     ).toBe(true);
     expect(new Set(words.AUDIT_EVENTS).size).toBe(words.AUDIT_EVENTS.length);
     // What the group is told is read from these rows, by the same names.
-    expect(words.AUDIT_EVENTS).toEqual(expect.arrayContaining([...words.GROUP_CHANGES]));
+    expect(words.GROUP_CHANGES).toEqual(['made_owner', 'made_member', 'removed']);
+  });
+
+  it('🔴 has these events and no other', () => {
+    expect([...words.AUDIT_EVENTS].sort()).toEqual([
+      'athlete_archived',
+      'athlete_restored',
+      'days_excused',
+      'excusal_changed',
+      'excusal_revoked',
+      'export_asked',
+      'export_released',
+      'invite_cancelled',
+      'invite_sent',
+      'joined',
+      'left',
+      'made_member',
+      'made_owner',
+      'removed',
+      'streak_policy_set',
+      'training_zone_set',
+      'verdict_repaired',
+    ]);
   });
 
   it('keeps each clock as the spec has it', () => {
@@ -145,7 +192,8 @@ describe('the audit', () => {
     expect([
       words.EXPORT_REQUEST_MINUTES,
       words.EXPORT_REQUESTS_OPEN_MAX,
+      words.EXPORT_REQUEST_PURGED_AFTER_HOURS,
       words.EXPORT_REQUEST_KEPT_HOURS,
-    ]).toEqual([10, 5, 48]);
+    ]).toEqual([10, 5, 1, 25]);
   });
 });

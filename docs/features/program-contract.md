@@ -956,6 +956,8 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
 52. 🔴 **A group's people are read in two forms, two schemas** (gate 2, § Delta 1, item 20). A Member's has no key for an
     invited address or another adult's membership id, so parsing drops one. `invitedAddress` is in the Admin's form alone,
     and the address of an adult who has joined is in no shape (GR13). `streak/shapes.test.ts` lists each holder by path.
+    A type does not strip a key: the read parses with the form for the role it read in the database, and its database
+    proof plants an invited address and a second adult's id and finds neither in a Member's answer.
     **The audit's columns are `AUDIT_COLUMNS`, a list of names and never a schema**, with no free-form one.
     Archiving and restoring an athlete answer the page's `ActionState`, so `confirm_again` is `confirmAgain` there.
 
