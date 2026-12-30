@@ -661,7 +661,7 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 ## What changed on 29 December 2026
 
 - You can log an **extra**, an exercise that is not in the program, for today. The app stores what
-  you type for it, and it goes out in the export.
+  you type for it, and a distance with the unit you pick, and it goes out in the export.
 - You can remove an extra, today or the day after. Removing hides it; it is deleted only when the
   athlete or the group is.
 - **A day holds at most 70 extras for each athlete.** While it is full, **Undo** and **Restore all**
