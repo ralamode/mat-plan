@@ -198,8 +198,7 @@ The request's id is in the download's address only, never the page's.
 
 **An old tab's link has no id and answers 404** until the page is reloaded. **Going back past PR 12 brings back a download with no confirmation, no single use and no record of it,** so PR 12 is fixed forward. **Decision 6.**
 
-**The purge.** `PURGE-1`'s own job deletes nothing, so PR 11 adds this delete to the purge's scheduled run, on its pinned list. The spec's Assumption 5 has S2 build that run if `PURGE-1` hasn't, but Delta 2 took away S2's nightly job, so the spec's owner settles who builds it. It takes rows more than 24 hours old, so a request is gone within 24 hours plus the time between runs: 48 for a daily run, when every run succeeds.
-The spec says 24 (Delta 1, item 19), and no run frequency meets that exactly. So **the contract owner changes the spec to 48 in F0's PR 10, or this purge takes rows sooner,** since a request is dead after 10 minutes. The notice says the number that is true. No request is stored until this runs in production.
+**The purge.** `PURGE-1`'s own job deletes nothing, so PR 11 adds this delete to the purge's scheduled run, on its pinned list. S3 builds that run, unless `PURGE-1` has (the spec's Delta 3, item 6). **It takes rows more than one hour old,** so a request is gone within 25 hours when every daily run succeeds; a request is dead after 10 minutes anyway. The spec says 25 (Delta 4, item 4), and so does F0's PR 10. The notice says 25. No request is stored until this runs in production.
 
 ### PR 13, and files that other slices add
 
@@ -217,10 +216,10 @@ It has its version in its path. It covers a month with no log, which today's fil
 
 ## Data and privacy
 
-| New                                         | Who sees it          | Kept                        | Erased with                                       |
-| ------------------------------------------- | -------------------- | --------------------------- | ------------------------------------------------- |
-| `export_requests`                           | Nobody               | 24 hours, then the next run | The group, the athlete, the login                 |
-| The report, in a file on the Admin's device | Whoever has the file | Theirs to keep              | Not reachable: the notice says so of any download |
+| New                                         | Who sees it          | Kept             | Erased with                                       |
+| ------------------------------------------- | -------------------- | ---------------- | ------------------------------------------------- |
+| `export_requests`                           | Nobody               | 25 hours at most | The group, the athlete, the login                 |
+| The report, in a file on the Admin's device | Whoever has the file | Theirs to keep   | Not reachable: the notice says so of any download |
 
 **D22: the words come before the storage or the new use.** All of these edits are the privacy lane's to write. The notice is on `main` before the PR that needs it. The inventory changes in that PR, so it never describes what is not there:
 
@@ -267,7 +266,7 @@ It has its version in its path. It covers a month with no log, which today's fil
 | When this lands                          | Check                                                                                                                                                                                                                           |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | F0 PR 8                                  | The list of movements and its search; **that a best carries its whole set, whether it fell short, and what was left out and why**; the kind of an added weight; that a weigh-in's name is a word, not a label                   |
-| F0 PR 10                                 | The ask's result words; the audit's two event names; that a request names its athlete; 24 hours or 48, in both places the spec says 24                                                                                          |
+| F0 PR 10                                 | The ask's result words; the audit's two event names; that a request names its athlete; one hour old on the daily run, 25 hours at most                                                                                          |
 | The signed-off prototype                 | It settles the way in, the first screen (the streak, movements, weigh-ins), the ranges, the words for sets left out and the chart's span. The chart at 320px is checked again when it is built                                  |
 | The export's confirm step, not drawn yet | That it is drawn as a page, with its state after the tap and Ask again                                                                                                                                                          |
 | G1b's 7(b) and chunk 9                   | The basis column's name and words; the new weight slots; whether the export's golden was re-recorded                                                                                                                            |
