@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/writers/ownership.ts b/packages/db/src/writers/ownership.ts
+--- a/packages/db/src/writers/ownership.ts
++++ b/packages/db/src/writers/ownership.ts
+@@ -202,7 +202,6 @@
+   exec: Executor,
+   args: { scope: HouseholdScope; profilePublicId: string },
+ ): Promise<{ id: number; archivedAt: Date | null } | undefined> {
+-  await setLocalLockTimeout(exec);
+   const [profile] = await exec
+     .select({ id: schema.profiles.id, archivedAt: schema.profiles.archivedAt })
+     .from(schema.profiles)

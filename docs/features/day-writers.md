@@ -8,6 +8,7 @@ owns:
   # Beta 1 G1 chunk 2w 2w8: the extras' writes and read.
   - packages/db/scripts/verify/extras.ts
   - packages/db/scripts/concurrency/extras.ts
+  - packages/db/scripts/fill-extras.ts
   # Beta 1 G1 chunk 2w 2w5: a world's moves and weekday periods as rows, for both pages' proofs.
   - packages/db/scripts/verify/move-facts.ts
   # 2w7: a ✓ retried while its set is being changed, on two connections.
@@ -457,12 +458,14 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       for an athlete not on the program at all (K12: one predicate, one code). Un-tick and Change
       still check the week slot only (`isScheduledOn`); until Change days (2w9) every row is all
       seven, so no day can tell them apart.
-    - **The lock domain:** `openProfile`, step 1 of the ✓, un-tick, re-tick, Change and the three extras writes (invariant 39), sets
+    - **The lock domain:** `openProfile`, step 1 of the ✓, un-tick, re-tick, Change and an extra's Remove (invariant 39), sets
       `lock_timeout` and takes the profile row `FOR SHARE`, before any entry lock (profile before
       entries, `clearDay`'s and the erasure's order). A schedule write (`lockAthletes`, `FOR NO KEY
 UPDATE`) and a row write for one athlete never interleave; two row writes don't wait on each
       other's profile lock (on the same entry they still can). ⚠️ The bound covers every later wait in the transaction: a ✓ behind another phone's
       un-tick of the same row now throws 55P03 past `LOCK_TIMEOUT` (5 s) instead of waiting.
+      **Add an extra and its Undo take it `FOR NO KEY UPDATE`** (`openProfileExclusive`, over `lockProfileExclusive`, which Restore all takes too): they count
+      the day's extras before they write, so they wait on every other row write for the athlete, and it on them.
     - `db:verify` proves the read, the ✓'s refusal, Put on's dates and the lock (mode, order and
       timeout, from source). Mutations 1110 to 1118.
 
@@ -521,14 +524,24 @@ same way, except:
     on this day with no session, no prescription and no `kind`. The day's read, the replay, Remove
     and Undo all go through it, so none can reach a program row or a sibling's entry.
     - **The refusal order is the fake's:** athlete, day (today only for Add; today or yesterday for
-      Remove and Undo), replay, item, amount, on a program that day.
+      Remove and Undo), replay, item, amount, on a program that day, room for one more.
+    - 🔴 **An athlete has at most `MAX_DAY_EXTRAS` (70) live extras in a day**, refused as
+      `limit_reached`. Three writes can add one, and each counts with `roomForExtras` under the
+      athlete's exclusive lock: Add, Undo, and Restore all (`restoreClear`, which brings back what fits:
+      [delete-and-restore.md](./delete-and-restore.md)). A new write that puts an extra on a day does
+      the same, or two phones pass the limit together. A replay is answered before the count, so a retry
+      of the 70th is never refused. All three lock through `lockProfileExclusive` (`ownership.ts`), which
+      bounds the wait (mutation 1129). Mutations 1122 to 1125; the locks are pinned from source, and raced
+      on two connections (1126 to 1128), each write against its own kind: against an Add, whose lock is
+      exclusive, a write that had lost its own would still wait.
     - **What a type takes is `extraAmountFits`** (`packages/shared`), which holds a quantity to its
       unit's ceiling as a ✓ is. A distance or a count is in the item's own unit;
       a count whose item has none is in `count`, and **a distance whose item has none takes a plain ✓
       only**. No library item measured by distance has a unit today, so the sheet shows no distance
       field until the maintainer says where the unit comes from (board `feat-extras-1`).
-    - **Two sends of one `clientId` at once** store one extra and both answer it: proved on two
-      connections in `scripts/concurrency/extras.ts` (mutation 1079). The rest is in
+    - **Two sends of one `clientId` at once** store one extra and both answer it: the second waits on
+      the athlete, then is a replay. Sent for two athletes, they meet on the id itself, and the second
+      is `not_found` (mutation 1079). Both are proved on two connections in `scripts/concurrency/extras.ts`. The rest is in
       `verify/extras.ts` (mutations 1071–1075, 1077 and 1078; 1070 fails
       first in `verify/day-plan.ts`, 1076 in `verify/day.ts`'s lock proof).
     - **A removed extra stays hidden** and is not reused by a later Add.

@@ -2,13 +2,23 @@
 
 import { isoDayDiff, MOVE_REASON_LABELS, type DayActions, type DayPlan } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Callout } from '@/components/ui/callout';
 import type { MovementPickerProps } from '@/components/movements/movement-picker';
 import { NAME_WRAP_CLASS, NOTICE_CLASS } from '@/lib/constants';
 import { dayOnPage, deviceToday } from '@/lib/date';
+import { endEarlyTaps } from '@/lib/early-tap';
 import { cn } from '@/lib/utils';
 
 import { type Announcement, nextAnnouncements } from './announcements';
@@ -151,6 +161,8 @@ function DayBody({
   // twice in a row is a new node and is read twice.
   const [said, setSaid] = useState<{ held: Announcement[]; n: number }>({ held: [], n: 0 });
   const closedRef = useRef<HTMLDivElement>(null);
+  // After the rows' own layout effects, which take over the taps already kept (`use-early-input.ts`).
+  useLayoutEffect(endEarlyTaps, []);
 
   // A row's effect depends on these, so each keeps one identity for the life of the day.
   const setRowFailed = useCallback(

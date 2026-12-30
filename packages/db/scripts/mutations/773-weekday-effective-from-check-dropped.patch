@@ -1,0 +1,12 @@
+diff --git a/packages/db/migrations/0039_beta1_g1_1f_effective_from_not_null.sql b/packages/db/migrations/0039_beta1_g1_1f_effective_from_not_null.sql
+index b759a0658..2764e407f 100644
+--- a/packages/db/migrations/0039_beta1_g1_1f_effective_from_not_null.sql
++++ b/packages/db/migrations/0039_beta1_g1_1f_effective_from_not_null.sql
+@@ -40,7 +40,6 @@
+ SET lock_timeout = '2s';--> statement-breakpoint
+ SET statement_timeout = '60s';--> statement-breakpoint
+ LOCK TABLE program_assignment_weekdays IN ACCESS EXCLUSIVE MODE;--> statement-breakpoint
+-ALTER TABLE "program_assignment_weekdays" ADD CONSTRAINT "program_assignment_weekdays_effective_from_not_null" CHECK ("program_assignment_weekdays"."effective_from" is not null) NOT VALID;--> statement-breakpoint
+ DO $$ BEGIN
+   IF (SELECT count(*) FROM program_assignment_weekdays WHERE effective_from IS NULL) > 1000 THEN
+     RAISE EXCEPTION 'weekday backfill exceeds its approved bound of 1000 rows';

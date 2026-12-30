@@ -1493,7 +1493,8 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
     extra is not a program row, and gets its own lookup.
   - **Their own result:** the entry's id, `sets`, `amount`, `unit`, and `hiddenAt` when it is
     hidden. An extra has no `RowValues`.
-  - **What they refuse,** in row words only (`ROW_REFUSALS` gains none):
+  - **What they refuse,** in row words. `ROW_REFUSALS` gained one, `limit_reached`, for the last row
+    _(maintainer, 2026-12-29: an athlete can have at most 70 extras in a day)_:
 
     | Case                                                                                       | Answer          |
     | ------------------------------------------------------------------------------------------ | --------------- |
@@ -1503,6 +1504,7 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
     | An unknown item, another household's, or an entry that isn't this athlete's extra that day | `not_found`     |
     | A `check` item sent with an amount                                                         | `bad_value`     |
     | `addExtra` for an athlete on no program that day                                           | `not_scheduled` |
+    | `addExtra` or `restoreExtra` when the day has 70 extras (`MAX_DAY_EXTRAS`)                 | `limit_reached` |
 
     The not-on-a-program page offers no "Add an extra", as the prototype has it.
 

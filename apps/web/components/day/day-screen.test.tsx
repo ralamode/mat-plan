@@ -594,6 +594,7 @@ describe('inline refusals', () => {
       program_changed: true,
       not_found: true,
       slot_taken: true,
+      limit_reached: true,
       retry: false,
       own_hidden: false,
     };

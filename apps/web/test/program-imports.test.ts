@@ -176,6 +176,8 @@ const OVERRIDES: Record<string, readonly string[]> = {
   liveTemplateBlockIn: [],
   // PRIV-3 3-i: the erasure's resolve (live or hidden). The app resolves with `isLiveProfile`.
   athleteInHousehold: [],
+  // Holds its lock only inside a transaction, so on the app's bare `db` it would guard nothing.
+  lockProfileExclusive: [],
   // Chunk 2w 2w1: the setup writer and D8's point read are the setup DAL's alone. The writer's own
   // use of the predicate (`isEligibleCreateAdmission`) is not published, so it stays in the package.
   setupAnswerWithoutClerk: [SETUP_DAL],
@@ -647,6 +649,9 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
     [`${LP_Q}program-list.ts`]: 'static',
     [`${LP_Q}program-view.ts`]: 'static',
     [`${LP_Q}workout.ts`]: 'static',
+    // lockProfileExclusive: Add an extra and its Undo, and Restore all.
+    'packages/db/src/writers/day/row-steps.ts': 'static',
+    'packages/db/src/writers/hide.ts': 'static',
     [`${LP_W}assign.ts`]: 'static',
     [`${LP_W}copy-workout.ts`]: 'static',
     [`${LP_W}create-program.ts`]: 'static',

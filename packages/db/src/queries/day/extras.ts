@@ -2,13 +2,14 @@ import {
   extraAmountFits,
   extraUnit,
   HIDE_REASON,
+  MAX_DAY_EXTRAS,
   type QuantitySlot,
   TRACKING_TYPE,
   TRACKING_TYPE_FIELDS,
   type TrackingType,
   type Unit,
 } from '@mat-plan/shared';
-import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, isNotNull, isNull } from 'drizzle-orm';
 
 import { schema } from '../../client';
 import type { Executor } from '../../writers/executor';
@@ -118,6 +119,22 @@ export async function readExtras(
     clearedWithDay: r.hideReason === HIDE_REASON.clear_day,
     ...extraValuesOf(sets.filter((s) => s.entryId === r.id)),
   }));
+}
+
+/**
+ * **How many more extras the day takes** (`MAX_DAY_EXTRAS` less the live ones; never below 0). The
+ * caller holds the athlete's exclusive lock, or the answer can be stale before it writes.
+ */
+export async function roomForExtras(
+  exec: Executor,
+  profileId: number,
+  day: string,
+): Promise<number> {
+  const [{ live }] = await exec
+    .select({ live: count() })
+    .from(schema.entries)
+    .where(and(extraOf(profileId, day), isNull(schema.entries.deletedAt)));
+  return Math.max(0, MAX_DAY_EXTRAS - live);
 }
 
 // ── The write rule ───────────────────────────────────────────────────────────────────────────────

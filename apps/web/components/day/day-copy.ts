@@ -1,6 +1,7 @@
 import {
   addDays,
   localWeekday,
+  MAX_DAY_EXTRAS,
   ROW_REFUSAL,
   type DayPlan,
   type RowRefusal,
@@ -438,6 +439,8 @@ export function refusalCopy(reason: RowRefusal, write: RowWriteKind): RefusalCop
       return { message: NOT_FOUND_COPY, reload: true };
     case ROW_REFUSAL.program_changed:
     case ROW_REFUSAL.slot_taken:
+    // An extra's word, worded by `extraRefusalCopy` and `extraNotDone`; no row write answers it.
+    case ROW_REFUSAL.limit_reached:
       return { message: STALE, reload: true };
   }
 }
@@ -464,6 +467,10 @@ export const EXTRA_COPY = {
   /** A plain ✓ extra, in place of "3 × 15". */
   plain: 'Done',
   add: DAY_COPY.addExtra,
+  /** The day has `MAX_DAY_EXTRAS`: under "+ Add an extra", and what a tap on it says. */
+  full: `No room for another extra: a day holds at most ${MAX_DAY_EXTRAS}. Remove one first.`,
+  /** `limit_reached` in the open sheet, whose page listed fewer. */
+  fullInSheet: `Not added: a day holds at most ${MAX_DAY_EXTRAS} extras. Close this and remove one first.`,
   title: 'Add an extra',
   sub: (name: string, date: string) => `${name} · today, ${date}`,
   changeItem: 'Change item',
@@ -521,6 +528,15 @@ export const EXTRA_COPY = {
     remove: (item: string) => `${item} wasn’t removed.`,
     restore: (item: string) => `${item} isn’t back yet.`,
   },
+  /** `limit_reached`, said on the page. An Undo names the way back only where Add is offered. */
+  notDoneFull: {
+    add: (item: string) =>
+      `${item} wasn’t added: a day holds at most ${MAX_DAY_EXTRAS} extras. Remove one, then add it again.`,
+    restore: (item: string, canAdd: boolean) =>
+      `${item} isn’t back: a day holds at most ${MAX_DAY_EXTRAS} extras.${
+        canAdd ? ' To have it back, remove another, then add it again.' : ''
+      }`,
+  },
   tryAgain: {
     connection: 'Check your connection and try again.',
     wait: 'Wait a moment and try again.',
@@ -537,6 +553,9 @@ export function extraRefusalCopy(reason: RowRefusal, athlete: string): RefusalCo
   if (reason === ROW_REFUSAL.not_scheduled) {
     return { message: EXTRA_COPY.notOnProgram(athlete), reload: true };
   }
+  if (reason === ROW_REFUSAL.limit_reached) {
+    return { message: EXTRA_COPY.fullInSheet, reload: false };
+  }
   return refusalCopy(reason, 'tick');
 }
 
@@ -551,7 +570,12 @@ export function extraNotDone(
   write: ExtraWrite,
   item: string,
   why: { reason: RowRefusal; dropped: boolean },
+  canAdd = true,
 ): RefusalCopy {
+  if (why.reason === ROW_REFUSAL.limit_reached && write !== 'remove') {
+    // No Reload: the refused write has already read the day again.
+    return { message: EXTRA_COPY.notDoneFull[write](item, canAdd), reload: false };
+  }
   const again = why.reason === ROW_REFUSAL.retry || why.reason === ROW_REFUSAL.own_hidden;
   const next = why.dropped ? 'connection' : again ? 'wait' : 'reload';
   return {
