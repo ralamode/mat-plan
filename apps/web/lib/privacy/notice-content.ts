@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-30. This is a beta."
+            "text": "Last updated: 2026-12-31. This is a beta."
           }
         ]
       }
@@ -371,7 +371,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " is an exercise you add to today that is not in the athlete's program. The app stores the movement and,\nif you enter them, how many sets and the reps, time or count, and no weight. The app also records\nthat the reps, time or count was typed."
+              "text": " is an exercise you add to today that is not in the athlete's program. The app stores the movement and,\nif you enter them, how many sets and the reps, time, distance or count, and no weight. A distance is stored with the\nunit you pick. The app also records that the reps, time, distance or count was typed."
             }
           ]
         }
@@ -4099,7 +4099,33 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against removing an adult from a group: a short record of the removal and the emails about it are kept, for the times in \"How long we keep it\".\n"
+        "text": " re-reviewed against removing an adult from a group: a short record of the removal and the emails about it are kept, for the times in \"How long we keep it\". The script that removes an adult is not built yet, and no such record is written until it is.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "2026-12-30:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " an extra can now record a distance, with the unit you pick.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "2026-12-31:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against removing an adult from a group: a short record of the removal and the emails about it are kept, for the times in \"How long we keep it\". The script that removes an adult is now built.\n"
       },
       {
         "k": "strong",
@@ -4166,7 +4192,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "What changed on 30 December 2026"
+        "text": "What changed on 31 December 2026"
       }
     ]
   },
@@ -4205,6 +4231,60 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": " for 7 days and 6 hours,\nor longer in the cases \"How long we keep it\" gives, and the emails about it until that record is deleted. \"How long we keep it\" says what the record holds."
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 30 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "When an adult is removed from a group, we will keep a short record of it"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " for 7 days and 6 hours,\nand the emails about it until that record is deleted. \"How long we keep it\" says what the record holds."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "An extra can now record a distance."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " It is stored with the unit you pick, and it goes out in the\nexport."
             }
           ]
         }

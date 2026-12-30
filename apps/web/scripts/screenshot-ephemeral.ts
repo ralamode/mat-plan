@@ -442,6 +442,9 @@ const STATES = {
   // `sheet-` state, so a viewport shot); and the first extra removed, Undo as the list's last item.
   // Interaction-only: both exist only after taps on the preview's in-memory fake.
   'sheet-add-extra': null,
+  // The same sheet for an item measured by distance: a number and its unit, and the number alone, refused.
+  'sheet-add-distance': null,
+  'sheet-add-distance-no-unit': null,
   'day-extra-undo': null,
   // The limit of 70 extras a day, on the seeded athlete's Today: a full day (the line under "+ Add an
   // extra"); an Undo refused for want of room (seeded three past the limit, so the one each width removes
@@ -524,6 +527,8 @@ const STATES = {
   // sheet with a day picked, then the day's line with Move back (see INTERACTIONS).
   'sheet-day-move': null,
   'day-move-line': null,
+  // Beta 1 P3 — "Move a missed workout…" on today's page, its sheet with both picks made.
+  'sheet-missed-workout': null,
   // Beta 1 O-8 — the starter screen after a tap when the household already has a copy, on the
   // preview route (`fixture=starter-existed`): "Open your copy" in the button's place (see INTERACTIONS).
   'starter-have-copy': null,
@@ -820,6 +825,19 @@ async function holdLastSetTick(page: Page, state = 'day-set-saving') {
   return last;
 }
 
+/** "Add an extra", its details open on an item measured by distance, 2.5 typed and no unit picked. */
+async function openDistanceExtra(page: Page) {
+  await page.getByRole('button', { name: EXTRA_COPY.add, exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: EXTRA_COPY.title });
+  await dialog.getByRole('searchbox').fill('Sprints');
+  await dialog
+    .getByRole('button', { name: /^Sprints\b/ })
+    .first()
+    .click();
+  await dialog.getByLabel(EXTRA_COPY.distance).fill('2.5');
+  return dialog;
+}
+
 const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = {
   'items-form': async (page) => {
     await openRename(page);
@@ -1037,6 +1055,14 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const dialog = await pickCardMove(page);
     await dialog.getByRole('button', { name: /^Move to/ }).click();
     await page.getByRole('button', { name: /^Move back to / }).waitFor();
+  },
+  /** Beta 1 P3 — from `/p/<seed-id>`: what was missed, the first picked, and a day. */
+  'sheet-missed-workout': async (page) => {
+    await page.getByRole('button', { name: DAY_COPY.missedMove.open, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    for (const group of [MOVE_SHEET_COPY.missedWhich, MOVE_SHEET_COPY.to])
+      await dialog.getByRole('group', { name: group }).getByRole('radio').first().check();
   },
   /** Beta 1 O-8 — from `/design/program?screen=starter&fixture=starter-existed`: tap the copy button. */
   'starter-have-copy': async (page) => {
@@ -1349,6 +1375,15 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await dialog.getByRole('searchbox').fill(item);
     await dialog.getByRole('button', { name: item }).first().click();
     await dialog.getByRole('heading', { level: 3, name: item }).waitFor();
+  },
+  'sheet-add-distance': async (page) => {
+    const dialog = await openDistanceExtra(page);
+    await dialog.getByLabel(EXTRA_COPY.unit, { exact: true }).selectOption('mi');
+  },
+  'sheet-add-distance-no-unit': async (page) => {
+    const dialog = await openDistanceExtra(page);
+    await dialog.getByRole('button', { name: EXTRA_COPY.submit, exact: true }).click();
+    await dialog.getByText(EXTRA_COPY.err.unit, { exact: true }).first().waitFor();
   },
   'day-extra-undo': async (page) => {
     const extras = page.getByRole('region', { name: EXTRA_COPY.heading });

@@ -13,7 +13,7 @@ only way a notice about minors' health data is worth anything.
 > passes the action until 2w11.** Nothing reads the slug back to a person (§4) and no export has it
 > (§6). ✅ **The notice says so since 2026-12-29**: a ready-made program can be copied in, and the app keeps
 > which program is that copy.
-> 🔴 **§7, §8 and the notice re-read 2026-12-30 for removing an adult from a group** (`MEMBER-1` PR 1).
+> 🔴 **§7, §8 and the notice re-read 2026-12-31 for removing an adult from a group** (`MEMBER-1` PRs 1 and 2).
 > Since PR 2 the ledger may hold a `member` entry, and the mailbox the
 > emails about a removal; the notice has a row for the first and a phrase for the second _(the
 > maintainer approved both)_. ⏳ **Owed by `MEMBER-1` PR 4:** the entry's list of cancelled requests.
@@ -1047,8 +1047,9 @@ check-ins file; the rest come only with the full copy on request, as the notice 
 **Extras** (Beta 1 G1 chunk 2w 2w8): an exercise done outside the program is an ordinary `entries`
 row with its `entry_sets` and `entry_set_quantities`, holding no program item and no session. No new
 column, reader or recipient: it is read on the athlete's own day, erased with the athlete or the
-household, and exported in the month's strength log with no workout name. Each of its numbers stores
-the origin `typed`, so extras are a third writer of origins beside the ✓ and Change. **A removed
+household, and exported in the month's strength log with no workout name. A
+distance is stored with the unit the person picks (`entries.unit`, `entry_set_quantities.unit`). Each of its numbers stores
+the origin `typed`, which describes the number and not the unit, so extras are a third writer of origins beside the ✓ and Change. **A removed
 extra is hidden, not erased:** the page offers Undo for the last one removed, until
 the next Remove, an Add answered with its sheet open, or the page is left, and no screen lists a hidden one (the server would
 take it back only while its day is today or yesterday and lists fewer than 70 extras:
@@ -1059,7 +1060,7 @@ from a read of their own, `GET /programs/items`: the household's own items and t
 the builder's picker already shows the same members, never cached and nothing logged. **The notice
 says so since 2026-12-29:** what an extra stores, that the app records its reps, time or count was
 typed, that Remove hides one, with a short Undo, and that a day already listing 70 extras takes none
-back.
+back; and since 2026-12-30, that an extra can hold a distance, stored with the unit picked.
 
 ### 1b. Reference data (no personal content)
 

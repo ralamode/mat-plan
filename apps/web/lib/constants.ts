@@ -1082,6 +1082,17 @@ export const DAY_NAV_LABEL = 'Change day';
  * technical; keep it plain.
  */
 export const CLOSED_DAY_NOTICE = 'Past days are locked. Today and yesterday stay open.';
+/**
+ * Today's page's way to a workout missed on an earlier day (P3), as spoken inside a sentence; the
+ * button adds its ellipsis (`MISSED_WORKOUT_BUTTON`). The notice below names it.
+ */
+export const MISSED_WORKOUT_NAME = 'Move a missed workout';
+export const MISSED_WORKOUT_BUTTON = `${MISSED_WORKOUT_NAME}…`;
+/**
+ * Its second line while the day is in a missed workout's window. It does not say one was missed, nor
+ * that the button is there: a workout due every day has no day to move to, and is not offered.
+ */
+export const MISSED_ON_TODAY_NOTICE = `Some missed workouts can still be moved: look for “${MISSED_WORKOUT_BUTTON}” on today’s page.`;
 
 /** The pending label on every Save button (amend islands and the routine editor). */
 export const SAVING_LABEL = 'Saving…';

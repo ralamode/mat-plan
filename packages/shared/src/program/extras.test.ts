@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import { SUPERVISION_KIND } from '../catalog/vocabulary';
-import { TRACKING_TYPE, TRACKING_TYPES } from '../movements';
+import { TRACKING_TYPE, TRACKING_TYPES, type TrackingType } from '../movements';
 import { QUANTITY_SLOT } from '../quantity-slots';
 import { EXAMPLE } from '../test-support/contract-schemas';
-import { MAX_REPS_PER_SET, quantityCeiling, type Unit } from '../units';
+import {
+  LENGTH_UNITS,
+  type LengthUnit,
+  MAX_REPS_PER_SET,
+  quantityCeiling,
+  type Unit,
+} from '../units';
 import { PROGRAM_REFUSAL, TRANSPORT_REFUSALS, type TransportRefusal } from './actions';
 import {
   dayExtraSchema,
   extraAmountFits,
+  extraTakesUnit,
   extraUnit,
   ROW_REFUSALS,
   rowResultSchema,
@@ -46,25 +53,37 @@ const anUntick = { profilePublicId: A_PROFILE, day: A_DAY, entryPublicId: AN_ENT
 const anExtraSuccess = { ok: true, entryPublicId: AN_ENTRY, sets: 3, amount: 10, unit: null };
 
 describe('extraAmountFits: which numbers an extra of each type takes (dayExtraSchema’s table)', () => {
-  /** Per type: the item's unit, a decimal, two sets, and the most one set takes. */
+  /** Per type: the unit sent and the one stored, a decimal, two sets, and the most one set takes. */
   const TABLE = {
-    check: { unit: null, decimal: false, twoSets: false, most: null },
-    reps: { unit: null, decimal: false, twoSets: true, most: MAX_REPS_PER_SET },
-    weight_reps: { unit: 'lb', decimal: false, twoSets: true, most: MAX_REPS_PER_SET },
-    time_sets: { unit: 'sec', decimal: true, twoSets: true, most: quantityCeiling('sec')! },
-    distance: { unit: 'mi', decimal: true, twoSets: true, most: quantityCeiling('mi')! },
+    check: { stored: null, decimal: false, twoSets: false, most: null },
+    reps: { stored: null, decimal: false, twoSets: true, most: MAX_REPS_PER_SET },
+    weight_reps: { stored: null, decimal: false, twoSets: true, most: MAX_REPS_PER_SET },
+    time_sets: { stored: 'sec', decimal: true, twoSets: true, most: quantityCeiling('sec')! },
+    distance: {
+      unit: 'mi',
+      stored: 'mi',
+      decimal: true,
+      twoSets: true,
+      most: quantityCeiling('mi')!,
+    },
     // An extra's duration is in seconds, whatever unit the item logs in.
-    duration: { unit: 'min', decimal: true, twoSets: false, most: quantityCeiling('sec')! },
-    count: { unit: 'count', decimal: false, twoSets: false, most: quantityCeiling('count')! },
+    duration: { stored: 'sec', decimal: true, twoSets: false, most: quantityCeiling('sec')! },
+    count: { stored: 'count', decimal: false, twoSets: false, most: quantityCeiling('count')! },
   } satisfies Record<
-    (typeof TRACKING_TYPES)[number],
-    { unit: Unit | null; decimal: boolean; twoSets: boolean; most: number | null }
+    TrackingType,
+    {
+      unit?: LengthUnit;
+      stored: Unit | null;
+      decimal: boolean;
+      twoSets: boolean;
+      most: number | null;
+    }
   >;
 
   it.each(TRACKING_TYPES)('%s', (type) => {
-    const { unit, decimal, twoSets, most } = TABLE[type];
-    const fits = (sets: number, amount: number) =>
-      extraAmountFits({ trackingType: type, unit }, sets, amount);
+    const row: { unit?: LengthUnit } & (typeof TABLE)[TrackingType] = TABLE[type];
+    const { unit, stored, decimal, twoSets, most } = row;
+    const fits = (sets: number, amount: number) => extraAmountFits(type, { sets, amount, unit });
     expect(fits(1, 12)).toBe(most !== null);
     expect(fits(1, 12.5)).toBe(decimal);
     expect(fits(1, 12.125)).toBe(decimal);
@@ -76,13 +95,22 @@ describe('extraAmountFits: which numbers an extra of each type takes (dayExtraSc
     // No type takes zero, a negative, or more decimals than the column keeps (0.0004 is stored as 0).
     for (const amount of [0, -1, 0.0004, 1.0005])
       expect(fits(1, amount), String(amount)).toBe(false);
+    // The unit the other way round: a distance with none, any other type with one.
+    const wrong = unit === undefined ? ('mi' as const) : undefined;
+    expect(extraAmountFits(type, { sets: 1, amount: 12, unit: wrong })).toBe(false);
+    expect(extraTakesUnit(type)).toBe(unit !== undefined);
+    expect(extraUnit(type, unit)).toBe(stored);
   });
 
-  it('an item with no unit: a distance takes no amount, a count is counted in `count`', () => {
-    expect(extraAmountFits({ trackingType: 'distance', unit: null }, 1, 12)).toBe(false);
-    expect(extraAmountFits({ trackingType: 'count', unit: null }, 1, 12)).toBe(true);
-    expect(extraUnit({ trackingType: 'count', unit: null })).toBe('count');
-    expect(extraUnit({ trackingType: 'distance', unit: null })).toBeNull();
+  it('a distance sent with no unit has none, and is not given one', () => {
+    expect(extraUnit('distance', undefined)).toBeNull();
+    expect(extraAmountFits('distance', { sets: 1, amount: 12 })).toBe(false);
+  });
+
+  it.each(LENGTH_UNITS)('a distance in %s is held to that unit’s most', (unit) => {
+    const amount = quantityCeiling(unit)!;
+    expect(extraAmountFits('distance', { sets: 1, amount, unit })).toBe(true);
+    expect(extraAmountFits('distance', { sets: 1, amount: amount + 1, unit })).toBe(false);
   });
 });
 
@@ -92,6 +120,15 @@ describe('addExtra', () => {
     expect(addExtraSchema.safeParse({ ...anExtra, sets: 3, amount: 10 }).success).toBe(true);
     expect(addExtraSchema.safeParse({ ...anExtra, sets: 3 }).success).toBe(false);
     expect(addExtraSchema.safeParse({ ...anExtra, amount: 10 }).success).toBe(false);
+  });
+
+  it('takes a length unit with an amount, and refuses any other unit or one alone', () => {
+    const sent = { ...anExtra, sets: 1, amount: 2 };
+    for (const unit of LENGTH_UNITS)
+      expect(addExtraSchema.parse({ ...sent, unit })).toEqual({ ...sent, unit });
+    for (const unit of ['lb', 'sec', 'count', 'km', null])
+      expect(addExtraSchema.safeParse({ ...sent, unit }).success, String(unit)).toBe(false);
+    expect(addExtraSchema.safeParse({ ...anExtra, unit: 'mi' }).success).toBe(false);
   });
 
   it('bounds the amount as any stored quantity, and sets as any set number', () => {
