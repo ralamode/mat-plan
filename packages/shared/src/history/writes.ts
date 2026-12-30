@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { isoDaySchema } from '../date';
 import { DAY_FINAL, hiddenAtSchema } from '../hide';
 import { TRANSPORT_REFUSALS } from '../program/actions';
-import { SETS_WITH_AMOUNT } from '../program/day-shapes';
+import { SETS_WITH_AMOUNT, UNIT_WITH_AMOUNT } from '../program/day-shapes';
 import {
   activityMinutesSchema,
   lowerCaseUuidSchema,
@@ -14,6 +14,7 @@ import {
   workoutNameSchema,
 } from '../program/pieces';
 import { resultOf } from '../result-of';
+import { LENGTH_UNITS } from '../units';
 import { ACTIVITIES, activityMinutesFit, FORGOTTEN_SETS_MAX, HISTORY_REFUSAL } from './words';
 
 /**
@@ -168,6 +169,8 @@ export type LogActivityResult = z.infer<typeof logActivityResultSchema>;
 /**
  * Correct a set outside a program, on a day of any age: an unplanned set's `values`, every number its
  * type has, or an extra's `sets` and `amount`, both `null` for a plain ✓. The writer reads which it is.
+ * An extra's distance comes with its `unit`, as `addExtraSchema` sends it, so a wrong unit can be put
+ * right; every other type has none to send (`extraAmountFits`, which answers `bad_value`).
  */
 export const amendUnplannedSetSchema = z.union([
   z.strictObject({ ...athleteWrite, entryPublicId: lowerCaseUuidSchema, values: rowValuesSchema }),
@@ -177,8 +180,10 @@ export const amendUnplannedSetSchema = z.union([
       entryPublicId: lowerCaseUuidSchema,
       sets: setNumberSchema.nullable(),
       amount: quantityValueSchema.positive().nullable(),
+      unit: z.enum(LENGTH_UNITS).optional(),
     })
-    .refine(SETS_WITH_AMOUNT.check, { message: SETS_WITH_AMOUNT.message }),
+    .refine(SETS_WITH_AMOUNT.check, { message: SETS_WITH_AMOUNT.message })
+    .refine(UNIT_WITH_AMOUNT.check, { message: UNIT_WITH_AMOUNT.message }),
 ]);
 export type AmendUnplannedSet = z.infer<typeof amendUnplannedSetSchema>;
 const amended = { entryPublicId: lowerCaseUuidSchema, ...DAY_FINAL };

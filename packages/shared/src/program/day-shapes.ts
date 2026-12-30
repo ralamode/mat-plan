@@ -238,10 +238,10 @@ export const SETS_WITH_AMOUNT = {
   message: 'an extra has both sets and an amount, or neither',
 };
 
-/** A unit is an amount's, so it is never sent without one (`addExtraSchema`). */
+/** A unit is an amount's, so it is never sent without one (`addExtraSchema`, and an extra's correction). */
 export const UNIT_WITH_AMOUNT = {
-  check: (extra: { amount?: number; unit?: LengthUnit }) =>
-    extra.unit === undefined || extra.amount !== undefined,
+  check: (extra: { amount?: number | null; unit?: LengthUnit }) =>
+    extra.unit === undefined || extra.amount != null,
   message: 'a unit comes with an amount',
 };
 

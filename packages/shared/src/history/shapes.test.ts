@@ -508,6 +508,15 @@ describe('the writes', () => {
     expect(read({})).toBe(false);
   });
 
+  it('corrects an extra distance with its unit, and sends no unit without an amount', () => {
+    const read = (change: object) =>
+      parses(writes.amendUnplannedSetSchema, { ...ids, entryPublicId: entry, ...change });
+    expect(read({ sets: 1, amount: 2.5, unit: 'mi' })).toBe(true);
+    expect(read({ sets: 1, amount: 2.5, unit: 'lb' })).toBe(false);
+    expect(read({ sets: null, amount: null, unit: 'mi' })).toBe(false);
+    expect(read({ values, unit: 'mi' })).toBe(false);
+  });
+
   it('takes a note of one line, and the version it saw even when there was none', () => {
     const note = { ...ids, sessionPublicId: entry, itemKey: item };
     const save = (noteWords: string, seenVersion: string | null | undefined = null) =>

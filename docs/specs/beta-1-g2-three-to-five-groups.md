@@ -1350,7 +1350,8 @@ place. **Where the rest and the text above disagree, this wins.**
 12. **The item note is online only in G2.** No time is taken from the phone. A save never replaces words its
     sender has not seen: it answers `stale` (§ Writes, D31). The version is the note's own saved time, in the form item 5's
     `editVersion` has, and never the save id. The group's pages receive it and do not show it.
-13. **Corrections that had no home.** `amendUnplannedSet` corrects a set outside a program, an extra included;
+13. **Corrections that had no home.** `amendUnplannedSet` corrects a set outside a program, an extra included,
+    whose distance is sent with its unit;
     `amendActivity` corrects an activity. Deleting and restoring are `hideEntriesSchema` and
     `restoreHiddenSchema`, widened, for every kind and any age. **`expired`** is judged from the day in the token itself, for one record or all of a day, so it is the same before and after the purge runs, and the purge never erases a record before `expired` would be its answer.
 14. **The day read** changes with them, by optional keys, so an old fixture still parses: the session's public
