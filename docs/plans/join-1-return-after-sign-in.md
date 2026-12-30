@@ -182,3 +182,9 @@ The re-check at `75bbfe375`: 21 and 22 closed; P0 0 · P1 0 · P2 2.
 | --- | ----------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------ |
 | 23  | An optional call, `requireSession?.()`, passed the scan                                                     | **holds**, fixed | Refused, with a case                                                                                         |
 | 24  | The sweep follows Settings to sign-in with its query, so a second redirect on the bare page would go unseen | **rejected**     | Every other protected page in the same test still follows the bare `/sign-in` and fails on a second redirect |
+
+The re-check at `dc13f3e53`: 23 closed, and it agrees with the rejection of 24; P0 0 · P1 0 · P2 1.
+
+| #   | Finding                                                                               | Verdict      | What changed                                                                                                  |
+| --- | ------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------- |
+| 25  | `await requireSession ()`, with a space, passes now and did not match the old pattern | **rejected** | It is the same call and still checks the session. The old pattern refused its formatting, which Prettier owns |
