@@ -4,7 +4,7 @@
 # beta-1-g1-first-invited-family.md; they are not repeated here, so a change has one home. The guard
 # compares them with that spec's as well as with each other.
 # Not a lane, owned by the contract owner: the paths that spec's frontmatter comment lists, plus
-# `packages/shared/src/{streak,history,progress}/`, the nav rail, and the picker tile.
+# `packages/shared/src/{streak,history,progress,group}/`, the nav rail, and the picker tile.
 lane-h-history:
   - apps/web/app/p/[profileId]/history/
   - apps/web/components/history/

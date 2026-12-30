@@ -25,6 +25,26 @@ import {
   restoreReasonSchema,
 } from '../hide';
 import {
+  ASK_FOR_EXPORT_RESULTS,
+  CHANGE_ROLE_RESULTS,
+  groupPeopleMember,
+  groupPeopleOwner,
+  LEAVE_HOUSEHOLD_RESULTS,
+  REMOVE_MEMBER_RESULTS,
+} from '../group/fixtures';
+import {
+  askForExportResultSchema,
+  askForExportSchema,
+  changeRoleResultSchema,
+  changeRoleSchema,
+  groupPeopleForMemberSchema,
+  groupPeopleForOwnerSchema,
+  leaveHouseholdResultSchema,
+  leaveHouseholdSchema,
+  removeMemberResultSchema,
+  removeMemberSchema,
+} from '../group/shapes';
+import {
   ADD_FORGOTTEN_SETS_RESULTS,
   AMEND_ACTIVITY_RESULTS,
   AMEND_UNPLANNED_SET_RESULTS,
@@ -1201,6 +1221,71 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     schema: restoreHiddenResultSchema,
     class: 'result',
     example: RESTORE_HIDDEN_RESULTS.each,
+  },
+  // Beta 1 gate 2, F0 group 4: a group's people, and asking for an export.
+  {
+    name: 'groupPeopleForMemberSchema',
+    schema: groupPeopleForMemberSchema,
+    class: 'read',
+    example: groupPeopleMember,
+  },
+  {
+    name: 'groupPeopleForOwnerSchema',
+    schema: groupPeopleForOwnerSchema,
+    class: 'read',
+    example: groupPeopleOwner,
+  },
+  {
+    name: 'changeRoleSchema',
+    schema: changeRoleSchema,
+    class: 'input',
+    example: {
+      clientId: A_CLIENT_ID,
+      membershipPublicId: fixtureIds.membership(1),
+      role: 'member',
+    },
+  },
+  {
+    name: 'changeRoleResultSchema',
+    schema: changeRoleResultSchema,
+    class: 'result',
+    example: CHANGE_ROLE_RESULTS.madeAdmin,
+  },
+  {
+    name: 'removeMemberSchema',
+    schema: removeMemberSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, membershipPublicId: fixtureIds.membership(1) },
+  },
+  {
+    name: 'removeMemberResultSchema',
+    schema: removeMemberResultSchema,
+    class: 'result',
+    example: REMOVE_MEMBER_RESULTS.removed,
+  },
+  {
+    name: 'leaveHouseholdSchema',
+    schema: leaveHouseholdSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, membershipPublicId: fixtureIds.membership(1) },
+  },
+  {
+    name: 'leaveHouseholdResultSchema',
+    schema: leaveHouseholdResultSchema,
+    class: 'result',
+    example: LEAVE_HOUSEHOLD_RESULTS.left,
+  },
+  {
+    name: 'askForExportSchema',
+    schema: askForExportSchema,
+    class: 'input',
+    example: { clientId: A_CLIENT_ID, profilePublicId: A_PROFILE },
+  },
+  {
+    name: 'askForExportResultSchema',
+    schema: askForExportResultSchema,
+    class: 'result',
+    example: ASK_FOR_EXPORT_RESULTS.asked,
   },
 ];
 
