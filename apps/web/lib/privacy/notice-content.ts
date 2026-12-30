@@ -4108,7 +4108,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ", an exercise that is not in the program, for today. The app stores what\nyou type for it, and a distance with the unit you pick, and it goes out in the export."
+              "text": ", an exercise that is not in the program, for today. The app stores what\nyou type for it, and it goes out in the export."
             }
           ]
         }
