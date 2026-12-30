@@ -15,16 +15,18 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
-### Five streak rules have no expected result that would catch them broken (added 2026-12-29, the vectors' review)
+### Six streak rules have no expected result that would catch them broken (added 2026-12-29, the vectors' review)
 
 - **What & why it's debt:** the 38 rows of `packages/shared/src/streak/vectors.json` are the spec's, and these
   need a row of their own, which is a change to the spec's § Vectors first. (1) Of two different versions of a workout, only the
   one not picked is done: the day is missed. (2) Two matching versions are one commitment: `DayFacts` does not say
   whether both carry the sets they share, and row 32 assumes they do. (3) A replacement with only optional rows is
   done by one confirmed set. (4) An excused day with activity and nothing owed is earned. (5) One workout withdrawn
-  and another moved away: the reason is the withdrawal.
+  and another moved away: the reason is the withdrawal. (6) A switched-off workout stands in for a counting one
+  and is done: the spec does not say what the day comes to, and `vectors.test.ts` would refuse that row, because it holds an activity's switch to the replaced workout's.
 - **Impact:** S1's `judgeDay` could get one of these wrong and still match every row.
-- **Proposed fix:** the spec's owner adds the rows, or S1 tests each beside `judgeDay`, and one line in `facts.ts` settles (2).
+- **Proposed fix:** the spec's owner adds the rows, or S1 tests each beside `judgeDay`, one line in `facts.ts` settles (2), and
+  the test takes `false` for a workout standing in (6).
 - **Severity:** medium, before S1's `judgeDay` merges.
 
 ### The check that finds unregistered shared schemas misses three kinds of export (added 2026-12-29, #1346's review)
