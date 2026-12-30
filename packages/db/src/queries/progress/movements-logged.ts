@@ -1,4 +1,9 @@
-import { foldMovementQuery, matchMovementOptions, SEED_METRIC_KEYS } from '@mat-plan/shared';
+import {
+  ENTRY_STATUS,
+  foldMovementQuery,
+  matchMovementOptions,
+  SEED_METRIC_KEYS,
+} from '@mat-plan/shared';
 import {
   type MovementsCursor,
   type MovementsLogged,
@@ -28,8 +33,8 @@ function byName(a: Named, b: Named): number {
  *
  * - **The names are the movements' own, as they are now:** the list is of movements, not of what was logged
  *   under them. A record in another group's item (a known data fault) is not listed.
- * - **`search`** matches as the movement picker does, so "pullups" finds "Pull-Ups". The results stay by
- *   name. Words with nothing to match on, such as "-", are no search.
+ * - **`search`** is the movement picker's plain match on the name, so "pullups" finds "Pull-Ups". Its other
+ *   names and short forms ("rdl") are not searched. The results stay by name. Words with nothing to match on, such as "-", are no search.
  * - **Sorted, searched and cut into pages here, not in SQL:** an athlete logs some tens of movements, and
  *   SQL has no fold like the picker's. One statement finds them all, and the total is counted from it.
  */
@@ -54,7 +59,9 @@ export async function movementsLogged(
             and(
               eq(e.profileId, p.id),
               eq(e.metricKey, SEED_METRIC_KEYS.bodyweight),
+              eq(e.status, ENTRY_STATUS.done),
               isNotNull(e.valueNum),
+              isNull(e.valueText),
               isNull(e.deletedAt),
             ),
           ),

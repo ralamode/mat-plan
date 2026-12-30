@@ -127,7 +127,8 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   `history/shapes.test.ts`. Correcting an unplanned set or an activity answers no stored values, unlike
   `rowResultSchema`.
 - **Impact:** none yet. No native client exists and nothing sends these.
-- **Proposed fix:** S4 adds the earlier reading (it settled the order within a day: by workout, `movement-history.ts`); S3b moves the activity words to their own
+- **Proposed fix:** S4 adds the earlier reading (within a day `movementHistory` orders by workout, as S4's plan and the cursor do, and the spec's "Order within
+  a day" line still says creation time: the spec's next Delta exempts it); S3b moves the activity words to their own
   file and splits the test; the tolerant reader drops a member it does not know before the first native client.
 - **Severity:** low.
 
@@ -152,6 +153,16 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Impact:** an opaque id of another group's, with no name or value. No writer makes such an entry.
 - **Proposed fix:** join it through its block with `athleteTemplateBlockIn`, else use the movement's id, with a
   proof and a patch.
+- **Severity:** low.
+
+### Some conditions of the Progress reads have a proof and no patch (added 2026-12-30, S4 PR 3's review)
+
+- **What & why it's debt:** 1280 to 1289 are used up. No patch drops the skipped rule, the athlete's group in
+  `movementsLogged`, the group on its cursor's movement, or the athlete on `hasWeighIns`. The hidden
+  session rule in `movementHistory` has no proof either; no writer hides a session. The weigh-in rule is written
+  twice (`last-bodyweight.ts`, `movements-logged.ts`).
+- **Impact:** none today. A later edit could drop one of these and only its proof would say so.
+- **Proposed fix:** S4 PR 7 (`weightSeries`) makes the weigh-in rule one function; the patches need five numbers.
 - **Severity:** low.
 
 ### The streak's lists have no page size, and today carries no date (added 2026-12-29, the streak shapes' review)

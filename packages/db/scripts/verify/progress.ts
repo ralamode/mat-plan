@@ -260,16 +260,17 @@ async function verifyOnlyLiveRecords(f: Fixture) {
 async function verifyNotYours(f: Fixture, tx: VerifyTx) {
   await f.log();
   assert.ok(await f.history(), 'S4 3: the athlete’s own movement is answered');
-  assert.equal(
-    await f.history({ scope: f.F_SCOPE }),
-    null,
-    'S4 3: another group cannot read this athlete',
-  );
   assert.equal(await f.history({ itemPublicId: newId() }), null, 'S4 3: no such movement');
   assert.equal(
     await f.history({ itemPublicId: await f.publicIdOf(f.moves.check) }),
     null,
     'S4 3: a movement this athlete never logged',
+  );
+  await f.log({ movementId: f.moves.count, status: ENTRY_STATUS.skipped }, []);
+  assert.equal(
+    await f.history({ itemPublicId: await f.publicIdOf(f.moves.count) }),
+    null,
+    'S4 3: nor one this athlete only ever skipped',
   );
   // A known data fault: an entry of this athlete's that names another group's movement.
   await f.log({ movementId: f.foreignMove });
@@ -277,6 +278,12 @@ async function verifyNotYours(f: Fixture, tx: VerifyTx) {
     await f.history({ itemPublicId: await f.publicIdOf(f.foreignMove) }),
     null,
     'S4 3: another group’s movement, even where an entry names it',
+  );
+  // That group may read its own movement, so only the athlete's group can refuse this.
+  assert.equal(
+    await f.history({ scope: f.F_SCOPE, itemPublicId: await f.publicIdOf(f.foreignMove) }),
+    null,
+    'S4 3: another group cannot read this athlete',
   );
 
   await tx
@@ -296,9 +303,11 @@ async function verifyNotYours(f: Fixture, tx: VerifyTx) {
 }
 
 async function verifyPages(f: Fixture) {
-  // 41 entries of three sets, three entries to a day: pages break inside a day and inside an entry.
+  // 41 entries of three sets, three to a day, under one single set: the first page ends between two
+  // records that only their entries' ids tell apart.
   const sets = [{ reps: 5 }, { reps: 5 }, { reps: 5 }];
   const own = await f.session(f.athlete.id);
+  await f.log({ activityDate: addDays(DAY, 1) });
   for (let i = 0; i < 41; i++) {
     await f.log(
       { activityDate: addDays(DAY, -Math.floor(i / 3)), sessionId: i % 3 === 0 ? own.id : null },
@@ -319,10 +328,10 @@ async function verifyPages(f: Fixture) {
   } while (cursor !== null && sizes.length < 5);
   assert.deepEqual(
     sizes,
-    [MOVEMENT_HISTORY_PAGE_SIZE, MOVEMENT_HISTORY_PAGE_SIZE, 23],
-    'S4 4: 123 records are three pages',
+    [MOVEMENT_HISTORY_PAGE_SIZE, MOVEMENT_HISTORY_PAGE_SIZE, 24],
+    'S4 4: 124 records are three pages',
   );
-  assert.equal(new Set(walked).size, 123, 'S4 4: no record is repeated, so none is skipped');
+  assert.equal(new Set(walked).size, 124, 'S4 4: no record is repeated, so none is skipped');
   const atOnce = await f.history({ pages: 3 });
   assert.deepEqual(
     atOnce?.records.map(placeOf),
@@ -373,6 +382,7 @@ async function verifyMovementsLogged(f: Fixture, tx: VerifyTx) {
       ...over,
     });
   await weighIn({ deletedAt: new Date() });
+  await weighIn({ profileId: f.sibling.id });
   assert.deepEqual(
     await f.logged(),
     {
@@ -382,7 +392,7 @@ async function verifyMovementsLogged(f: Fixture, tx: VerifyTx) {
       next: null,
       hasWeighIns: false,
     },
-    'S4 6: nothing logged, and a hidden weigh-in is none',
+    'S4 6: nothing logged, and a hidden or a sibling’s weigh-in is none',
   );
   await weighIn({});
   assert.equal((await f.logged())?.hasWeighIns, true, 'S4 6: weigh-ins with no sets still show');
@@ -415,7 +425,7 @@ async function verifyMovementsLogged(f: Fixture, tx: VerifyTx) {
   assert.deepEqual(
     (await f.logged({ search: 'pullup' }))?.movements.map((m) => m.name),
     ['Pull-Ups'],
-    'S4 6: a search matches as the picker does',
+    'S4 6: a search matches the name as the picker does',
   );
   assert.equal((await f.logged({ search: 'zzz' }))?.total, 0, 'S4 6: a search that finds nothing');
   assert.equal(await f.logged({ scope: f.F_SCOPE }), null, 'S4 6: another group reads no list');

@@ -1,4 +1,4 @@
-import { SET_STATUS } from '@mat-plan/shared';
+import { ENTRY_STATUS, SET_STATUS } from '@mat-plan/shared';
 import type { LoggedRecord } from '@mat-plan/shared/history/shapes';
 import { HISTORY_PAGES_MAX } from '@mat-plan/shared/history/words';
 import {
@@ -7,7 +7,7 @@ import {
   movementHistorySchema,
 } from '@mat-plan/shared/progress/shapes';
 import { MOVEMENT_HISTORY_PAGE_SIZE } from '@mat-plan/shared/progress/words';
-import { and, asc, desc, eq, exists, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, isNull, lt, ne, or, sql } from 'drizzle-orm';
 
 import { schema } from '../../client';
 import type { HouseholdScope } from '../../scope';
@@ -60,12 +60,18 @@ export async function movementHistory(
       and(
         isLiveProfile(args.profilePublicId, args.scope),
         movementIsReadableBy(args.scope),
-        // Hidden ones count: "you deleted them all" is not "never logged".
+        // Hidden ones count: "you deleted them all" is not "never logged". One only ever skipped does not.
         exists(
           exec
             .select({ one: sql`1` })
             .from(e)
-            .where(and(eq(e.profileId, p.id), eq(e.movementId, m.id))),
+            .where(
+              and(
+                eq(e.profileId, p.id),
+                eq(e.movementId, m.id),
+                ne(e.status, ENTRY_STATUS.skipped),
+              ),
+            ),
         ),
       ),
     );
