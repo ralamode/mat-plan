@@ -175,3 +175,10 @@ the base refused these cases too.
 | --- | ------------------------------------------------------------------------------------------------------------------ | ---------------- | ------------------------------------------------------------------------- |
 | 21  | An import that exists only inside a string could satisfy the scan, and an aliased import could carry another value | **holds**, fixed | The import itself is read from the syntax tree, module and name           |
 | 22  | A wrapped call, `(requireSession)(next)`, beside a good one was not counted                                        | **holds**, fixed | Every use of the helper must be a recognised call, or the file is refused |
+
+The re-check at `75bbfe375`: 21 and 22 closed; P0 0 · P1 0 · P2 2.
+
+| #   | Finding                                                                                                     | Verdict          | What changed                                                                                                 |
+| --- | ----------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| 23  | An optional call, `requireSession?.()`, passed the scan                                                     | **holds**, fixed | Refused, with a case                                                                                         |
+| 24  | The sweep follows Settings to sign-in with its query, so a second redirect on the bare page would go unseen | **rejected**     | Every other protected page in the same test still follows the bare `/sign-in` and fails on a second redirect |

@@ -93,6 +93,7 @@ function sessionCallsAreSafe(src: string): boolean {
     return (
       ts.isCallExpression(call) &&
       call.expression === id &&
+      !call.questionDotToken &&
       ts.isAwaitExpression(call.parent) &&
       (call.arguments.length === 0 ||
         (call.arguments.length === 1 && isRouteConstant(call.arguments[0]!)))
@@ -183,6 +184,7 @@ describe('nothing from a request can become the way back after sign-in (JOIN-1)'
       'the helper under another name beside a good call',
       'const check = requireSession;\nawait requireSession();\nawait check(next);',
     ],
+    ['an optional call', 'await requireSession?.();'],
     ['a call that exists only inside a string', "const text = 'await requireSession()';"],
     [
       'a bad call beside a good one',
