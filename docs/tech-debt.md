@@ -160,9 +160,9 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **What & why it's debt:** 1280 to 1289 are used up. No patch drops the skipped rule, the athlete's group in
   `movementsLogged`, the group on its cursor's movement, or the athlete on `hasWeighIns`. The hidden
   session rule in `movementHistory` has no proof either; no writer hides a session. The weigh-in rule is written
-  twice (`last-bodyweight.ts`, `movements-logged.ts`).
+  twice (`last-bodyweight.ts`, `progress/logged-records.ts`).
 - **Impact:** none today. A later edit could drop one of these and only its proof would say so.
-- **Proposed fix:** S4 PR 7 (`weightSeries`) makes the weigh-in rule one function; the patches need five numbers.
+- **Proposed fix:** `last-bodyweight.ts` calls `isShownWeighIn` (patch 61 is cut again); the patches need five numbers.
 - **Severity:** low.
 
 ### The streak's lists have no page size, and today carries no date (added 2026-12-29, the streak shapes' review)

@@ -1,4 +1,4 @@
-import { ENTRY_STATUS } from '@mat-plan/shared';
+import { ENTRY_STATUS, SEED_METRIC_KEYS } from '@mat-plan/shared';
 import { and, eq, isNotNull, isNull, ne, or } from 'drizzle-orm';
 
 import { schema } from '../../client';
@@ -28,6 +28,21 @@ export function isShownSet() {
     eq(schema.entrySets.entryId, schema.entries.id),
     isNull(schema.entrySets.deletedAt),
     ne(schema.entrySets.status, ENTRY_STATUS.skipped),
+  );
+}
+
+/**
+ * **A weigh-in Progress shows:** live, done and a number, as the day page's "Last time" reads one
+ * (`last-bodyweight.ts`). The list's `hasWeighIns` and `weightSeries` share it, so no link opens on nothing.
+ * ⚠️ It names no athlete: the query must.
+ */
+export function isShownWeighIn() {
+  return and(
+    eq(schema.entries.metricKey, SEED_METRIC_KEYS.bodyweight),
+    eq(schema.entries.status, ENTRY_STATUS.done),
+    isNotNull(schema.entries.valueNum),
+    isNull(schema.entries.valueText),
+    isNull(schema.entries.deletedAt),
   );
 }
 

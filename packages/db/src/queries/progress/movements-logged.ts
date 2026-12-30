@@ -1,22 +1,17 @@
-import {
-  ENTRY_STATUS,
-  foldMovementQuery,
-  matchMovementOptions,
-  SEED_METRIC_KEYS,
-} from '@mat-plan/shared';
+import { foldMovementQuery, matchMovementOptions } from '@mat-plan/shared';
 import {
   type MovementsCursor,
   type MovementsLogged,
   movementsLoggedSchema,
 } from '@mat-plan/shared/progress/shapes';
 import { MOVEMENTS_PAGE_SIZE } from '@mat-plan/shared/progress/words';
-import { and, eq, exists, isNotNull, isNull, max, sql } from 'drizzle-orm';
+import { and, eq, exists, max, sql } from 'drizzle-orm';
 
 import { schema } from '../../client';
 import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../../writers/executor';
 import { isLiveProfile } from '../../writers/ownership';
-import { isShownEntry, isShownSet, movementIsReadableBy } from './logged-records';
+import { isShownEntry, isShownSet, isShownWeighIn, movementIsReadableBy } from './logged-records';
 
 /** By name as a person reads it (case, accents and punctuation aside), then by id, so no two tie. */
 type Named = { itemPublicId: string; name: string };
@@ -55,16 +50,7 @@ export async function movementsLogged(
         exec
           .select({ one: sql`1` })
           .from(e)
-          .where(
-            and(
-              eq(e.profileId, p.id),
-              eq(e.metricKey, SEED_METRIC_KEYS.bodyweight),
-              eq(e.status, ENTRY_STATUS.done),
-              isNotNull(e.valueNum),
-              isNull(e.valueText),
-              isNull(e.deletedAt),
-            ),
-          ),
+          .where(and(eq(e.profileId, p.id), isShownWeighIn())),
       )}`,
     })
     .from(p)

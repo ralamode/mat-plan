@@ -22,6 +22,7 @@ import { eq } from 'drizzle-orm';
 import { schema } from '../../src/client';
 import { movementHistory } from '../../src/queries/progress/movement-history';
 import { movementsLogged } from '../../src/queries/progress/movements-logged';
+import { weightSeries } from '../../src/queries/progress/weight-series';
 import { addExtra } from '../../src/writers/day/extras';
 import { insertMovementOwnedBy } from '../../src/writers/ownership';
 import {
@@ -37,7 +38,7 @@ import { asDb, asTx, rolledBack, type VerifyTx } from './harness';
  * **Beta 1 gate 2, S4 — what the Progress page reads**
  * ([plan](../../../../docs/plans/beta1-g2-s4-progress.md)), on FAM-1 11b's fixture. Each scope or
  * live-row condition has a row that only it keeps out, with the same movement and the same numbers;
- * mutations 1280–1289 each drop one.
+ * mutations 1280–1289 each drop one, all but the weigh-in read's.
  */
 export async function verifyProgress(): Promise<void> {
   await proof('1: a record is a set or a whole extra, each with its own numbers', verifyRecords);
@@ -46,6 +47,7 @@ export async function verifyProgress(): Promise<void> {
   await proof('4: pages neither skip nor repeat a record', verifyPages);
   await proof('5: a correction moves nothing', verifyCorrectionStaysPut);
   await proof('6: the movements logged, by name, with their last day', verifyMovementsLogged);
+  await proof('7: weigh-ins, one range at a time', verifyWeighIns);
 }
 
 type Fixture = Awaited<ReturnType<typeof progressFixture>>;
@@ -66,6 +68,20 @@ async function progressFixture(tx: VerifyTx) {
         .from(schema.movements)
         .where(eq(schema.movements.id, movementId))
     )[0]!.publicId;
+  /** A live morning weigh-in. */
+  const weighed = async (over: Partial<typeof schema.entries.$inferInsert>) =>
+    tx.insert(schema.entries).values({
+      publicId: newId(),
+      clientId: newId(),
+      profileId: f.athlete.id,
+      activityDate: DAY,
+      kind: ENTRY_KIND.bodyweight,
+      unit: 'lb',
+      valueNum: '80',
+      metricKey: SEED_METRIC_KEYS.bodyweight,
+      activityTypeId: await activityTypeIdOf(tx, SEED_ACTIVITY_TYPE_KEYS.weighIn),
+      ...over,
+    });
   /** An entry of `lift` with one set per number of reps, as the old strength log stored them. */
   const log = async (
     over: Partial<typeof schema.entries.$inferInsert> = {},
@@ -137,6 +153,7 @@ async function progressFixture(tx: VerifyTx) {
     foreignMove: await madeBy(f.F_SCOPE, 'Zz another group’s lift'),
     publicIdOf,
     log,
+    weighed,
     session,
     history: (
       over: Partial<Parameters<typeof movementHistory>[1]> = {},
@@ -372,23 +389,10 @@ async function verifyCorrectionStaysPut(f: Fixture) {
   );
 }
 
-async function verifyMovementsLogged(f: Fixture, tx: VerifyTx) {
+async function verifyMovementsLogged(f: Fixture) {
   const named = (name: string) => f.madeBy(f.H_SCOPE, name);
-  const weighIn = async (over: Partial<typeof schema.entries.$inferInsert>) =>
-    tx.insert(schema.entries).values({
-      publicId: newId(),
-      clientId: newId(),
-      profileId: f.athlete.id,
-      activityDate: DAY,
-      kind: ENTRY_KIND.bodyweight,
-      unit: 'lb',
-      valueNum: '80',
-      metricKey: SEED_METRIC_KEYS.bodyweight,
-      activityTypeId: await activityTypeIdOf(tx, SEED_ACTIVITY_TYPE_KEYS.weighIn),
-      ...over,
-    });
-  await weighIn({ deletedAt: new Date() });
-  await weighIn({ profileId: f.sibling.id });
+  await f.weighed({ deletedAt: new Date() });
+  await f.weighed({ profileId: f.sibling.id });
   assert.deepEqual(
     await f.logged(),
     {
@@ -400,7 +404,7 @@ async function verifyMovementsLogged(f: Fixture, tx: VerifyTx) {
     },
     'S4 6: nothing logged, and a hidden or a sibling’s weigh-in is none',
   );
-  await weighIn({});
+  await f.weighed({});
   assert.equal((await f.logged())?.hasWeighIns, true, 'S4 6: weigh-ins with no sets still show');
 
   const [pull, row, apple] = [
@@ -470,4 +474,116 @@ async function verifyMovementsLogged(f: Fixture, tx: VerifyTx) {
     walked.slice(0, MOVEMENTS_PAGE_SIZE),
     'S4 6: a cursor naming another group’s movement starts at the first page',
   );
+}
+
+async function verifyWeighIns(f: Fixture, tx: VerifyTx) {
+  const back = (n: number) => addDays(DAY, -n);
+  const read = (over: Partial<Parameters<typeof weightSeries>[1]> = {}) =>
+    weightSeries(asTx(tx), {
+      scope: f.H_SCOPE,
+      profilePublicId: f.athlete.publicId,
+      range: '3_months',
+      to: null,
+      today: DAY,
+      ...over,
+    });
+  const daysOf = (page: Awaited<ReturnType<typeof read>>) =>
+    page?.series.flatMap(({ readings }) => readings.map(({ day }) => day));
+
+  // What must not show: each on a day of its own, so its day alone would give it away.
+  await f.weighed({ activityDate: back(2), deletedAt: new Date() });
+  await f.weighed({ activityDate: back(3), profileId: f.sibling.id });
+  await f.weighed({ activityDate: back(4), status: ENTRY_STATUS.skipped });
+  await f.weighed({ activityDate: addDays(DAY, 1) });
+  // The same, in the ranges to either side: none of them may make a link.
+  await f.weighed({ activityDate: back(100), deletedAt: new Date() });
+  await f.weighed({ activityDate: back(100), profileId: f.sibling.id });
+  await f.log({ activityDate: back(5) });
+  const empty = {
+    profilePublicId: f.athlete.publicId,
+    range: '3_months',
+    fromDay: back(91),
+    toDay: DAY,
+    series: [],
+    olderTo: null,
+    newerTo: null,
+  };
+  assert.deepEqual(
+    await read(),
+    empty,
+    'S4 7: a hidden, a sibling’s, a skipped and a later weigh-in are neither shown nor linked to',
+  );
+
+  // Both ends of the range, a change of unit, an empty name beside a morning one, and a note.
+  await f.weighed({ valueNum: '81.5', notes: 'a private note' });
+  await f.weighed({ activityDate: back(91), valueNum: '36', unit: 'kg', context: 'morning' });
+  const newest = {
+    ...empty,
+    series: [
+      {
+        weighInName: 'morning',
+        readings: [
+          { day: back(91), value: 36, unit: 'kg' },
+          { day: DAY, value: 81.5, unit: 'lb' },
+        ],
+      },
+    ],
+  };
+  assert.deepEqual(await read(), newest, 'S4 7: one range, oldest first, as typed and no note');
+
+  // One day past the range, then one long before: 92 to 183 back, and 368 to 459 back.
+  await f.weighed({ activityDate: back(92) });
+  await f.weighed({ activityDate: back(400) });
+  assert.deepEqual(
+    await read(),
+    { ...newest, olderTo: back(92) },
+    'S4 7: the day before the range is the older one’s last',
+  );
+  const older = await read({ to: back(92) });
+  assert.deepEqual(
+    [older?.fromDay, older?.toDay, daysOf(older), older?.olderTo, older?.newerTo],
+    [back(183), back(92), [back(92)], back(184), DAY],
+    'S4 7: the older range joins the newer with no day between or twice',
+  );
+  const gap = await read({ to: back(184) });
+  assert.deepEqual(
+    [daysOf(gap), gap?.olderTo, gap?.newerTo],
+    [[], back(368), back(92)],
+    'S4 7: an empty range names the nearest each way that holds something',
+  );
+  assert.deepEqual(
+    daysOf(await read({ to: back(368) })),
+    [back(400)],
+    'S4 7: and that range holds it',
+  );
+
+  const year = await read({ range: '1_year' });
+  assert.deepEqual(
+    [year?.fromDay, year?.toDay, daysOf(year), year?.olderTo],
+    [back(364), DAY, [back(92), back(91), DAY], back(365)],
+    'S4 7: a year is 365 days',
+  );
+
+  // An address says which range, never where one starts or ends.
+  for (const to of [back(1), back(45), back(91)]) {
+    assert.equal((await read({ to }))?.toDay, DAY, `S4 7: ${to} is in the newest range`);
+  }
+  for (const to of ['', 'yesterday', '2026-02-30', addDays(DAY, 1)]) {
+    assert.equal(
+      (await read({ to }))?.toDay,
+      DAY,
+      `S4 7: "${to}" is answered with the newest range`,
+    );
+  }
+  for (const range of [null, '', '2_years', 'toString']) {
+    assert.equal((await read({ range }))?.range, '3_months', `S4 7: ${range} is the first range`);
+  }
+
+  assert.equal(await read({ scope: f.F_SCOPE }), null, 'S4 7: another group reads no weigh-in');
+  assert.equal(await read({ profilePublicId: newId() }), null, 'S4 7: nor is there one of nobody');
+  await tx
+    .update(schema.profiles)
+    .set({ deletedAt: new Date() })
+    .where(eq(schema.profiles.id, f.athlete.id));
+  assert.equal(await read(), null, 'S4 7: nor of a deleted athlete');
 }

@@ -1,11 +1,11 @@
-diff --git a/packages/db/src/queries/progress/movements-logged.ts b/packages/db/src/queries/progress/movements-logged.ts
---- a/packages/db/src/queries/progress/movements-logged.ts
-+++ b/packages/db/src/queries/progress/movements-logged.ts
-@@ -62,7 +62,6 @@ export async function movementsLogged(
-               eq(e.status, ENTRY_STATUS.done),
-               isNotNull(e.valueNum),
-               isNull(e.valueText),
--              isNull(e.deletedAt),
-             ),
-           ),
-       )}`,
+diff --git a/packages/db/src/queries/progress/logged-records.ts b/packages/db/src/queries/progress/logged-records.ts
+--- a/packages/db/src/queries/progress/logged-records.ts
++++ b/packages/db/src/queries/progress/logged-records.ts
+@@ -42,7 +42,6 @@
+     eq(schema.entries.status, ENTRY_STATUS.done),
+     isNotNull(schema.entries.valueNum),
+     isNull(schema.entries.valueText),
+-    isNull(schema.entries.deletedAt),
+   );
+ }
+ 
