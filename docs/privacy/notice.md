@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-29. This is a beta.**
+**Last updated: 2026-12-30. This is a beta.**
 
 mat-plan is a training log for athletes 13 and older. It records what an athlete did in a session:
 the movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. Some
@@ -648,7 +648,7 @@ the fresh start, covering every re-review above.
 removed. A removed one is hidden, with a short Undo. No new kind of information is stored.
 **2026-12-29:** re-reviewed against copying a ready-made program: anyone signed in to a group can copy Daily Five into it, and the app keeps which program is that copy. That mark says nothing about any athlete.
 **2026-12-29:** re-reviewed against moving a workout to another day: the app stores the move and a reason if one is picked. A move put back on its own day is the first thing about an athlete that the app deletes by itself.
-**2026-12-29:** re-reviewed against removing an adult from a group: a short record of the removal and the emails about it are kept, for the times in "How long we keep it". The script that removes an adult is not built yet, and no such record is written until it is.
+**2026-12-30:** re-reviewed against removing an adult from a group: a short record of the removal and the emails about it are kept, for the times in "How long we keep it". The script that removes an adult is not built yet, and no such record is written until it is.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -658,6 +658,11 @@ direction of understating what the app protects.
 **This notice must be reviewed again when** a new company starts receiving data, a retention period
 changes, a new kind of information starts being stored, sign-in goes live, or anything is made
 publicly visible. The engineering triggers are in [data-inventory.md](./data-inventory.md).
+
+## What changed on 30 December 2026
+
+- **When an adult is removed from a group, we will keep a short record of it** for 7 days and 6 hours,
+  and the emails about it until that record is deleted. "How long we keep it" says what the record holds.
 
 ## What changed on 29 December 2026
 
@@ -674,8 +679,6 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 - **A workout can be moved to another day,** with a reason picked from a short list. Everyone in your
   group can see the move and its reason. If it is put back on its own day, the reason is erased.
 - **The export leaves moves out;** a full copy on request has them.
-- **When an adult is removed from a group, we will keep a short record of it** for 7 days and 6 hours,
-  and the emails about it until that record is deleted. "How long we keep it" says what the record holds.
 
 ## What changed on 24 December 2026
 

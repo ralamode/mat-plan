@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-29. This is a beta."
+            "text": "Last updated: 2026-12-30. This is a beta."
           }
         ]
       }
@@ -4028,7 +4028,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "2026-12-29:"
+            "text": "2026-12-30:"
           }
         ]
       },
@@ -4094,6 +4094,40 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 30 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "When an adult is removed from a group, we will keep a short record of it"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " for 7 days and 6 hours,\nand the emails about it until that record is deleted. \"How long we keep it\" says what the record holds."
+            }
+          ]
+        }
+      ]
     ]
   },
   {
@@ -4245,26 +4279,6 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": " a full copy on request has them."
-            }
-          ]
-        }
-      ],
-      [
-        {
-          "k": "p",
-          "children": [
-            {
-              "k": "strong",
-              "children": [
-                {
-                  "k": "text",
-                  "text": "When an adult is removed from a group, we will keep a short record of it"
-                }
-              ]
-            },
-            {
-              "k": "text",
-              "text": " for 7 days and 6 hours,\nand the emails about it until that record is deleted. \"How long we keep it\" says what the record holds."
             }
           ]
         }

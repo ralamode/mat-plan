@@ -13,7 +13,7 @@ only way a notice about minors' health data is worth anything.
 > passes the action until 2w11.** Nothing reads the slug back to a person (§4) and no export has it
 > (§6). ✅ **The notice says so since 2026-12-29**: a ready-made program can be copied in, and the app keeps
 > which program is that copy.
-> 🔴 **§7, §8 and the notice re-read 2026-12-29 for removing an adult from a group** (`MEMBER-1` PR 1).
+> 🔴 **§7, §8 and the notice re-read 2026-12-30 for removing an adult from a group** (`MEMBER-1` PR 1).
 > Nothing is stored yet. The ledger may hold a `member` entry once PR 2 ships, and the mailbox the
 > emails about a removal; the notice has a row for the first and a phrase for the second _(the
 > maintainer approved both)_. ⏳ **Owed by `MEMBER-1` PR 4:** the entry's list of cancelled requests.
@@ -1840,7 +1840,7 @@ restore of the whole database cannot give that adult access again, and is delete
 is undone, or if the apply refused or never ran. From `MEMBER-1` PR 4 it also lists the deletion requests the removal
 cancelled, until everyone is told (each request's id, the group's or athlete's `public_id`, and whether that
 athlete is 13–17 or 18 or older): that PR re-reads this passage. ⚠️ **None is written yet, a rule kept by hand:** the
-correction that removes an adult is `MEMBER-1` PR 2. The notice has a row for it since 2026-12-29. Every entry, at every grain, also holds one target line naming the id it is about
+correction that removes an adult is `MEMBER-1` PR 2. The notice has a row for it since 2026-12-30. Every entry, at every grain, also holds one target line naming the id it is about
 and its state (`pending`, `removed`, `renamed`, `reversing` or `reversed`; runbooks.md → "How an entry
 is written"), and is kept 7 days and 6 hours after its apply (`OPS-3`, 2026-12-10; item entries were
 kept 3 days before): no branch of production outlives 7 days from its data's point, and a branch can be
