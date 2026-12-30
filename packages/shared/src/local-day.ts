@@ -3,7 +3,7 @@
  * client code reaches this through `@mat-plan/shared/local-day` and may not load zod.
  *
  * RULE (V1-6c): a calendar date comes from a time zone, never from UTC. Moved here from
- * `apps/web/lib/` (Beta 1 gate 2, S1 A1), so the database package and the app read one rule. Which
+ * `apps/web/lib/` (Beta 1 gate 2, S1 A1), so the database package can read the app's rule. Which
  * zone is the caller's: the app's `lib/active-timezone.ts`, or an athlete's history (`./training-day`).
  */
 

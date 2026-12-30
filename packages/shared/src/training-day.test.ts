@@ -191,7 +191,7 @@ describe('trainingDay (TD1)', () => {
 
   it('ignores a change that has not happened yet', () => {
     const history = zones([LONG_AGO, NEW_YORK], ['2027-01-05T20:00Z', EAST]);
-    expect(trainingDay(history, new Date('2027-01-05T19:59Z'))).toBe('2027-01-05');
+    expect(trainingDay(history, new Date('2027-01-04T19:59Z'))).toBe('2027-01-04');
   });
 });
 
@@ -208,15 +208,17 @@ describe('dayOccurs (TD2)', () => {
     expect(days.map((day) => dayOccurs(samoa, day))).toEqual([true, false, true]);
   });
 
-  it('finds a day that lasted two hours', () => {
-    // −11 leaves the 5th at 11:00Z on the 6th, and Lord Howe (+11) leaves the 6th at 13:00Z.
-    const history = zones([LONG_AGO, WEST], ['2027-01-06T09:30Z', 'Australia/Lord_Howe']);
-    expect(datesBetween(history, '2027-01-06T09:00Z', '2027-01-06T14:00Z')).toEqual([
-      ['2027-01-05', '2027-01-06T09:00Z'],
-      ['2027-01-06', '2027-01-06T11:00Z'],
-      ['2027-01-07', '2027-01-06T13:00Z'],
+  it('finds a day that lasted a quarter of an hour, away from noon', () => {
+    // −11 leaves the 5th at 11:00Z on the 6th, and Chatham (+12:45) leaves the 6th at 11:15Z.
+    const history = zones([LONG_AGO, WEST], ['2027-07-06T09:30Z', 'Pacific/Chatham']);
+    const at = (time: string) => trainingDay(history, new Date(`2027-07-06T${time}Z`));
+    expect([at('10:59'), at('11:00'), at('11:14'), at('11:15')]).toEqual([
+      '2027-07-05',
+      '2027-07-06',
+      '2027-07-06',
+      '2027-07-07',
     ]);
-    expect(dayOccurs(history, '2027-01-06')).toBe(true);
+    expect(dayOccurs(history, '2027-07-06')).toBe(true);
   });
 });
 

@@ -142,6 +142,7 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   (`packages/shared/src/local-day.ts`) each say which names are taken. They agree today.
 - **Impact:** a change to one could let a zone through that the other refuses.
 - **Proposed fix:** the rule is in `packages/shared` since S1's first PR, so the schema can read its form from there.
+  Its comment still names the rule's old home, `apps/web/lib/date.ts`, which re-exports it.
 - **Severity:** low.
 
 ### The archive action spells `not_owner` itself (added 2026-12-29, the streak shapes' review)

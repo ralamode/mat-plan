@@ -26,7 +26,7 @@ import { APP_LOCALE } from './i18n/locale';
  */
 export { isoDaySchema };
 
-// Declared in `@mat-plan/shared/local-day`, so the database package reads the same rule.
+// Declared in `@mat-plan/shared/local-day`, so the database package can read the same rule.
 export { isIanaTimeZone, localDayIso } from '@mat-plan/shared/local-day';
 // Declared in `./local-day`, which loads no zod, for a client that may not (`/settings`).
 export { deviceToday } from './local-day';
