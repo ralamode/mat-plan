@@ -192,6 +192,7 @@ import { verifyHouseholdRename } from './verify/household';
 import { verifyMovementRename } from './verify/movement-rename';
 import { verifyMoveWorkout } from './verify/move-workout';
 import { verifyStarter } from './verify/starter';
+import { verifyProgress } from './verify/progress';
 import { verifyProgram } from './verify/program';
 import { verifySchema } from './verify/schema';
 import { verifySetup } from './verify/setup';
@@ -9325,6 +9326,9 @@ await verifyExtrasOnAClearedDay();
 
 // Beta 1 G2, S3 R2: "30 days" and `expired`, after every restore proof above.
 await verifyRecordsKept();
+
+// Beta 1 gate 2, S4: what the Progress page reads, after every proof that writes entries.
+await verifyProgress();
 
 // Only under `--last-deploy` can this fail: a declared key that is gone, or an entry that matched nothing.
 await finishLastDeploy(db);

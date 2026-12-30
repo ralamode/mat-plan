@@ -39,18 +39,3 @@ export function isShownSet() {
 export function movementIsReadableBy(scope: HouseholdScope) {
   return or(movementIsGlobal(), movementInHousehold(scope));
 }
-
-/**
- * An extra, on any day: `extraOf`'s rule (`queries/day/extras.ts`) without its athlete and day, which take
- * one day only. ⚠️ A second spelling of that rule, so the two change together; `db:verify` holds this one
- * to what `addExtra` writes.
- */
-export function isExtraEntry() {
-  return and(
-    isNotNull(schema.entries.movementId),
-    isNull(schema.entries.sessionId),
-    isNull(schema.entries.prescriptionId),
-    isNull(schema.entries.prescriptionSet),
-    isNull(schema.entries.kind),
-  );
-}

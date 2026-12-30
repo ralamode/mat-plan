@@ -13,10 +13,10 @@ import { schema } from '../../client';
 import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../../writers/executor';
 import { isLiveProfile } from '../../writers/ownership';
-import { extraValuesOf } from '../day/extras';
+import { extraValuesOf, isExtraEntry } from '../day/extras';
 import { entrySessionIsItsAthletes } from '../day/program-rows';
 import { type LiveSet, readLiveSets } from '../live-sets';
-import { isExtraEntry, isShownEntry, isShownSet, movementIsReadableBy } from './logged-records';
+import { isShownEntry, isShownSet, movementIsReadableBy } from './logged-records';
 
 /** Sort after every real id and set number: a record with no workout, or no set number, is last. */
 const LAST_ID = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
