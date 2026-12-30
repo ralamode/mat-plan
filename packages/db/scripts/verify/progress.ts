@@ -134,7 +134,7 @@ async function progressFixture(tx: VerifyTx) {
     ...f,
     lift,
     madeBy,
-    foreignMove: await madeBy(f.F_SCOPE, 'Another group’s lift'),
+    foreignMove: await madeBy(f.F_SCOPE, 'Zz another group’s lift'),
     publicIdOf,
     log,
     session,
@@ -286,6 +286,13 @@ async function verifyNotYours(f: Fixture, tx: VerifyTx) {
   const emptied = await f.history();
   assert.ok(emptied, 'S4 3: a movement whose every record is hidden still has its page');
   assert.deepEqual(emptied.records, [], 'S4 3: and nothing on it');
+
+  await tx
+    .update(schema.profiles)
+    .set({ deletedAt: new Date() })
+    .where(eq(schema.profiles.id, f.athlete.id));
+  assert.equal(await f.history(), null, 'S4 3: a deleted athlete has no history');
+  assert.equal(await f.logged(), null, 'S4 3: and no list of movements');
 }
 
 async function verifyPages(f: Fixture) {
@@ -428,12 +435,13 @@ async function verifyMovementsLogged(f: Fixture, tx: VerifyTx) {
   } while (cursor !== null && walked.length < 200);
   assert.equal(walked.length, MOVEMENTS_PAGE_SIZE + 3, 'S4 6: the pages hold every movement');
   assert.equal(new Set(walked).size, walked.length, 'S4 6: each once');
-  const goneFromTheList = await f.logged({
+  // Its name sorts last, so a page that started after it would be empty.
+  const fromTheirs = await f.logged({
     cursor: { itemPublicId: await f.publicIdOf(f.foreignMove) },
   });
-  assert.equal(
-    goneFromTheList?.movements.length,
-    MOVEMENTS_PAGE_SIZE,
+  assert.deepEqual(
+    fromTheirs?.movements.map((m) => m.itemPublicId),
+    walked.slice(0, MOVEMENTS_PAGE_SIZE),
     'S4 6: a cursor naming another group’s movement starts at the first page',
   );
 }

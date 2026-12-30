@@ -144,6 +144,16 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   lock first.
 - **Severity:** low.
 
+### A record on another group's prescription takes its place from it (added 2026-12-30, S4 PR 3's review)
+
+- **What & why it's debt:** `movementHistory` (`packages/db/src/queries/progress/`) joins a record's prescription
+  by id alone. If an entry names another group's prescription, a fault the runbook's pre-flight (g) looks for,
+  that prescription's public id places the record in its day and can be the cursor's `itemKey`.
+- **Impact:** an opaque id of another group's, with no name or value. No writer makes such an entry.
+- **Proposed fix:** join it through its block with `athleteTemplateBlockIn`, else use the movement's id, with a
+  proof and a patch.
+- **Severity:** low.
+
 ### The streak's lists have no page size, and today carries no date (added 2026-12-29, the streak shapes' review)
 
 - **What & why it's debt:** `excusalsOf.excusals` has no limit or cursor, which ADR 0010 §1 asks of a list.
