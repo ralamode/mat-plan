@@ -16,6 +16,7 @@ import {
   type RowResult,
   type RowValues,
   type Unit,
+  sameRowValues,
 } from '@mat-plan/shared';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
@@ -31,7 +32,6 @@ import {
   readTyped,
   sameText,
   spokenValues,
-  sameValues,
   targetQuantity,
   textOf,
   type RowField,
@@ -285,9 +285,15 @@ export function useRow(
   /**
    * When this row's last Change landed (`performance.now()`, the clock `event.timeStamp` reads), so
    * a ✓ just after it confirms the set rather than un-ticking it (L6's grace, `press`). Only a
-   * Change that succeeded sets it, and the ✓ it excuses clears it: one grace per Change.
+   * Change that was answered sets it (one refused for another phone's number too: that ✓ would un-tick
+   * their set), and the ✓ it excuses clears it: one grace per Change.
    */
   const changeLanded = useRef(Number.NEGATIVE_INFINITY);
+  /**
+   * The numbers this row sent for its entry and got no answer for (`retry`): any of them may be what
+   * is stored. Until a Change is answered, finding one stored is this phone's own save, not another's.
+   */
+  const unanswered = useRef<{ entryPublicId: string; values: RowValues[] } | null>(null);
 
   const fromPlan = row.logged;
   // When the page's data changes this row (a reload, another phone), an old message no longer
@@ -301,9 +307,9 @@ export function useRow(
   if (
     override?.kind === 'logged' &&
     fromPlan?.entryPublicId === override.entryPublicId &&
-    (sameValues(fromPlan.values, override.values) ||
+    (sameRowValues(fromPlan.values, override.values) ||
       override.planValues === null ||
-      !sameValues(fromPlan.values, override.planValues))
+      !sameRowValues(fromPlan.values, override.planValues))
   ) {
     setOverride(null);
   }
@@ -317,12 +323,12 @@ export function useRow(
     }
     const caughtUp =
       fromPlan?.entryPublicId === override.entryPublicId &&
-      sameValues(fromPlan.values, override.values);
+      sameRowValues(fromPlan.values, override.values);
     // The data may still show what it, or this visit, held before the Change (`lagging`); any other
     // numbers are another phone's.
     const movedOn = fromPlan
       ? fromPlan.entryPublicId !== override.entryPublicId ||
-        !override.lagging.some((values) => sameValues(values, fromPlan.values))
+        !override.lagging.some((values) => sameRowValues(values, fromPlan.values))
       : override.planShown;
     if (caughtUp || movedOn) setOverride(null);
   }
@@ -533,15 +539,34 @@ export function useRow(
   /**
    * A Change (13b-ii): sends the row's new numbers for the stored entry and answers with the result,
    * so `use-change.ts` says what happened. `closed_day` turns the page read-only here, as for a ✓.
+   *
+   * It carries the numbers the row shows (`seenValues`), so another phone's newer ones are not written
+   * over: the answer is then `applied: false` with those. 🔴 **Not over this phone's own lost answer:**
+   * a person who typed 32, was told "Couldn't save" though it was saved, and corrects it to 35 would be
+   * refused by their own 32. So a refusal that comes back with numbers this row sent and never heard
+   * about is sent once more, from those.
    */
   async function amend(values: RowValues): Promise<RowResult> {
     const target = entry;
     const write = day.actions.amendRow;
     if (!target || !write || busy) return RETRY;
     setPending({ write: 'amend', values });
-    const result = await settle(() =>
-      write({ profilePublicId: day.profilePublicId, entryPublicId: target.entryPublicId, values }),
-    );
+    const { entryPublicId } = target;
+    const send = (seenValues: RowValues) =>
+      settle(() =>
+        write({ profilePublicId: day.profilePublicId, entryPublicId, values, seenValues }),
+      );
+    const lost =
+      unanswered.current?.entryPublicId === entryPublicId ? unanswered.current.values : [];
+    let result = await send(target.values);
+    if (result.ok && result.applied === false) {
+      const { values: stored } = result;
+      if (lost.some((sent) => sameRowValues(sent, stored))) result = await send(stored);
+    }
+    if (result.ok) unanswered.current = null;
+    else if (result.reason === ROW_REFUSAL.retry) {
+      unanswered.current = { entryPublicId, values: [...lost, values] };
+    }
     setPending(null);
     if (result.ok) {
       changeLanded.current = performance.now();
@@ -653,7 +678,7 @@ export function useRow(
     copying = false,
   ) {
     if (!workout.workoutPublicId || !item.prescriptionPublicId) return;
-    const clientId = attempt && sameValues(attempt.values, values) ? attempt.clientId : newId();
+    const clientId = attempt && sameRowValues(attempt.values, values) ? attempt.clientId : newId();
     setAttempt({ clientId, values });
     start({ write: 'tick', shown, copiedFrom });
     const result = await settle(() =>
@@ -931,7 +956,7 @@ export function useRow(
       const left = textOf(item, unticked.values);
       const untouched = !hasField || sameText(text, left);
       const read = hasField ? readTyped(item, text, { copy }) : null;
-      const same = read?.ok && !read.empty && sameValues(read.values, unticked.values);
+      const same = read?.ok && !read.empty && sameRowValues(read.values, unticked.values);
       if (untouched || same) return retick(unticked, unticked.hiddenAt);
     }
     if (!canLog) return;

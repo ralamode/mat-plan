@@ -118,6 +118,7 @@ export async function verifyDay(_ctx: VerifyContext): Promise<void> {
   await verifyStoredOrigins();
   // 2w7's flag, after every writer proof: no earlier proof reads `amended` or `applied`.
   await verifyAmendedReplay();
+  await verifyStaleChange();
   // Chunk 2b's read, after 2a's writers: mutations 710, 712 and 713 change only the read, so they
   // pass every writer proof and fail here.
   await verifyUntickedRead();
@@ -497,13 +498,18 @@ async function fixture(tx: VerifyTx) {
   const amend = (
     entryPublicId: string,
     values: RowValues,
-    over: { profilePublicId?: string; today?: string } = {},
+    over: { profilePublicId?: string; today?: string; seenValues?: RowValues } = {},
   ) =>
     settle(
       amendRow(asDb(tx), {
         scope: H_SCOPE,
         today: over.today ?? DAY,
-        input: { profilePublicId: over.profilePublicId ?? athlete.publicId, entryPublicId, values },
+        input: {
+          profilePublicId: over.profilePublicId ?? athlete.publicId,
+          entryPublicId,
+          values,
+          ...(over.seenValues ? { seenValues: over.seenValues } : {}),
+        },
       }),
     );
   const retick = (entryPublicId: string, hiddenAt: string) =>
@@ -3737,6 +3743,142 @@ async function verifyAmendedReplay(): Promise<void> {
       );
     },
     'G1 2w7',
+  );
+}
+
+// ── A Change from an out-of-date screen is not saved over a newer number ───────────────────────────
+
+/**
+ * **`seenValues` (`rowAmendSchema`), through the real writer.** Another phone's number stays, whole:
+ * every column of the entry, its set and its quantities. Mutations 1220 (no guard), 1221 (a retry of
+ * the stored numbers is refused), 1222 (the reps are not compared) and 1223 (the guard comes after
+ * the `amended` mark) each fail one assertion here; 1224 (no lock) fails on `db:concurrency`.
+ */
+async function verifyStaleChange(): Promise<void> {
+  const wr = (reps: number, value: number): RowValues => ({
+    reps,
+    quantities: [{ slot: QUANTITY_SLOT.primary, unit: 'lb', value }],
+  });
+  const PAST = new Date('2000-01-01T00:00:00Z');
+  /** Every column of the row: the entry, its sets and their quantities. */
+  const whole = async (tx: VerifyTx, entryPublicId: string) => {
+    const [entry] = await tx
+      .select()
+      .from(schema.entries)
+      .where(eq(schema.entries.publicId, entryPublicId));
+    const sets = await tx
+      .select()
+      .from(schema.entrySets)
+      .where(eq(schema.entrySets.entryId, entry!.id));
+    const quantities = await tx
+      .select({ row: schema.entrySetQuantities })
+      .from(schema.entrySetQuantities)
+      .innerJoin(schema.entrySets, eq(schema.entrySets.id, schema.entrySetQuantities.entrySetId))
+      .where(eq(schema.entrySets.entryId, entry!.id));
+    return { entry: entry!, sets, quantities };
+  };
+  /** A logged set at `values`, its `updated_at`s wound back so a write to any of them shows. */
+  const loggedAt = async (f: Fixture, tx: VerifyTx, values: RowValues) => {
+    const { entryPublicId } = expectOk(
+      await f.tick({ prescriptionPublicId: f.p.weightReps.publicId, values }),
+      'stale Change: the set is logged',
+    );
+    const { entry, sets } = await whole(tx, entryPublicId);
+    const past = { updatedAt: PAST };
+    await tx.update(schema.entries).set(past).where(eq(schema.entries.id, entry.id));
+    for (const set of sets) {
+      await tx.update(schema.entrySets).set(past).where(eq(schema.entrySets.id, set.id));
+      await tx
+        .update(schema.entrySetQuantities)
+        .set(past)
+        .where(eq(schema.entrySetQuantities.entrySetId, set.id));
+    }
+    return entryPublicId;
+  };
+
+  await proof(
+    'stale Change 1: another phone’s number stays, whole',
+    async (f, tx) => {
+      for (const [what, seenValues] of [
+        ['load', wr(8, 30)],
+        ['reps', wr(7, 35)],
+      ] as const) {
+        const id = await loggedAt(f, tx, wr(8, 35));
+        const before = await whole(tx, id);
+        assert.deepEqual(
+          await f.amend(id, wr(8, 32), { seenValues }),
+          { ok: true, entryPublicId: id, values: wr(8, 35), applied: false },
+          `stale Change 1: an out-of-date ${what} answers the stored row, \`applied: false\``,
+        );
+        assert.deepEqual(
+          await whole(tx, id),
+          before,
+          `stale Change 1: an out-of-date ${what} writes no column of the row`,
+        );
+        expectOk(await f.untick(id), 'stale Change 1: the slot is freed');
+      }
+    },
+    'stale Change',
+  );
+
+  await proof(
+    'stale Change 2: what is still saved',
+    async (f, tx) => {
+      // The row is what the screen showed: saved, and the next Change from there too.
+      const id = await loggedAt(f, tx, wr(8, 30));
+      const landed = expectOk(
+        await f.amend(id, wr(8, 32), { seenValues: wr(8, 30) }),
+        'stale Change 2: a Change from the stored numbers',
+      );
+      assert.deepEqual(
+        landed,
+        { ok: true, entryPublicId: id, values: wr(8, 32) },
+        'stale Change 2: a Change from the stored numbers is saved, with no `applied`',
+      );
+      // Sent again after its answer was lost: the store already holds it.
+      await tx
+        .update(schema.entries)
+        .set({ amended: null, updatedAt: PAST })
+        .where(eq(schema.entries.publicId, id));
+      assert.deepEqual(
+        await f.amend(id, wr(8, 32), { seenValues: wr(8, 30) }),
+        landed,
+        'stale Change 2: a retry whose first answer was lost is answered as the first was',
+      );
+      const { entry } = await whole(tx, id);
+      assert.deepEqual(
+        [entry.amended, entry.updatedAt.getTime() > PAST.getTime()],
+        [true, true],
+        'stale Change 2: and it is written, as a Change to the same numbers always was',
+      );
+      // A page loaded before `seenValues` shipped sends none.
+      assert.deepEqual(
+        await f.amend(id, wr(5, 40)),
+        { ok: true, entryPublicId: id, values: wr(5, 40) },
+        'stale Change 2: a Change with no `seenValues` is saved as it always was',
+      );
+    },
+    'stale Change',
+  );
+
+  await proof(
+    'stale Change 3: a refusal still comes first',
+    async (f, tx) => {
+      const id = await loggedAt(f, tx, wr(8, 35));
+      const seenValues = wr(8, 30);
+      expectRefused(
+        await f.amend(id, { quantities: [] }, { seenValues }),
+        ROW_REFUSAL.bad_value,
+        'stale Change 3: a blank is bad_value, whatever the screen showed',
+      );
+      expectOk(await f.untick(id), 'stale Change 3: the un-tick');
+      expectRefused(
+        await f.amend(id, wr(8, 32), { seenValues }),
+        ROW_REFUSAL.not_found,
+        'stale Change 3: an un-ticked set is not_found, and its numbers are not answered',
+      );
+    },
+    'stale Change',
   );
 }
 

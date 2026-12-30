@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { ROW_REFUSAL, type DayPlan, type RowAmend, type RowResult } from '@mat-plan/shared';
+import {
+  QUANTITY_SLOT,
+  ROW_REFUSAL,
+  type DayPlan,
+  type RowAmend,
+  type RowResult,
+  type RowValues,
+} from '@mat-plan/shared';
 import {
   closedDayLoggedOnly,
   everyTypeOnce,
@@ -1566,6 +1573,139 @@ describe('another phone’s Change over a draft that was not an edit (12c-iii fo
     await act(async () => control.setPlan(amendedElsewhere(control.plan, 35)));
     expect(load().value).toBe('40');
     expect(within(bench()).getByText(DAY_COPY.change.notSaved('35 lb × 8'))).toBeTruthy();
+  });
+});
+
+describe('a Change or Undo from an out-of-date screen is not saved', () => {
+  const at = (value: number): RowValues => ({
+    reps: 8,
+    quantities: [{ slot: QUANTITY_SLOT.primary, unit: 'lb', value }],
+  });
+  const same = (a: RowValues, b: RowValues) =>
+    JSON.stringify([a.reps, a.quantities]) === JSON.stringify([b.reps, b.quantities]);
+  /** The server's rule over one stored row. `lose`: the next save lands and its answer does not. */
+  function serve() {
+    const store = { values: at(27.5), lose: false, sent: [] as RowAmend[] };
+    const control = mount(yesterdayHalfDone, {
+      change: true,
+      wrap: () => ({
+        amendRow: async (input): Promise<RowResult> => {
+          const { entryPublicId, values, seenValues } = input;
+          store.sent.push(input);
+          if (seenValues && !same(seenValues, store.values) && !same(values, store.values)) {
+            return { ok: true, entryPublicId, values: store.values, applied: false };
+          }
+          store.values = values;
+          if (!store.lose) return { ok: true, entryPublicId, values };
+          store.lose = false;
+          return { ok: false, reason: ROW_REFUSAL.retry };
+        },
+      }),
+    });
+    return { store, control };
+  }
+  const line = (text: string) => within(bench()).queryByText(text);
+  const STALE_35 = DAY_COPY.change.stale('35 lb × 8');
+  const said35 = DAY_COPY.announce.changedElsewhere(setLabel(1), `35 ${SPOKEN.lb}, 8 reps`);
+  const undoButton = () => within(bench()).queryByRole('button', { name: DAY_COPY.change.undo });
+  const retryButton = () => within(bench()).queryByRole('button', { name: DAY_COPY.change.retry });
+
+  it('🔴 a Change: the newer number stays and is said, and leaving the row again sends nothing', async () => {
+    const { store } = serve();
+    store.values = at(35);
+    type(load(), '30');
+    await leave(load());
+    expect(store.sent).toEqual([expect.objectContaining({ values: at(30), seenValues: at(27.5) })]);
+    expect(store.values).toEqual(at(35));
+    expect(load().value).toBe('35');
+    expect(line(STALE_35)).toBeTruthy();
+    expect(status()).toBe(said35);
+    expect(benchTick().getAttribute('aria-pressed')).toBe('true');
+    expect([undoButton(), retryButton()]).toEqual([null, null]);
+    act(() => load().focus());
+    await leave(load());
+    expect(store.sent).toHaveLength(1);
+  });
+
+  it('typing again: the line goes, the row says what it was, and the next save lands', async () => {
+    const { store } = serve();
+    store.values = at(35);
+    type(load(), '30');
+    await leave(load());
+    type(load(), '32');
+    expect(line(STALE_35)).toBeNull();
+    expect(line(DAY_COPY.change.notSaved('35 lb × 8'))).toBeTruthy();
+    expect(retryButton()).toBeNull();
+    await leave(load());
+    expect(store.sent.at(-1)).toMatchObject({ values: at(32), seenValues: at(35) });
+    expect(store.values).toEqual(at(32));
+    expect(line(DAY_COPY.change.changed('35 lb', '32 lb'))).toBeTruthy();
+  });
+
+  it('🔴 an Undo: the newer number stays, and Undo is offered no more', async () => {
+    const { store } = serve();
+    type(load(), '30');
+    await leave(load());
+    store.values = at(35);
+    await press(undoButton()!);
+    expect(store.sent.at(-1)).toMatchObject({ values: at(27.5), seenValues: at(30) });
+    expect(store.values).toEqual(at(35));
+    expect(load().value).toBe('35');
+    expect(line(STALE_35)).toBeTruthy();
+    expect(undoButton()).toBeNull();
+  });
+
+  it('the line goes when the stored number changes again', async () => {
+    const { store, control } = serve();
+    store.values = at(35);
+    type(load(), '30');
+    await leave(load());
+    const next: DayPlan = structuredClone(control.plan);
+    const row = next.workouts.flatMap((w) => w.items).find((i) => i.name === 'DB bench press')!
+      .rows[0]!;
+    row.logged!.values = at(40);
+    await act(async () => control.setPlan(next));
+    expect(load().value).toBe('40');
+    expect(line(STALE_35)).toBeNull();
+  });
+
+  it('a ✓ just after it does not un-tick the other phone’s set', async () => {
+    const { store, control } = serve();
+    store.values = at(35);
+    type(load(), '30');
+    await leave(load());
+    await press(benchTick(), performance.now() + 100);
+    expect(control.actions.untickRow).not.toHaveBeenCalled();
+  });
+
+  it('🔴 this phone’s own save, its answer lost, then corrected: the correction is saved', async () => {
+    const { store } = serve();
+    store.lose = true;
+    type(load(), '32');
+    await leave(load());
+    expect(line(DAY_COPY.change.failed('27.5 lb × 8'))).toBeTruthy();
+    type(load(), '35');
+    await leave(load());
+    expect(store.values).toEqual(at(35));
+    expect(store.sent.map((s) => [s.values, s.seenValues])).toEqual([
+      [at(32), at(27.5)],
+      [at(35), at(27.5)],
+      [at(35), at(32)],
+    ]);
+    expect(line(DAY_COPY.change.changed('27.5 lb', '35 lb'))).toBeTruthy();
+  });
+
+  it('a lost answer, then another phone’s number: the correction is not saved', async () => {
+    const { store } = serve();
+    store.lose = true;
+    type(load(), '32');
+    await leave(load());
+    store.values = at(35);
+    type(load(), '40');
+    await leave(load());
+    expect(store.values).toEqual(at(35));
+    expect(store.sent).toHaveLength(2);
+    expect(line(STALE_35)).toBeTruthy();
   });
 });
 

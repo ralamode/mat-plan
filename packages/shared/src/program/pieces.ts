@@ -212,6 +212,14 @@ export const rowValuesSchema = z.object({
 });
 export type RowValues = z.infer<typeof rowValuesSchema>;
 
+/** Two rows hold the same numbers: `5` and `5.0` are one value. Order of quantities is ignored. */
+export function sameRowValues(a: RowValues, b: RowValues): boolean {
+  if (a.reps !== b.reps || a.quantities.length !== b.quantities.length) return false;
+  return a.quantities.every((q) =>
+    b.quantities.some((p) => p.slot === q.slot && p.unit === q.unit && p.value === q.value),
+  );
+}
+
 /**
  * An item's place in a superset, or `null` for an item on its own. One name everywhere: the editor,
  * the writers and the day page all say `{ group, order }`.

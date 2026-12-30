@@ -262,6 +262,8 @@ export const DAY_COPY = {
     notSaved: (was: string) => `${NOT_SAVED_LEAD} ${was}.`,
     failed: (still: string) => `Couldn’t save. Still ${still}.`,
     undoFailed: (still: string) => `Couldn’t undo. Still ${still}.`,
+    /** A Change or Undo from an out-of-date screen: not saved, and this is what is stored. */
+    stale: (now: string) => `Not saved. Another device changed this to ${now}.`,
     kept: {
       missing: (kept: string) => `Kept ${kept}: enter a number to change it.`,
       not_a_number: (kept: string) => `Kept ${kept}: numbers only.`,

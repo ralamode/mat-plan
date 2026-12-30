@@ -18,7 +18,6 @@ import {
   readAmend,
   placeholderOf,
   readTyped,
-  sameValues,
   textOf,
 } from './row-values';
 
@@ -194,13 +193,11 @@ describe('L15: PREVIOUS never shows a bare number beside a weight column', () =>
   });
 });
 
-describe('sameValues, textOf and formatRowValues', () => {
+describe('textOf and formatRowValues', () => {
   const five = { quantities: [{ slot: primary, unit: 'min' as const, value: 5 }] };
 
-  it('5 and 5.0 are one value', () => {
-    const typed = readTyped(splits, q('5.0'));
-    expect(typed.ok && sameValues(typed.values, five)).toBe(true);
-    expect(sameValues(five, { quantities: [] })).toBe(false);
+  it('a typed 5.0 is 5', () => {
+    expect(readTyped(splits, q('5.0'))).toMatchObject({ ok: true, values: five });
   });
 
   it('a row’s values as field text and as display text', () => {

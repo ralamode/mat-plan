@@ -91,4 +91,39 @@ export const AMENDED_REPLAY_RACE_CASES: readonly RaceCase[] = [
       );
     },
   },
+  {
+    name: 'two Changes from the same screen’s numbers: the second waits, then answers the first’s numbers, not applied',
+    async run(ctx) {
+      const setup = await ctx.open('the setup');
+      const { id, scope, ids } = await householdWith(setup, ['Yard One']);
+      const { newTick, profilePublicId, day } = await loggableItem(setup, id, ids[0]!);
+      const first = await newTick()(setup.db, scope);
+      assert.ok(first.ok, 'stale Change race: the set is logged');
+      const { entryPublicId, values: seenValues } = first;
+      const change =
+        (values: RowValues) =>
+        (exec: unknown, inScope: typeof scope): ReturnType<typeof amendRow> =>
+          amendRow(exec as Session['db'], {
+            scope: inScope,
+            today: day,
+            input: { profilePublicId, entryPublicId, values, seenValues },
+          });
+      const { won, lost } = await race(
+        ctx,
+        setup,
+        scope,
+        change(CHANGED),
+        change({ reps: 9, quantities: [] }),
+        'stale Change race: the second Change waits for the first',
+      );
+      assert.deepEqual(
+        [won, lost],
+        [
+          { ok: true, entryPublicId, values: CHANGED },
+          { ok: true, entryPublicId, values: CHANGED, applied: false },
+        ],
+        'stale Change race: one is saved, the other answers its numbers, `applied: false`',
+      );
+    },
+  },
 ];

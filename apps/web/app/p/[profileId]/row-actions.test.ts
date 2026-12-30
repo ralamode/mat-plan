@@ -126,6 +126,7 @@ const amendInput = () => ({
   profilePublicId: PROFILE_ID,
   entryPublicId: ENTRY_ID,
   values: { reps: 6, quantities: [] },
+  seenValues: { reps: 8, quantities: [] },
 });
 
 const addExtraInput = () => ({
@@ -325,6 +326,10 @@ describe('the row actions (FAM-1 12b)', () => {
     [
       'a Change with a negative number',
       () => amendRowAction({ ...amendInput(), values: { reps: -1, quantities: [] } }),
+    ],
+    [
+      'a Change whose shown numbers are not a row’s',
+      () => amendRowAction({ ...amendInput(), seenValues: { reps: -1, quantities: [] } }),
     ],
     ['a Change with no values', () => amendRowAction({ ...amendInput(), values: undefined })],
     ['not an object at all', () => logRowAction('a string')],

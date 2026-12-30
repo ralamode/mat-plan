@@ -64,6 +64,7 @@ import {
   publicSetupRefusal,
   SETUP_PUBLIC_REFUSAL,
   SETUP_REFUSAL,
+  sameRowValues,
 } from '@mat-plan/shared';
 import { occurrencesOn, type ScheduleFacts } from '@mat-plan/shared/program/dueness';
 import type { DayFakeSeed } from '@mat-plan/shared/program/fixtures/pending';
@@ -599,6 +600,12 @@ export function createFakeDayActions(
         const stored = { trackingType, unit: loggedRowUnit(trackingType, found.logged.values) };
         const values = fillRowValues(stored, parsed.data.values, null);
         if (!values) return refuse(ROW_REFUSAL.bad_value);
+        // Another phone changed the row since the screen read it: nothing is written, as the writer.
+        const { seenValues } = parsed.data;
+        const now = found.logged.values;
+        if (seenValues && !sameRowValues(seenValues, now) && !sameRowValues(values, now)) {
+          return { ...done(found.logged), applied: false as const };
+        }
 
         // A changed number is typed and loses its mark; the rest keep theirs (P80, L9).
         const origins = rowOrigins(trackingType, values, parsed.data.values, found.logged);

@@ -422,7 +422,12 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     name: 'rowAmendSchema',
     schema: rowAmendSchema,
     class: 'input',
-    example: { profilePublicId: A_PROFILE, entryPublicId: AN_ENTRY, values: { quantities: [] } },
+    example: {
+      profilePublicId: A_PROFILE,
+      entryPublicId: AN_ENTRY,
+      values: { quantities: [] },
+      seenValues: { quantities: [] },
+    },
   },
   {
     name: 'addExtraSchema',

@@ -646,11 +646,19 @@ export type RowRetick = z.infer<typeof rowRetickSchema>;
  * ⚠️ **The writer enforces this, not the schema.** Which fields are required depends on the item's
  * tracking type, and this input names an entry, not an item: only the writer, which reads the
  * entry, knows the type. The schema checks that each number given is a number in range.
+ *
+ * **`seenValues` is the row as the screen showed it when this was sent** (Undo included), all of its
+ * numbers, for the same reason `values` holds them all. When the stored row is neither that nor
+ * `values` already, someone else changed it: nothing is written, and the answer is `applied: false`
+ * with the row as stored. A guard only: never stored and never logged. Optional for good, as a page
+ * loaded before it shipped sends none and its Change is written as it always was (ADR 0010, § Delta
+ * 2026-12-30).
  */
 export const rowAmendSchema = z.object({
   profilePublicId: lowerCaseUuidSchema,
   entryPublicId: lowerCaseUuidSchema,
   values: rowValuesSchema,
+  seenValues: rowValuesSchema.optional(),
 });
 export type RowAmend = z.infer<typeof rowAmendSchema>;
 
@@ -678,7 +686,7 @@ export const ROW_REFUSAL = keyBySelf(ROW_REFUSALS);
  * numbers filled in where the write left them out. `hiddenAt` is set by an un-tick.
  *
  * **`applied: false`: the answer is the row as stored, not this write's effect** (ADR 0010 §5, which
- * this follows; chunk 0 plan P11). A losing write, and a replay of a ✓ whose row has since been
+ * this follows; chunk 0 plan P11). A losing write (a Change whose `seenValues` are out of date), and a replay of a ✓ whose row has since been
  * amended, answer it, with `values` as the row is stored now: that is ADR 0010's `current`, so no
  * second key holds the same row. **A replay of a ✓ whose row is not amended since answers the
  * identical original success, with no `applied`** ("amended" is the act, not a value comparison), so a lost response's retry gets exactly the first answer.

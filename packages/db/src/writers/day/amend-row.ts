@@ -5,6 +5,7 @@ import {
   type RowAmend,
   type RowResult,
   rowOrigins,
+  sameRowValues,
 } from '@mat-plan/shared';
 import { and, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -104,6 +105,15 @@ export async function amendRow(
       null,
     );
     if (!values) refuse(ROW_REFUSAL.bad_value);
+
+    // 7b — another phone changed the row since this one's screen read it: nothing is written, not even
+    //      the `amended` mark, and the answer is the row as stored. The entry is locked (step 2), so of
+    //      two Changes in flight the second reads the first's numbers here. Numbers already stored are
+    //      a retry whose answer was lost, and are accepted as ever.
+    const { seenValues } = input;
+    if (seenValues && !sameRowValues(seenValues, logged) && !sameRowValues(values, logged)) {
+      return { ok: true, entryPublicId: input.entryPublicId, values: logged, applied: false };
+    }
 
     // 8 — the write, in place; the text the row was logged against is kept (A7). The origins are the
     //     shared rule's over the row as logged (spec K4): a number sent unchanged keeps its origin,
