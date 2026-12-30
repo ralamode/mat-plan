@@ -146,7 +146,10 @@ export const changeRoleResultSchema = resultOf(
 );
 export type ChangeRoleResult = z.infer<typeof changeRoleResultSchema>;
 
-/** End an adult's membership. No athlete's history changes. Which invites end with it is the writer's to settle. */
+/**
+ * End an adult's membership. No athlete's history changes. Every invite of the group nobody has accepted
+ * ends with it, whoever sent it (spec § Delta 4, item 3); a role change or leaving ends only that adult's own.
+ */
 export const removeMemberSchema = z.strictObject(membershipWrite);
 export type RemoveMember = z.infer<typeof removeMemberSchema>;
 export const removeMemberResultSchema = resultOf({}, [...OWNERS, GROUP_REFUSAL.last_owner], {});
