@@ -631,15 +631,15 @@ _Started 2026-12-01 (maintainer)._ **This chart is Beta 1's canonical progress c
 embeds it in its description per AGENTS.md → "Milestone PRs also embed a progress chart", with its
 own bar marked `active` and `(this PR #NNN)` appended to that bar's label, in the description's copy
 only: a Gantt chart has no `style` line, so the label is the only highlight a reader sees, and this
-file's chart never carries a PR number. **Dates are forecasts, not commitments.** _Redrawn 2026-12-26_ from measured pace:
+file's chart never carries a PR number. **Dates are forecasts, not commitments.** _Redrawn 2026-12-30_ from measured pace:
 
-- all lanes together merged about 16 PRs a day over the last two weeks (227 from Dec 11 to 24);
-- one migration can be unapplied on `main` at a time, and six were applied from Dec 10 to 26.
+- all lanes together merged about 18 PRs a day over the last two weeks (249 from Dec 16 to 29);
+- one migration can be unapplied on `main` at a time, and seven were applied from Dec 10 to 30.
 
-⚠️ **The migrations are the chart's weakest forecast.** Chunk 1 has six left (counting (h)–(i) and
-(l)–(m) as one each), chunk 7 has five, and G2's spec counts 15 to 17. The chart puts those 26 to 28
-into about three weeks, against six since Dec 10. If that pace doesn't rise, S1 to S7 and the
-widening slip.
+⚠️ **The migrations are the chart's weakest forecast.** Chunk 1 has five left (counting (h)–(i) and
+(l)–(m) as one each), chunk 7 has five, the invites have one or two, and G2's spec counts 13 to 16. The
+chart puts those 24 or more into about three weeks, against seven in the last three. If that pace
+doesn't rise, S1 to S7 and the widening slip.
 
 **Who edits the chart** (so that it is not a file every lane edits, `parallel-work.md` gate 6):
 
@@ -684,12 +684,12 @@ gantt
 
   section Ops and performance
   OPS-3 - the restore tool                             :done,   ops3t, 2026-12-09, 2d
-  OPS-3 - the maintainer's restore drill               :active, ops3, after ops3t, 20d
+  OPS-3 - the maintainer's restore drill               :active, ops3, after ops3t, 27d
   PRIV-3 2b, 3 and 3b - lane O                         :done,   priv3, 2026-12-04, 7d
-  OSS-1 ref scan - built, the maintainer's sign-off left :active, oss1, 2026-12-08, 23d
+  OSS-1 ref scan - built, the maintainer's sign-off left :active, oss1, 2026-12-08, 30d
   Maintainer - live Clerk email read (A3)              :done,   clerk, 2026-12-01, 1d
   PERF-3 - the faster tick                             :done,   perf, 2026-11-26, 5d
-  PERF-3 - the maintainer's gym re-measure             :active, gym, after perf, 30d
+  PERF-3 - the maintainer's gym re-measure             :active, gym, after perf, 37d
 
   section G1a - the first release
   Maintainer confirms The Daily Five                   :done,   d5, 2026-12-01, 1d
@@ -714,8 +714,8 @@ gantt
   13+ - migration, the tick's version and time         :done,   a13m, 2026-12-21, 1d
   13+ - the setup tick, with the setup screen          :done,   a13t, 2026-12-23, 1d
   Slice 2 - the setup screen goes live                 :done,   s2i, 2026-12-23, 1d
-  JOIN-1 - sign-in returns to Settings, the maintainer's checks :crit, active, rtn, 2026-12-23, 5d
-  Chunk 8 - library fixes reach the app, a rehearsal   :crit, active, cat1, 2026-12-23, 6d
+  JOIN-1 - sign-in returns to Settings                 :done,   rtn, 2026-12-30, 1d
+  Chunk 8 - library fixes reach the app, rehearsed     :active, cat1, 2026-12-23, 11d
   13+ - create-household refuses, after the tick       :active, a13r, after s2i rtn cat1, 1d
   Contract owner - e2e admission seam (lane O's O-7)   :        seam, after rtn, 1d
   Slice 2 - lane O's e2e over the live screens         :        s2e, after seam, 1d
@@ -723,30 +723,41 @@ gantt
   Prescribed-weight check - the contract owner's shapes :done,   pwc, 2026-12-24, 1d
   Prescribed-weight check - saving a workout (P8)      :done,   pw8, 2026-12-24, 1d
   Prescribed-weight check - putting someone on (P9)    :done,   pw9, 2026-12-25, 1d
-  Prescribed-weight check - restoring someone (P10)    :active, pw10, after pw9, 2d
-  Prescribed-weight check - the server's half (2 PRs)  :        pw, after pw10 pwc, 1d
+  Prescribed-weight check - restoring someone (P10)    :done,   pw10, 2026-12-28, 1d
+  Prescribed-weight check - the server's half (2 PRs)  :active, pw, 2026-12-27, 6d
   Chunk 2w - the reads show a move (slice 3)           :done,   w2r, 2026-12-26, 1d
-  Chunk 2w - dated weekdays (slice 3)                  :crit, done, w2k, 2026-12-27, 1d
-  Chunk 2w - Move day works (slice 3)                  :active, w2d, 2026-12-28, 2d
-  Chunk 2w - extras, and edited sets marked (slice 4)  :        w2x, after rtn, 2d
+  Chunk 2w - dated weekdays (slice 3)                  :crit, done, w2k, 2026-12-28, 1d
+  Chunk 2w - Move day works (slice 3)                  :done,   w2d, 2026-12-30, 1d
+  Chunk 2w - the missed-workout sheet (slice 3)        :active, w2m, 2026-12-30, 2d
+  Chunk 2w - extras, and edited sets marked (slice 4)  :done,   w2x, 2026-12-29, 1d
+  Chunk 2w - an extra's distance and unit (slice 4)    :active, w2u, 2026-12-29, 2d
   Chunk 1 - migration (e)                              :done,   me, 2026-12-26, 1d
-  Chunk 2w - the starter goes live (slice 5)           :        w2s, after me d5, 1d
-  Chunk 1 - migrations (f) to (i)                      :crit,   m1f, after w2k me, 3d
+  Chunk 2w - the starter can be copied (slice 5)       :done,   w2sw, 2026-12-29, 1d
+  Chunk 2w - the starter goes live (slice 5)           :active, w2s, after w2sw, 2d
+  Chunk 1 - migration (f)                              :crit, done, mf, 2026-12-29, 1d
+  Each migration is tested against production's code   :crit, active, cd5, 2026-12-29, 3d
+  Chunk 1 - migrations (g) to (i)                      :crit,   m1f, after mf cd5, 2d
   Chunk 2w - Change days (slice 3)                     :crit,   w2c, after m1f w2d w2x, 1d
-  Chunk 1 - migrations (j) and (k), behind the writers :        m1j, after w2c w2x w2s, 2d
-  Chunk 1 - migrations (l) and (m), if adopted         :        mlm, after m1j, 1d
+  Second adult joins - JOIN-1 PRs 1 to 3, built ahead  :active, jnb, 2026-12-29, 4d
+  JOIN-1 - the invites' migrations                     :crit,   jm, after m1f jnb, 1d
+  Chunk 1 - migrations (j) and (k), behind the writers :crit,   m1j, after w2c w2x w2s w2u pw jm, 2d
+  Chunk 1 - migrations (l) and (m), if adopted         :crit,   mlm, after m1j, 1d
   Lane L - the day page's screens, on the preview (3a) :done,   l3s, 2026-12-10, 3d
-  Lane L - e2e over the live day page (3a)             :        l3, after w2d w2x w2s, 1d
+  Lane L - e2e over the live day page (3a)             :        l3, after w2d w2m w2x w2u w2s, 1d
   Lane P - the programs screens, on the preview (4a)   :done,   p4s, 2026-12-10, 3d
   Lane P - e2e over the live programs pages (4a)       :        p4, after w2c, 1d
   Chunk 6 - the maintainer's household uses G1a for a week :    iw, after w2s w2c mlm l3 p4 o0 o5s hh a13c a13t a13r pw, 7d
 
   section From MANUAL-1
   JOIN-1 PR 0 - the recent-sign-in check               :done,   stu, 2026-12-23, 1d
-  Second adult joins - JOIN-1 PRs 1 to 6 (from G2)     :        join, after a13r stu rtn, 4d
-  Admit screen - core, operator gate, screen (3 PRs)   :        adm, after join, 2d
-  Household rename, the name shown (2 PRs)             :        ren, after join, 1d
+  Second adult joins - the rest of JOIN-1 PRs 1 to 6   :        join, after jm stu rtn, 3d
+  MEMBER-1 - an adult is removed by hand, PRs 1 and 2  :active, mem, 2026-12-30, 2d
+  Admit screen - the core                              :done,   admc, 2026-12-28, 1d
+  Admit screen - operator gate, screen (2 PRs)         :        adm, after join, 1d
+  Household rename - the server's half                 :done,   rens, 2026-12-28, 1d
+  Household rename - the name shown                    :        ren, after join rens, 1d
   Deletion asked in the app - DEL-1 (7 PRs)            :        del, after ren stu, 4d
+  MEMBER-1 - its invites, deletion and erasure (3 PRs) :        mem2, after mem join del, 1d
   PURGE-1 PR 1 - the scheduler                         :        pg1, after join, 1d
 
   section G1b - the weight work
@@ -758,22 +769,27 @@ gantt
 
   section G2 - 3-5 groups
   G2 spec                                              :done,   g2s, 2026-12-23, 1d
-  F0 - decision records and each screen's prototype    :active, gfd, after g2s, 5d
-  One prototype of all of G2, on a phone               :crit, active, gp, 2026-12-24, 4d
-  The maintainer walks it, gives feedback; it freezes  :crit,   gok, after gp, 2d
-  F0 - the shapes and the vectors (5 PRs)              :crit,   gf0, after gok gfd, 2d
-  S1 - a streak number on Today (20 PRs)               :crit,   gs1, after gf0 w2c, 4d
+  F0 - decision records and each screen's prototype    :done,   gfd, 2026-12-29, 1d
+  One prototype of all of G2, on a phone               :crit, done, gp, 2026-12-29, 1d
+  The maintainer walks it, gives feedback; it freezes  :crit, done, gok, 2026-12-29, 1d
+  F0 - the shapes and the vectors (5 PRs)              :crit, active, gf0, 2026-12-29, 5d
+  S1 - two pure rules and first tables, built ahead    :crit, active, gs1a, 2026-12-30, 4d
+  S3 - the one rule for 30 days                        :active, gs3a, 2026-12-30, 2d
+  S4 - today's export pinned, the reads timed          :done,   gs4t, 2026-12-30, 1d
+  S4 - movement history and weigh-ins, the reads       :active, gs4a, 2026-12-30, 2d
+  S6 - shared lists and folders, no behaviour          :active, gs6a, 2026-12-30, 2d
+  S1 - a streak number on Today (20 PRs)               :crit,   gs1, after gf0 gs1a w2c jm, 4d
   S2 - excuse, settle, explain (11-13 PRs)             :crit,   gs2, after gs1 stu, 3d
-  S3 - History and corrections (27 PRs)                :crit,   gs3, after gs2, 3d
-  S4 - Progress (14-15 PRs)                            :        gs4, after gs2, 2d
-  S5 - Last time and the note (8-9 PRs)                :        gs5, after gs2, 1d
-  S6 - programs (43 PRs)                               :crit,   gs6, after gs1, 6d
+  S3 - History and corrections (27 PRs)                :crit,   gs3, after gs2 gs3a, 5d
+  S4 - Progress (14-15 PRs)                            :        gs4, after gs2 gs4t gs4a, 3d
+  S5 - Last time and the note (8-9 PRs)                :        gs5, after gs2, 2d
+  S6 - programs (43 PRs)                               :crit,   gs6, after gs1 gs6a, 8d
   S7 - groups and roles (9-13 PRs)                     :        gs7, after gs2 join del, 2d
   X - drills, measurements, evidence (5-6 PRs)         :crit,   gx, after gs3 gs4 gs5 gs6 gs7, 2d
   Two weeks of use by the maintainer's household       :        use, after w2s w2c mlm l3 p4 o0 o5s hh a13c a13t a13r pw, 14d
   Invite family 1 - no date set, drawn at its earliest :milestone, inv, after iw ops3 clerk join adm del gx, 0d
   The maintainer's group uses it for a week            :crit,   gwk, after gx, 7d
-  Widen to 3-5 groups                                  :milestone, wide, after gwk use adm inv, 0d
+  Widen to 3-5 groups                                  :milestone, wide, after gwk use adm inv mem2, 0d
 ```
 
 **How to read and update it:**
@@ -787,9 +803,10 @@ gantt
 - **A `done` bar carries the date its work merged,** so it no longer moves with the bars before it.
 - **The migration queue is one serial queue.** Its order is (a), (d), (b), (c), then the 13+ tick's
   migration (`a13m`, [plan](../plans/beta1-audience-13-plus-statement.md)), then (e),
-  all applied, then (f) to (m), then chunk 7. (e) was held for the alignment until 2026-12-25, when the
-  maintainer released it, and was applied on Dec 26. (f) to (i) also come after the writer that dates weekdays, and Change days
-  comes after them, so they are drawn apart from (j) and (k), which wait for every writer. G2's
+  then (f), all applied. Next come (g) to (i), then the invites', then S1's first tables, with (j) to (m)
+  once every writer is live, then chunk 7. Before (g), each migration PR starts to run the code in production
+  against its new schema (`cd5`), which G2's migrations rely on. Change days comes after (i), so (g) to (i) are drawn
+  apart from (j) and (k). The migrations for deleting in the app come after the invites' _(maintainer, 2026-12-29)_. G2's
   migrations join the same queue; the chart can't draw one queue shared by two sections.
 - **"Signing in with an invite creates a household" is slice 2.** The writer, the 13+ tick and the
   setup screen are live (2026-12-23). The milestone still waits for its proof in a browser: the
@@ -805,18 +822,14 @@ gantt
 - **(l) and (m) are drawn as adopted.** If chunk 1's plan adopts the EXCLUDE, they are part of
   slice 3 and chunk 6 waits for them. If it does not, they do not exist: the bar is deleted,
   and what named it names (j) and (k).
-- **Two open PRs hold the way to the invite, and each waits for the maintainer.**
-  - `JOIN-1`'s return to Settings after signing in (`rtn`) waits for three sign-in checks, which have no
-    date. `main` was held for migration (e) on Dec 26, so this is drawn a day later than before. The PR that
-    dates weekdays, Move day, the extras and the e2e admission seam all edit files it changes, so they start
-    after it. So do `create-household` refusing and the join.
-  - The library's fixes (`cat1`) wait for a rehearsal against a copy of the database. `create-household` refusing
-    waits for that too, and so do the catalog's retype and load classes (chunk 8's 8.3 and 8.4).
+- **One open PR still holds a bar on the way to the invite.** The library's fixes (`cat1`) passed their rehearsal
+  against a copy of the database on 2026-12-29. They merge after the prescribed-weight check's server half.
+  `create-household` refusing waits for them, and so do the catalog's retype and load classes (chunk 8's 8.3 and
+  8.4). `JOIN-1`'s return to Settings after signing in is on `main` since 2026-12-30, so what waited for it can start.
 - **The writer bars are drawn at their earliest, by [chunk 2w's plan](../plans/beta1-g1-chunk-2w-writers.md#decisions)'s
-  "Waits for" column.** The extras wait for no other writer, so they are no longer drawn behind Move day, and the
-  starter waited only for migration (e), which is applied. The reads that show a move are on `main`; nothing shows on screen until
-  Move day stores one. Change days still comes after the extras (the plan's D3). They share one
-  builder's queue, so where bars overlap, the later ones slip.
+  "Waits for" column.** Move day and the extras are live. Two smaller parts are left beside them: the sheet for a missed workout, and
+  the distance and unit on an extra. The server can copy the starter; its screen is not live yet. Change days comes
+  after migrations (g) to (i). They share one builder's queue, so where bars overlap, the later ones slip.
 - **The lane bars are [§ Lanes for Beta 1](#lanes-for-beta-1-vertical-slicing)'s.** L, P and O stay. L's and P's screens
   are built, and each part shows on the live pages once its writer is wired. What is left is each lane's e2e over them. A lane's screens start at the spec's Gate
   A, once the lanes are refreshed.
@@ -832,9 +845,8 @@ gantt
   prescribed weight _(maintainer, 2026-12-23)_. That check asks the adult to confirm a weight far
   above an athlete's usual when a workout is saved, an athlete is put on a program or an archived
   athlete is restored. It needs the contract owner's shapes, which are on `main`, and none of chunk 7's columns. Its
-  screens are three PRs (P8 to P10), and the server's half is two more after them. P8 and P9 are on `main`, on
-  the preview only: the live app asks once the server's half ships. P10 is being changed to load its check
-  only when Restore is tapped _(maintainer, 2026-12-26)_.
+  screens are three PRs (P8 to P10), and the server's half is two more after them. All three are on
+  `main`, on the preview only: the live app asks once the server's half ships.
 - **"From MANUAL-1" is what [`MANUAL-1`](../specs/manual-1-what-is-still-done-by-hand.md) moved into
   Beta 1** _(maintainer, 2026-12-16; spec § Delta 9)_. ⚠️ _Changed 2026-12-24:_ it was drawn after the
   invite and now comes before it. The widening still waits for the Admit screen, `DEL-1` and the
@@ -842,7 +854,10 @@ gantt
   ([`JOIN-1`](../plan.md#join-1), [plan](../plans/beta1-join.md)) is drawn first: G2's S7 needs it, and it
   re-hosts the admit core the Admit screen reuses. The rename, `DEL-1`'s household screen and the
   join's screen share lane O's settings surface, so they are drawn one after another. The
-  recent-sign-in check, `JOIN-1`'s PR 0, is on `main`.
+  recent-sign-in check, `JOIN-1`'s PR 0, is on `main`. `JOIN-1`'s first three PRs are being built ahead of
+  their migration's turn. [`MEMBER-1`](../plan.md#member-1), removing an adult by hand, is drawn beside it: `JOIN-1`'s
+  last PR waits for `MEMBER-1`'s part on invites, which itself waits for `JOIN-1`'s PR 3; the chart can't draw that,
+  so the join may end a day later than drawn. The widening waits for all of `MEMBER-1`.
 - **G1b and G2 hold nothing of each other's** (spec § Delta 2). No G2 bar waits for a G1b bar, and
   none the other way: each is drawn at its own earliest start. Where chunk 9 and a G2 bar overlap on
   a surface they share, the order book runs them one after the other, whichever is ready first.
@@ -855,8 +870,10 @@ gantt
   prototype of all of G2 and confirmed it. It no longer waits for the two weeks of use, whose
   findings land during the build as new answers or rows. The cost is possible rework on slices
   already built. S1 also needs chunk 2w's move and Change days writers, so those and the migrations
-  before them are on the critical path. ⚠️ _Redrawn 2026-12-26:_ the critical path to S1 is now the writers', which starts at `JOIN-1`'s
-  sign-in checks. The prototype's, through F0, is one day shorter, so its bars stay marked too. S2 needs `JOIN-1`'s recent-sign-in check, and S7 needs the
+  before them are on the critical path. ⚠️ _Redrawn 2026-12-30:_ the maintainer signed off the prototype on
+  2026-12-29, so F0's shapes are under way. S1, S3, S4 and S6 have each started on the parts that need no screen, no
+  migration on `main` and no other slice, drawn as their own bars; those PRs are part of each slice's count.
+  The bars of S3 to S6 are longer than before, because their plans count more PRs. S2 needs `JOIN-1`'s recent-sign-in check, and S7 needs the
   join and `DEL-1`. S4 is drawn whole after S2, which its report needs; the rest of it can start
   sooner. S5 is drawn whole after S2 too, but its note ships only once S3's deleting and permanent
   erasing work in production _(maintainer, 2026-12-24)_. About two thirds of the PRs share the contract owner's queue or the migrations', so where
