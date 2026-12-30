@@ -1318,11 +1318,8 @@
           "counts": true,
           "place": "due",
           "version": 1,
-          "picked": false,
-          "rows": [
-            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
-            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
-          ],
+          "picked": true,
+          "rows": [{ "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }],
           "replacement": null
         },
         {
@@ -1330,8 +1327,11 @@
           "counts": true,
           "place": "due",
           "version": 2,
-          "picked": true,
-          "rows": [{ "sets": 3, "setsConfirmed": [], "optional": false, "withdrawn": false }],
+          "picked": false,
+          "rows": [
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false },
+            { "sets": 3, "setsConfirmed": [1, 2, 3], "optional": false, "withdrawn": false }
+          ],
           "replacement": null
         }
       ],

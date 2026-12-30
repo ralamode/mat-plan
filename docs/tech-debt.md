@@ -15,6 +15,14 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### No expected streak result has a day that is already final (added 2026-12-30, the review of rows 39 to 43)
+
+- **What & why it's debt:** every row of `packages/shared/src/streak/vectors.json` is today, yesterday or a closed day.
+  None has the stage `settled`, and the spec's § Vectors names no such day.
+- **Impact:** a `judgeDay` that treats a final day as still open would match every row.
+- **Proposed fix:** S1 tests, beside `judgeDay`, that a settled day gets the same outcome as a closed one with the same facts.
+- **Severity:** medium, before S1's `judgeDay` merges.
+
 ### Nothing checks that two matching versions of one workout carry the same confirmed sets (added 2026-12-29, the vectors' review)
 
 - **What & why it's debt:** two matching versions of a workout on one day are one commitment, and a set logged in

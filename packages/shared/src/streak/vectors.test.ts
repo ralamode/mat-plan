@@ -88,7 +88,11 @@ describe('the vectors', () => {
       return pieces;
     });
     const switches = activity.flatMap(({ workoutCounts }) => workoutCounts ?? []);
-    for (const allowed of worked) expect(allowed.some((s) => switches.includes(s))).toBe(true);
-    for (const carried of switches) expect(worked.flat()).toContain(carried);
+    // One switch per piece: every way to choose them, and the activity has to match one.
+    const choices = worked.reduce<boolean[][]>(
+      (sofar, allowed) => sofar.flatMap((chosen) => allowed.map((s) => [...chosen, s])),
+      [[]],
+    );
+    expect(choices.map((chosen) => new Set(chosen))).toContainEqual(new Set(switches));
   });
 });
