@@ -15,6 +15,39 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### The check that finds unregistered shared schemas misses three kinds of export (added 2026-12-29, #1346's review)
+
+- **What & why it's debt:** the walk in `packages/shared/src/program/read-shapes.test.ts` keeps only a
+  top-level export that is a `z.ZodType`, in a `.ts` file. It does not see a schema inside an exported
+  object or array, a `zod/mini` schema, or one in a `.mts` or `.tsx` file. No module has any of these
+  today, the test's own registry aside. Nor does it hold the listed exemptions to the `movedBy` and
+  reserved-name proofs.
+- **Impact:** a shape added in one of those forms would skip the proofs with nothing failing. Invariant
+  38 of the [contract's guide](./features/program-contract.md) says what is not seen.
+- **Proposed fix:** match `z.core.$ZodType`, descend one level into plain objects and arrays, widen the
+  file pattern, and plant one of each in the walk's control.
+- **Severity:** low.
+
+### The control-character check exempts a whole input by its name (added 2026-12-29, #1346's review)
+
+- **What & why it's debt:** `HELD` in `packages/shared/src/program/control-chars.test.ts` names
+  schemas, not fields, so a second text field added to an input already named there passes untested.
+- **Impact:** a new field could take a control character, which Postgres refuses for text (NUL) with an
+  error page instead of a message.
+- **Proposed fix:** key the list by the field paths the discovery already finds.
+- **Severity:** low.
+
+### A weigh-in's note accepts a control character (added 2026-12-29, #1346's review)
+
+- **What & why it's debt:** `freeTextNoteSchema` (`packages/shared/src/text.ts`) refuses a line break
+  and no other control character, and `logBodyweightSchema` takes its `notes` through it. Postgres cannot
+  store a NUL in text, so the insert would throw rather than refuse. No form sends a weigh-in note, so
+  it takes a hand-made request. Not tried against a database.
+- **Impact:** an error page for the sender; nothing is stored and no one else is affected.
+- **Proposed fix:** refuse `hasControlChar` in `freeTextNoteSchema`, as `shortTextSchema` does, with a
+  test per schema built on it.
+- **Severity:** low.
+
 ### A program can ask the athlete to note something, and the day page has nowhere to write it (added 2026-12-23, seen on a phone)
 
 - **What & why it's debt:** an item's instructions are free text, so a program can say "floor or
@@ -350,8 +383,10 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Impact:** bytes on every first load; no correctness risk. Some ARE parsed on the client today
   (`editor-draft.ts`, `item-picker.tsx` parse with input schemas), so those keep a client import.
 - **Proposed fix:** measure first (`next build --analyze`); move the schemas no client parses to
-  `/program/writes` with their types left in the barrel; shrink `FAM1_WRITES_IN_THE_BARREL` in
-  `packages/shared/src/program/read-shapes.test.ts`, which freezes the list until then.
+  `/program/writes` with their types left in the barrel; shrink
+  `WRITES_ALREADY_IN_THE_BARREL` in `packages/shared/src/program/read-shapes.test.ts`, which freezes the
+  list until then. The same list holds nine older practice, hide and clear schemas (`practice-shapes.ts`,
+  `hide.ts`, `clear-day-shapes.ts`), owed the same measurement.
 - **Severity:** low.
 
 ### `/settings` ships without zod only because the bundler drops unused barrel modules; no guard holds it (added 2026-12-01, shared `sideEffects: false`) — ✅ CLOSED 2026-12-04

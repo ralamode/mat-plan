@@ -751,7 +751,10 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     (`test-support/contract-schemas.ts`) to `movedBy`, and every read, result and piece to
     `clientId`, at any depth, every fixture too; it finds no loose object in a read or a result; and
     it fails on a contract export the registry does not list, a `./program/*` subpath no proof
-    reads, or a `…ResultSchema` not classed a result. The same file keeps ADR 0010 §5's `confirmed`
+    reads, or a `…ResultSchema` not classed a result. **It also loads every module of
+    `packages/shared/src`** and fails on a schema exported by name that is neither the contract's nor named
+    in its `NOT_THE_CONTRACT` list with a reason, so a new folder, or a schema added to a listed
+    module, fails it. A schema inside an exported object, or built by a function, is not seen. The same file keeps ADR 0010 §5's `confirmed`
     and `revision` off every schema, checks that every `slot` and `origin` in a day is the enum
     `tolerant.ts` repairs, and keeps every new write's schemas off the root barrel. ⚠️ A
     `ProgramResult<T>` that is a TypeScript type only (`createProgram`, `newItem` and the other FAM-1
@@ -919,7 +922,7 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
   `check-bundle-size.mjs`'s header), so the delta it reports is the PR's own; the committed baseline it replaced lagged `main`, and #876 first misread `main`'s drift
   (about 2 KiB) as its own. A write's types go in the
   barrel as `export type`, its schemas on the subpath; `read-shapes.test.ts` keeps every registered
-  input and result off the root barrel, FAM-1's frozen list aside.
+  input and result off the root barrel, its frozen list (`WRITES_ALREADY_IN_THE_BARREL`) aside.
 - **`packages/shared`'s `tsc` project checks its own files and tests** ([AGENTS.md](../../AGENTS.md)
   → "Local hooks vs CI merge-gates"), but **ESLint does not reach it**: `apps/web`'s config lints
   `apps/web` alone, so lint-staged is what formats a shared file on commit.
