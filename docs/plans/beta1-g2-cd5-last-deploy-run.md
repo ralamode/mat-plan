@@ -232,9 +232,8 @@ Rollback: revert the PR. Nothing in the app or the database depends on it.
 
 ## Open questions
 
-- **For the maintainer:** should adding an exception file also wait for the `verifier-change` approval? **Proposed: no.** It already shows as a
-  warning on the PR and in hold-the-bar's list, and the proof it relies on went through review on `main`. Yes means adding the folder to
-  `.github/verifier-paths`, and one more approval for each migration that carries a file.
+- None. **Decided:** adding an exceptions file doesn't also wait for the `verifier-change` approval _(maintainer, 2026-12-29)_. It is flagged on
+  the PR, and every migration already gets the strict review and the maintainer's merge.
 
 This PR itself edits `.github/workflows/**`, so it needs that approval, and its merge is the maintainer's.
 
@@ -272,7 +271,7 @@ Each finding was checked against the code before this revision.
 | Correctness: the stack rule could refuse an honest exception                                               | holds, SHOULD   | The rule went with the patches                                                                                                                                        |
 | Architecture 2: patches are more than CD5 needs; make the proof tolerant first                             | holds, SHOULD   | Taken, with one change: the proof accepts the new state only when the migration's file names it, so `main`'s own run stays strict                                     |
 | Architecture 3: validating a constraint is a class of its own                                              | holds, SHOULD   | `assertNotYetValidated`                                                                                                                                               |
-| Architecture 4: nothing that watches the bar covers the exceptions folder                                  | holds, SHOULD   | Joins `BAR_PATHSPECS`; `verifier-paths` is the maintainer's question                                                                                                  |
+| Architecture 4: nothing that watches the bar covers the exceptions folder                                  | holds, SHOULD   | Joins `BAR_PATHSPECS`; `verifier-paths`: the maintainer said no                                                                                                       |
 | Architecture 5: four gate 2 plans would contradict this one                                                | holds, SHOULD   | In the file table                                                                                                                                                     |
 | Architecture 6: the by-hand run had no command, and gate 2 would need it often                             | holds, SHOULD   | Dropped. A migration merges only when production serves the base CI tested. Re-check: the first wording missed production being ahead; § 1 now covers both directions |
 | Architecture 7: a second patch format beside the mutation patches                                          | holds, SHOULD   | Moot: no patches                                                                                                                                                      |
