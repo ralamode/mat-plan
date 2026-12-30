@@ -198,7 +198,7 @@ The request's id is in the download's address only, never the page's.
 
 **An old tab's link has no id and answers 404** until the page is reloaded. **Going back past PR 12 brings back a download with no confirmation, no single use and no record of it,** so PR 12 is fixed forward. **Decision 6.**
 
-**The purge.** `PURGE-1`'s own job deletes nothing, so PR 11 adds this delete to the purge's scheduled run, on its pinned list. S3 builds that run, unless `PURGE-1` has (the spec's Delta 3, item 6). **It takes rows more than one hour old,** so a request is gone within 25 hours when every daily run succeeds; a request is dead after 10 minutes anyway. The spec says 25 (Delta 4, item 4), and so does F0's PR 10. The notice says 25. No request is stored until this runs in production.
+**The purge.** `PURGE-1`'s own job deletes nothing, so PR 11 adds this delete to the purge's scheduled run, on its pinned list. S3 builds that run, unless `PURGE-1` has (the spec's Delta 3, item 6). **It takes rows more than one hour old,** so a request is gone within 25 hours when every daily run succeeds; a request is dead after 10 minutes anyway. The spec says 25 (Delta 4, item 4), and F0's PR 10 carries it. The notice says 25 before the first request is stored. No request is stored until this runs in production.
 
 ### PR 13, and files that other slices add
 
@@ -216,10 +216,10 @@ It has its version in its path. It covers a month with no log, which today's fil
 
 ## Data and privacy
 
-| New                                         | Who sees it          | Kept             | Erased with                                       |
-| ------------------------------------------- | -------------------- | ---------------- | ------------------------------------------------- |
-| `export_requests`                           | Nobody               | 25 hours at most | The group, the athlete, the login                 |
-| The report, in a file on the Admin's device | Whoever has the file | Theirs to keep   | Not reachable: the notice says so of any download |
+| New                                         | Who sees it          | Kept                                    | Erased with                                       |
+| ------------------------------------------- | -------------------- | --------------------------------------- | ------------------------------------------------- |
+| `export_requests`                           | Nobody               | 25 hours, when every daily run succeeds | The group, the athlete, the login                 |
+| The report, in a file on the Admin's device | Whoever has the file | Theirs to keep                          | Not reachable: the notice says so of any download |
 
 **D22: the words come before the storage or the new use.** All of these edits are the privacy lane's to write. The notice is on `main` before the PR that needs it. The inventory changes in that PR, so it never describes what is not there:
 

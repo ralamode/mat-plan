@@ -174,7 +174,7 @@ It crosses groups with nobody signed in. The spec gave S2 the scheduler's scope,
 - **What it may write is a list in the code:** hide an emptied workout; delete entries, sets, quantities, supersets and sessions, and from S5 a deleted session's notes and removed-note marks with it.
 - S1's scanner reads `src/purge/**` too, either way.
 
-**A deleted note cannot be written again by a late copy of its save,** which the amendment leaves to this plan. S5's save names the version it saw, so a late change to a removed note answers `stale`. A note on a deleted session answers `not_started`, and on a purged one `not_found`. **A first save is covered too** (the spec's Delta 4, item 5): removing a note keeps its last save's id as a mark, so a first save whose answer was lost, sent again after someone removed the note, answers `stale` and is never written again. The mark goes with its session, so the purge erases it with the session.
+**A deleted note cannot be written again by a late copy of its save,** which the amendment leaves to this plan. S5's save names the version it saw, so a late change to a removed note answers `stale`. A note on a deleted session answers `not_started`, and on a purged one `not_found`. **A first save is covered too** (the spec's Delta 4, item 5): removing a note keeps the id of the save that made it as a mark, so a first save whose answer was lost, sent again after someone removed the note, answers `stale` and is never written again. The mark goes with its session, so the purge erases it with the session.
 
 ### Who runs it, and who hears when it fails
 
