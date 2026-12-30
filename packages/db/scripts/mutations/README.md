@@ -950,7 +950,8 @@ and the gate is what exercises it.
 
 ⚠️ **`JOIN-1` PR 1 regenerated `794`,** whose `admissions` entry moved before `household_members`, **and
 `935`,** which kept the household and would now be refused by `admissions_join_shape_check` first. Each
-still breaks what its row says, and each `.expect` is unchanged.
+still breaks what its row says, and each `.expect` is unchanged. `793` is as it was: `verify/restore.ts` now
+checks the skip list before the foreign keys, since a copied `admissions` would also fail those.
 
 ⚠️ **Beta 1 G1 2w7 regenerated `110`, `175`, `179`, `344`, `345`, `347`, `357`, `611`, `707` and `791`.** A replay
 reads the entry's hidden state under its own lock, and the revive clears `amended`, so the lines around
