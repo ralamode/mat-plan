@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Ref,
 } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
@@ -60,6 +61,10 @@ export type DayScreenProps = {
    * page hands it in (`app/p/[profileId]/move-day-control.tsx`); omitted, no card shows the line.
    */
   moveControl?: ReactNode;
+  /** Today's page only: the way to a workout missed on an earlier day, above the first card. */
+  missedControl?: ReactNode;
+  /** The section's heading, where focus goes when the control a sheet opened from has left. */
+  headingRef?: Ref<HTMLHeadingElement>;
   /**
    * Whether a workout's card offers `moveControl` at all. The page says no for one that is already on
    * every other day it could move to (due every day), whose sheet would list no choice. Omitted, all do.
@@ -146,6 +151,8 @@ function DayBody({
   plan,
   actions,
   moveControl,
+  missedControl,
+  headingRef,
   offersMove,
   loadItems,
   howTo,
@@ -289,7 +296,7 @@ function DayBody({
     <DayContext value={day}>
       <DayMoveContext value={move.context}>
         <section aria-labelledby={headingId} className="flex flex-col gap-4">
-          <h2 id={headingId} className="sr-only">
+          <h2 id={headingId} ref={headingRef} tabIndex={-1} className="sr-only">
             {DAY_COPY.heading}
           </h2>
           {closed ? (
@@ -311,6 +318,7 @@ function DayBody({
           ) : null}
           {/* The notice box, as the all-rest line: it is then the only thing in the section. */}
           {nothingLogged ? <p className={NOTICE_CLASS}>{nothingLogged}</p> : null}
+          {missedControl}
           {plan.workouts.map((workout, index) => {
             const key = workoutKeyOf(workout, index);
             // Numbers, not an object, so the memoised card re-renders only when they change.

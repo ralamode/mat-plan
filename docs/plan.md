@@ -2084,6 +2084,8 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/plans/beta1-g1-p2-move-day-sheet.md](./plans/beta1-g1-p2-move-day-sheet.md).
   P2b's plan (lane P: Move back, and the rows' "Moved" lines):
   [docs/plans/beta1-g1-p2b-move-back.md](./plans/beta1-g1-p2b-move-back.md).
+  P3's plan (a missed workout moves from today's page):
+  [docs/plans/beta1-g1-p3-missed-workout-sheet.md](./plans/beta1-g1-p3-missed-workout-sheet.md).
   Chunk 2w's plan (the contract owner's G1a writers, in thirteen PRs):
   [docs/plans/beta1-g1-chunk-2w-writers.md](./plans/beta1-g1-chunk-2w-writers.md).
   Its follow-up, the limit of 70 extras a day:

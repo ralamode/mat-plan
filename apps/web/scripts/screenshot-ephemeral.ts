@@ -527,6 +527,8 @@ const STATES = {
   // sheet with a day picked, then the day's line with Move back (see INTERACTIONS).
   'sheet-day-move': null,
   'day-move-line': null,
+  // Beta 1 P3 — "Move a missed workout…" on today's page, its sheet with both picks made.
+  'sheet-missed-workout': null,
   // Beta 1 O-8 — the starter screen after a tap when the household already has a copy, on the
   // preview route (`fixture=starter-existed`): "Open your copy" in the button's place (see INTERACTIONS).
   'starter-have-copy': null,
@@ -1053,6 +1055,14 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const dialog = await pickCardMove(page);
     await dialog.getByRole('button', { name: /^Move to/ }).click();
     await page.getByRole('button', { name: /^Move back to / }).waitFor();
+  },
+  /** Beta 1 P3 — from `/p/<seed-id>`: what was missed, the first picked, and a day. */
+  'sheet-missed-workout': async (page) => {
+    await page.getByRole('button', { name: DAY_COPY.missedMove.open, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    for (const group of [MOVE_SHEET_COPY.missedWhich, MOVE_SHEET_COPY.to])
+      await dialog.getByRole('group', { name: group }).getByRole('radio').first().check();
   },
   /** Beta 1 O-8 — from `/design/program?screen=starter&fixture=starter-existed`: tap the copy button. */
   'starter-have-copy': async (page) => {

@@ -11,6 +11,8 @@ import {
 import { daySaid, keptDaySaid, onDaySaid, onDayText, weekdayName } from '@/lib/date';
 import {
   ATHLETE_SWITCHER_LABEL,
+  MISSED_WORKOUT_BUTTON,
+  MISSED_WORKOUT_NAME,
   NOT_SAVED_RELOAD,
   PROGRAMS_LABEL,
   SAVE_FAILED,
@@ -104,6 +106,14 @@ export const DAY_COPY = {
     ready: 'Move day is ready. Tap Move day.',
     /** Said there too, when it could not load: the line beside the button is not shown. */
     failedAway: 'Move day couldn’t open. Tap Move day to try again.',
+  },
+  /** Today's "Move a missed workout…" (P3), over the same sheet: the same lines, in its own words. */
+  missedMove: {
+    open: MISSED_WORKOUT_BUTTON,
+    // Not a bare "Opening…": the button is its own label, with no card heading to say what opens.
+    opening: 'Opening missed workouts…',
+    ready: `The missed workouts list is ready. Tap ${MISSED_WORKOUT_NAME}.`,
+    failedAway: `The missed workouts list couldn’t open. Tap ${MISSED_WORKOUT_NAME} to try again.`,
   },
   /** The set table (13b): its column headers, and what an empty Previous says to a screen reader. */
   set: 'Set',
