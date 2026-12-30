@@ -133,6 +133,9 @@ export const LANE_BLOCKS = {
       [1160, 1169],
     ],
   },
+  // 1290–1299: board, 2026-12-30
+  /** Beta 1 G2, S3: History, corrections, delete and restore. */
+  'g2-history': { mutations: [[1290, 1299]] },
 } as const satisfies Record<string, LaneBlock>;
 
 export type Lane = keyof typeof LANE_BLOCKS;
