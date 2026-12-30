@@ -10,7 +10,8 @@ import { clearDay, restoreClear, type RestoreClearResult } from '../../src/write
 import { fillExtras } from '../fill-extras';
 
 import type { RaceCase, Session } from './harness';
-import { DAY, householdWith, loggableItem, race, renames, type Write } from './movement-rename';
+import { householdWith, loggableItem, race, RACE_DAY, type Write } from './fixture';
+import { renames } from './movement-rename';
 
 /**
  * **An extra being added while something else happens to it** (Beta 1 G1 chunk 2w 2w8). Staged as
@@ -30,7 +31,11 @@ import { DAY, householdWith, loggableItem, race, renames, type Write } from './m
 async function world(setup: Session) {
   const { id, scope, ids } = await householdWith(setup, ['Yard One']);
   const item = ids[0]!;
-  const { athlete, activityTypeId, profileId } = await loggableItem(setup, id, item);
+  const {
+    profilePublicId: athlete,
+    activityTypeId,
+    profileId,
+  } = await loggableItem(setup, id, item);
   /** One send of `clientId`. A throw is an answer too, so the case fails on its own assertion. */
   const adds =
     (clientId: string, profilePublicId = athlete): Write<ExtraResult | { threw: string }> =>
@@ -39,12 +44,12 @@ async function world(setup: Session) {
         // The writer opens its own transaction; inside the race's it is a savepoint.
         return await addExtra(exec as Session['db'], {
           scope: inScope,
-          today: DAY,
+          today: RACE_DAY,
           activityTypeId,
           input: {
             clientId,
             profilePublicId,
-            day: DAY,
+            day: RACE_DAY,
             itemPublicId: item,
             sets: 3,
             amount: 10,
@@ -67,7 +72,7 @@ async function world(setup: Session) {
   const roomForOne = async () =>
     fillExtras(setup.db, {
       profileId,
-      day: DAY,
+      day: RACE_DAY,
       activityTypeId,
       movementId: movement!.id,
       n: MAX_DAY_EXTRAS - 1 - (await live()),
@@ -88,8 +93,8 @@ async function world(setup: Session) {
   };
   const target = (entryPublicId: string) => ({
     scope,
-    today: DAY,
-    input: { profilePublicId: athlete, day: DAY, entryPublicId, clientId: newId() },
+    today: RACE_DAY,
+    input: { profilePublicId: athlete, day: RACE_DAY, entryPublicId, clientId: newId() },
   });
   return { scope, item, adds, names, athlete, householdId: id, roomForOne, live, added, target };
 }
@@ -105,13 +110,15 @@ async function putOnTheSameProgram(on: Session, householdId: number, profileId: 
     .where(eq(schema.programBlocks.householdId, householdId));
   const [assignment] = await on.db
     .insert(schema.programAssignments)
-    .values({ publicId: newId(), profileId, blockId: block!.id, idx: 0, activeFrom: DAY })
+    .values({ publicId: newId(), profileId, blockId: block!.id, idx: 0, activeFrom: RACE_DAY })
     .returning({ id: schema.programAssignments.id });
-  await on.db
-    .insert(schema.programAssignmentWeekdays)
-    .values(
-      WEEKDAYS.map((weekday) => ({ assignmentId: assignment!.id, weekday, effectiveFrom: DAY })),
-    );
+  await on.db.insert(schema.programAssignmentWeekdays).values(
+    WEEKDAYS.map((weekday) => ({
+      assignmentId: assignment!.id,
+      weekday,
+      effectiveFrom: RACE_DAY,
+    })),
+  );
 }
 
 export const EXTRA_RACE_CASES: readonly RaceCase[] = [
@@ -215,7 +222,7 @@ export const EXTRA_RACE_CASES: readonly RaceCase[] = [
     async run(ctx) {
       const setup = await ctx.open('the setup');
       const { scope, athlete, added, roomForOne, live } = await world(setup);
-      const theDay = { profilePublicId: athlete, scope, day: DAY };
+      const theDay = { profilePublicId: athlete, scope, day: RACE_DAY };
       const clearOne = async () => {
         await added();
         const cleared = await clearDay(setup.db, theDay);

@@ -15,6 +15,8 @@
     "db:seed": "tsx scripts/seed.ts",
     "db:verify": "tsx scripts/verify.ts",
     "db:concurrency": "tsx scripts/concurrency/runner.ts",
+    "db:timing": "tsx scripts/timing/runner.ts",
+    "db:history": "tsx scripts/timing/history-cli.ts",
     "db:correct": "tsx scripts/correct.ts",
     "db:restore-household": "tsx scripts/restore-household.ts",
     "typecheck": "tsc --noEmit",
