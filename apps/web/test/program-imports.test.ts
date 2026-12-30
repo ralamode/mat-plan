@@ -1682,7 +1682,8 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
         const taken = importsOf(join(REPO_DIR, DAY_PAGE)).imports.filter(
           (i) => i.resolved === 'apps/web/app/programs/actions.ts',
         );
-        expect(taken.flatMap((i) => i.names)).toEqual(['moveWorkoutAction']);
+        // One entry per import: a namespace, dynamic or `require` import carries no names.
+        expect(taken.map((i) => i.names)).toEqual([['moveWorkoutAction']]);
       });
     });
 
