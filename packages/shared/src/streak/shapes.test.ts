@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { CALLER_WORD, OWNER_ACTIONS, RECENT_SIGN_IN_ACTIONS } from '../caller-words';
+import { isoDaySchema } from '../date';
 import { addDays } from '../day';
 import { clearDayResultSchema, restoreClearResultSchema } from '../clear-day-shapes';
 import * as historyFixtures from '../history/fixtures';
@@ -12,13 +13,13 @@ import { dayPlanSchema, rowResultSchema } from '../program';
 import * as programFixtures from '../program/fixtures';
 import * as pendingFixtures from '../program/fixtures/pending';
 import * as results from '../program/fixtures/results';
+import { lowerCaseUuidSchema, noteWordsSchema } from '../program/pieces';
 import { MISSED_MOVE_WINDOW_DAYS, MOVE_AHEAD_DAYS, MOVE_REASONS } from '../program/schedule';
 import { extraResultSchema } from '../program/writes';
 import { carriedKeys } from '../result-of';
 import { RENAME_HOUSEHOLD_REFUSALS } from '../setup-shapes';
 import { CONTRACT_SCHEMAS, EXAMPLE } from '../test-support/contract-schemas';
 import {
-  isUuidNode,
   schemaNodesWhere,
   schemaPropertiesNamed,
   schemaPropertyNames,
@@ -529,17 +530,29 @@ describe('a private value has one place', () => {
     expect(found).toHaveLength((HOLDERS.sessionPublicId?.dayPlanSchema?.length ?? 0) + 1);
   });
 
-  it('🔴 types every `sessionPublicId` as a public id, or none', () => {
-    const nodes = CONTRACT_SCHEMAS.flatMap(({ schema }) =>
-      schemaPropertiesNamed(jsonOf(schema), 'sessionPublicId'),
-    );
-    expect(nodes.length).toBeGreaterThan(0);
-    for (const node of nodes) {
-      const { anyOf } = node as { anyOf?: Array<Record<string, unknown>> };
-      const [id, nothing, ...more] = anyOf ?? [node as Record<string, unknown>];
-      expect(id !== undefined && isUuidNode(id), JSON.stringify(node)).toBe(true);
-      expect([undefined, 'null']).toContain(nothing?.type);
-      expect(more).toEqual([]);
+  it('🔴 gives each of those keys its own type and no other', () => {
+    const typeOf = (one: z.ZodType) => schemaPropertiesNamed(jsonOf(z.object({ one })), 'one')[0];
+    const deletedBy = z.discriminatedUnion('who', [
+      z.object({
+        who: z.literal('adult'),
+        role: z.enum(['owner', 'member']),
+        joinedOn: isoDaySchema,
+      }),
+      z.object({ who: z.literal('left') }),
+      z.object({ who: z.literal('not_recorded') }),
+    ]);
+    const types = {
+      sessionPublicId: [typeOf(lowerCaseUuidSchema), typeOf(lowerCaseUuidSchema.nullable())],
+      deletedBy: [typeOf(deletedBy)],
+      noteWords: [typeOf(noteWordsSchema)],
+    };
+    expect(Object.keys(types)).toEqual(Object.keys(HOLDERS));
+    for (const [key, allowed] of Object.entries(types)) {
+      const nodes = CONTRACT_SCHEMAS.flatMap(({ schema }) =>
+        schemaPropertiesNamed(jsonOf(schema), key),
+      );
+      expect(nodes.length, key).toBeGreaterThan(0);
+      for (const node of nodes) expect(allowed, key).toContainEqual(node);
     }
   });
 
