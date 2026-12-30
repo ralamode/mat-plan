@@ -1,19 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import { ACTIVITY_TYPE_KEYS } from '../catalog-seed';
 import { addDays } from '../day';
-import { dayPlanSchema } from '../program/day-shapes';
+import { dayPlanSchema, showsOnlyLogged } from '../program/day-shapes';
 import { FREE_TEXT_NOTE_MAX } from '../text';
 import { EXAMPLE } from '../test-support/contract-schemas';
-import { valueKeys } from '../test-support/deep-keys';
+import { schemaPropertiesNamed, schemaPropertyNames, valueKeys } from '../test-support/deep-keys';
 import * as progressFixtures from '../progress/fixtures';
 import * as progress from '../progress/shapes';
 import { WEIGHT_CARRIED } from '../progress/words';
 import * as quantitySlots from '../quantity-slots';
 import * as fixtures from './fixtures';
 import * as shapes from './shapes';
-import { ACTIVITIES, activityMinutesFit, FORGOTTEN_SETS_MAX } from './words';
+import {
+  ACTIVITIES,
+  activityMinutesFit,
+  FORGOTTEN_SETS_MAX,
+  HISTORY_PAGE_SIZE,
+  HISTORY_PAGES_MAX,
+  HISTORY_REFUSAL,
+} from './words';
 import * as writes from './writes';
 
 const parses = (schema: z.ZodType, value: unknown) => schema.safeParse(value).success;
@@ -81,6 +88,29 @@ describe('History', () => {
     expect(read.cards).toEqual([card]);
   });
 
+  it('takes the pages that coming back reads at once, and no more', () => {
+    const [walk] = page.cards;
+    const cards = Array.from({ length: HISTORY_PAGE_SIZE * HISTORY_PAGES_MAX }, () => walk);
+    expect(read(cards)).toBe(true);
+    expect(read([...cards, walk])).toBe(false);
+  });
+
+  it('names a workout’s and an activity’s card, to come back to', () => {
+    for (const card of page.cards)
+      expect(read([{ ...card, publicId: undefined }]), card.kind).toBe(card.kind === 'extras');
+  });
+
+  it('holds a workout card’s numbers and names to each other', () => {
+    const workoutCard = page.cards.find((card) => card.kind === 'workout');
+    const card = (change: object) => read([{ ...workoutCard, ...change }]);
+    expect(card({ sets: { done: 1, of: 0 }, addedLate: 1 })).toBe(true);
+    expect(card({ sets: { done: 1, of: 9 }, addedLate: 2 })).toBe(false);
+    expect(card({ sets: { done: 0, of: 9 }, addedLate: 0 })).toBe(false);
+    expect(card({ unplanned: true })).toBe(false);
+    expect(card({ unplanned: true, name: null })).toBe(false);
+    expect(card({ unplanned: true, name: null, programName: null })).toBe(true);
+  });
+
   it('takes a cursor only as it was written', () => {
     const after = { at: hideToken, publicId: entry };
     expect(parses(shapes.historyCursorSchema, { day, after })).toBe(true);
@@ -103,7 +133,17 @@ describe('Last time', () => {
     expect(read({})).toBe(true);
     expect(read({ lastDay: fixtures.lastTimeToday.day })).toBe(false);
     expect(read({ previousDay: addDays(fixtures.lastTimeToday.day, -1) })).toBe(false);
-    expect(read({ lastDay: null })).toBe(false);
+    expect(read({ previousDay: null, offeredFrom: addDays(fixtures.lastTimeToday.day, -1) })).toBe(
+      false,
+    );
+    const never = { lastDay: null, previousDay: null, offeredFrom: null };
+    expect(read(never)).toBe(true);
+    for (const more of [
+      { previousDay: fixtures.lastTimeToday.items[0]?.previousDay },
+      { offeredFrom: fixtures.lastTimeToday.items[0]?.offeredFrom },
+      { hasNote: true },
+    ])
+      expect(read({ ...never, ...more }), JSON.stringify(more)).toBe(false);
   });
 
   it('🔴 has no movement’s name, and leaves out a number nobody recorded', () => {
@@ -112,6 +152,8 @@ describe('Last time', () => {
     expect(shapes.lastTimeDetailSchema.parse(sent)).toEqual(detail);
     expect(valueKeys(detail).has('name')).toBe(false);
     expect(detail.blocks[1]?.records[1]).toMatchObject({ values: { quantities: [] } });
+    expect(parses(shapes.lastTimeDetailSchema, { ...detail, blocks: [] })).toBe(false);
+    expect(parses(shapes.lastTimeDetailSchema, { ...detail, lastDay: null })).toBe(false);
   });
 });
 
@@ -121,6 +163,10 @@ describe('the deleted records', () => {
   it('puts the soonest to go first', () => {
     const records = [...list.records].reverse();
     expect(parses(shapes.deletedRecordsSchema, { ...list, records })).toBe(false);
+    // Two deleted in one moment go by id.
+    const tied = [5, 4].map((i) => ({ ...list.records[i], hiddenAt: hideToken }));
+    expect(parses(shapes.deletedRecordsSchema, { ...list, records: tied })).toBe(false);
+    expect(parses(shapes.deletedRecordsSchema, { ...list, records: tied.reverse() })).toBe(true);
   });
 
   it('🔴 drops a value, a note and a login sent with one', () => {
@@ -133,15 +179,21 @@ describe('the deleted records', () => {
     };
     const read = shapes.deletedRecordsSchema.parse({ ...list, records: [sent] });
     expect(read.records).toEqual([{ ...first, deletedBy: { who: 'left' } }]);
+    // Every key "who" can ever have.
+    const [deletedBy] = schemaPropertiesNamed(
+      z.toJSONSchema(shapes.deletedRecordsSchema),
+      'deletedBy',
+    );
+    expect([...schemaPropertyNames(deletedBy)].sort()).toEqual(['joinedOn', 'role', 'who']);
   });
 });
 
 describe('Progress', () => {
   it('names the kinds of added weight as gate 1b does, once it does', () => {
+    // Migration (b)'s CHECK, as chunk 7's plan lists it, until its const is here to read.
+    const planned = ['held', 'pack', 'vest', 'ankle', 'wrist', 'ankle_wrist'];
     const { WEIGHT_KINDS } = quantitySlots as { WEIGHT_KINDS?: readonly string[] };
-    const [builtIn, ...added] = WEIGHT_CARRIED;
-    expect(builtIn).toBe('built_in');
-    expect(WEIGHT_KINDS ?? added).toEqual(added);
+    expect(WEIGHT_CARRIED).toEqual(['built_in', ...(WEIGHT_KINDS ?? planned)]);
   });
 
   it('🔴 gives a best as its whole set, with the number it is best at', () => {
@@ -157,6 +209,65 @@ describe('Progress', () => {
     expect(read([heaviest, { ...heaviest, carried: 'built_in' }])).toBe(true);
   });
 
+  it('🔴 puts a set only under the measure it was best at', () => {
+    const { profilePublicId, itemPublicId } = progressFixtures.bestsPullUps;
+    const read = (group: object) =>
+      parses(progress.bestsSchema, {
+        profilePublicId,
+        itemPublicId,
+        groups: [{ day, ...group }],
+        leftOut: [],
+      });
+    const q = (slot: string, unit: string, value: number) => ({ slot, unit, value });
+    const lb = (value: number, slot = 'primary') => q(slot, 'lb', value);
+    const heaviest = (...quantities: object[]) =>
+      read({
+        measure: 'heaviest',
+        unit: 'lb',
+        basis: 'total',
+        carried: 'built_in',
+        onTopOfBodyweight: false,
+        values: { reps: 5, quantities },
+      });
+    expect(heaviest(lb(95))).toBe(true);
+    expect(heaviest(lb(95), lb(0, 'vest'))).toBe(true);
+    expect(heaviest(lb(0))).toBe(false);
+    expect(heaviest(lb(95), lb(20, 'vest'))).toBe(false);
+    expect(heaviest(q('primary', 'kg', 95))).toBe(false);
+    const other = (
+      measure: string,
+      unit: string | undefined,
+      reps: number | undefined,
+      on: object[],
+    ) => read({ measure, unit, values: { reps, quantities: on } });
+    expect(other('most_reps', undefined, 12, [lb(0)])).toBe(true);
+    expect(other('most_reps', undefined, 12, [lb(20)])).toBe(false);
+    expect(other('most_reps', undefined, undefined, [])).toBe(false);
+    expect(other('longest', 'sec', undefined, [q('primary', 'sec', 60)])).toBe(true);
+    expect(other('longest', 'sec', undefined, [q('primary', 'sec', 60), lb(20, 'vest')])).toBe(
+      false,
+    );
+    expect(other('longest', 'sec', 5, [q('primary', 'sec', 60)])).toBe(false);
+    expect(other('farthest', 'm', undefined, [q('primary', 'm', 40)])).toBe(true);
+  });
+
+  it('counts each reason once, and at least the movements it lists', () => {
+    const [out] = progressFixtures.bestsPullUps.leftOut;
+    const leftOut = [out, out];
+    expect(parses(progress.bestsSchema, { ...progressFixtures.bestsPullUps, leftOut })).toBe(false);
+    const list = progressFixtures.movementsLoggedTwo;
+    expect(parses(progress.movementsLoggedSchema, { ...list, total: 1 })).toBe(false);
+    const history = progressFixtures.movementHistoryGoblet;
+    const records = [...history.records].reverse();
+    expect(parses(progress.movementHistorySchema, { ...history, records })).toBe(false);
+  });
+
+  it('🔴 puts no name in a cursor, which an address holds', () => {
+    const cursor = { itemPublicId: item };
+    expect(parses(progress.movementsCursorSchema, cursor)).toBe(true);
+    expect(parses(progress.movementsCursorSchema, { ...cursor, name: 'Goblet squat' })).toBe(false);
+  });
+
   it('runs weigh-ins oldest first inside their range, and drops a note', () => {
     const read = progressFixtures.weightSeriesThreeMonths;
     const [one] = read.series;
@@ -168,17 +279,101 @@ describe('Progress', () => {
     expect(parses(progress.weightSeriesSchema, withReadings([...readings].reverse()))).toBe(false);
     const early = { ...readings[0], day: addDays(read.fromDay, -1) };
     expect(parses(progress.weightSeriesSchema, withReadings([early]))).toBe(false);
+    const late = { ...readings[0], day: addDays(read.toDay, 1) };
+    expect(parses(progress.weightSeriesSchema, withReadings([late]))).toBe(false);
+    const twice = { ...read, series: [one, one] };
+    expect(parses(progress.weightSeriesSchema, twice)).toBe(false);
+    const range = (days: number) => ({ ...read, series: [], fromDay: addDays(read.toDay, -days) });
+    expect([-1, 0, 366, 367].map((n) => parses(progress.weightSeriesSchema, range(n)))).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
     const noted = withReadings(readings.map((r) => ({ ...r, note: 'After breakfast' })));
     expect(progress.weightSeriesSchema.parse(noted)).toEqual(read);
   });
 });
 
+describe('the day read', () => {
+  const read = fixtures.dayWithGate2Records;
+
+  it('lists an unplanned item with no set only while it has a note', () => {
+    const [training] = read.unplanned ?? [];
+    const plank = training?.items.find((one) => one.sets.length === 0);
+    const withItem = (one: object) => ({ ...read, unplanned: [{ ...training, items: [one] }] });
+    expect(parses(dayPlanSchema, withItem({ ...plank }))).toBe(true);
+    expect(parses(dayPlanSchema, withItem({ ...plank, itemNotes: [] }))).toBe(false);
+    expect(parses(dayPlanSchema, withItem({ ...plank, itemNotes: undefined }))).toBe(false);
+  });
+
+  it('🔴 keeps a deleted record’s place with no value and not who', () => {
+    const [one] = read.deleted ?? [];
+    const sent = { ...one, values, deletedBy: { who: 'left' }, noteWords: 'Heels on a plate.' };
+    expect(dayPlanSchema.parse({ ...read, deleted: [sent] }).deleted).toEqual([one]);
+  });
+
+  it('shows what is missing on a day a forgotten set can be added to', () => {
+    expect(showsOnlyLogged(read)).toBe(false);
+    expect(showsOnlyLogged({ ...read, canAddForgotten: undefined })).toBe(true);
+  });
+});
+
 describe('the writes', () => {
   const ids = { clientId, profilePublicId: profile };
+  const COMMON = ['bad_value', 'not_found', 'retry'];
+
+  it.each<[string, z.ZodType, string[]]>([
+    [
+      'forgottenSet',
+      writes.forgottenSetResultSchema,
+      [
+        'bad_value',
+        'not_found',
+        'closed_day',
+        'own_hidden',
+        'slot_taken',
+        'not_started',
+        'started',
+      ],
+    ],
+    ['addForgottenSets', writes.addForgottenSetsResultSchema, COMMON],
+    [
+      'logUnplannedSet',
+      writes.logUnplannedSetResultSchema,
+      [...COMMON, 'closed_day', 'own_hidden', 'limit_reached'],
+    ],
+    [
+      'logActivity',
+      writes.logActivityResultSchema,
+      [...COMMON, 'closed_day', 'own_hidden', 'day_taken'],
+    ],
+    ['amendUnplannedSet', writes.amendUnplannedSetResultSchema, [...COMMON, 'closed_day']],
+    ['amendActivity', writes.amendActivityResultSchema, [...COMMON, 'closed_day', 'changed']],
+    [
+      'setItemNote',
+      writes.setItemNoteResultSchema,
+      [...COMMON, 'closed_day', 'not_started', 'stale'],
+    ],
+    ['removeItemNote', writes.removeItemNoteResultSchema, [...COMMON, 'stale']],
+    ['hideEntries', writes.hideEntriesResultSchema, [...COMMON, 'closed_day']],
+    [
+      'restoreEntry',
+      writes.restoreEntryResultSchema,
+      ['not_found', 'changed', 'expired', 'started', 'slot_taken'],
+    ],
+    ['restoreHidden', writes.restoreHiddenResultSchema, COMMON],
+  ])('%s refuses with exactly its own words', (_name, schema, words) => {
+    const names = { pickedWorkoutName: 'Upper A', ownWorkoutName: 'Lower B' };
+    const taken = Object.keys(HISTORY_REFUSAL).filter((reason) =>
+      parses(schema, { ok: false, reason, ...names }),
+    );
+    expect(taken.sort()).toEqual([...words].sort());
+  });
 
   it('gives each forgotten set its own clientId, up to the limit', () => {
     const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-    const call = (clientIds: string[]) =>
+    const call = (clientIds: string[], set: number | null = 1) =>
       parses(writes.addForgottenSetsSchema, {
         profilePublicId: profile,
         day,
@@ -186,7 +381,7 @@ describe('the writes', () => {
         sets: clientIds.map((one) => ({
           clientId: one,
           prescriptionPublicId: item,
-          set: 1,
+          set,
           values,
         })),
       });
@@ -195,6 +390,7 @@ describe('the writes', () => {
     expect(call(some(FORGOTTEN_SETS_MAX + 1))).toBe(false);
     expect(call([])).toBe(false);
     expect(call([id(1), id(1)])).toBe(false);
+    for (const set of [0, 21, null]) expect(call([id(1)], set), String(set)).toBe(false);
   });
 
   it('names an unplanned set’s workout exactly one way', () => {

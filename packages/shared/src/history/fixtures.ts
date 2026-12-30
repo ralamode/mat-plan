@@ -38,9 +38,10 @@ const SESSION = fixtureIds.session(1);
 export const historyPageFirst: HistoryPage = deepFreeze({
   profilePublicId: ONE,
   cards: [
-    { kind: 'activity', day: TODAY, activity: 'walk', minutes: null },
+    { kind: 'activity', publicId: ENTRY, day: TODAY, activity: 'walk', minutes: null },
     {
       kind: 'workout',
+      publicId: fixtureIds.session(4),
       day: back(2),
       name: 'Upper A',
       programName: 'Family program',
@@ -49,10 +50,17 @@ export const historyPageFirst: HistoryPage = deepFreeze({
       addedLate: 2,
       hasNote: true,
     },
-    { kind: 'activity', day: back(2), activity: 'practice', minutes: 90 },
-    { kind: 'extras', day: back(2), movements: ['Plank'] },
+    {
+      kind: 'activity',
+      publicId: fixtureIds.entry(8005),
+      day: back(2),
+      activity: 'practice',
+      minutes: 90,
+    },
+    { kind: 'extras', day: back(2), count: 1, movements: ['Plank'] },
     {
       kind: 'workout',
+      publicId: fixtureIds.session(5),
       day: back(5),
       name: null,
       programName: null,
@@ -64,6 +72,7 @@ export const historyPageFirst: HistoryPage = deepFreeze({
     // Old: no name was kept, and nothing knows how many sets the day asked for.
     {
       kind: 'workout',
+      publicId: SESSION,
       day: back(300),
       name: null,
       programName: null,
@@ -142,12 +151,47 @@ export const dayWithGate2Records: DayPlan = deepFreeze({
             },
           ],
         },
+        // Its one set was deleted, and the note on it can still be removed.
+        {
+          itemPublicId: PLANK,
+          name: 'Plank',
+          trackingType: 'time_sets',
+          unit: 'sec',
+          itemKey: PLANK,
+          itemNotes: [{ itemKey: PLANK, noteWords: 'On the elbows.', version: at(4, 2) }],
+          sets: [],
+        },
       ],
     },
   ],
   activities: [
     { entryPublicId: fixtureIds.entry(8004), activity: 'walk', minutes: null, canCorrect: true },
   ],
+  // Set 2 of the first item was un-ticked, and a practice was deleted: each keeps its place.
+  deleted:
+    firstItem === undefined
+      ? []
+      : [
+          {
+            entryPublicId: fixtureIds.entry(8006),
+            hiddenAt: at(3),
+            canRestore: true,
+            kind: 'set',
+            sessionPublicId: SESSION,
+            prescriptionPublicId: firstItem.prescriptionPublicId,
+            itemPublicId: firstItem.itemPublicId,
+            name: firstItem.name,
+            set: 2,
+            unticked: true,
+          },
+          {
+            entryPublicId: fixtureIds.entry(8007),
+            hiddenAt: at(2),
+            canRestore: true,
+            kind: 'activity',
+            activity: 'practice',
+          },
+        ],
   canAddForgotten: true,
 });
 
@@ -226,7 +270,7 @@ export const deletedRecordsForOwner: DeletedRecords = deepFreeze({
       day: back(40),
       what: { kind: 'check_in', name: 'Rice bucket' },
       deletedBy: { who: 'not_recorded' },
-      restoreUntil: back(1),
+      restoreUntil: back(2),
       canRestore: false,
     },
     {
@@ -290,6 +334,7 @@ export const deletedRecordsForOwner: DeletedRecords = deepFreeze({
       canRestore: true,
     },
   ],
+  total: 6,
   next: null,
 });
 

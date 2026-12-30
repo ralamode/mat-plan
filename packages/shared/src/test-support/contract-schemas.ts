@@ -1013,7 +1013,7 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     name: 'movementsCursorSchema',
     schema: movementsCursorSchema,
     class: 'piece',
-    example: { name: 'Goblet squat', itemPublicId: AN_ITEM },
+    example: { itemPublicId: AN_ITEM },
   },
   {
     name: 'movementsLoggedSchema',

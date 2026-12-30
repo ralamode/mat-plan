@@ -8,6 +8,8 @@ export const MOVEMENT_HISTORY_PAGE_SIZE = 50;
 
 /** A weigh-in chart shows one of these, never two typed dates. The first is the default. */
 export const WEIGHT_RANGES = ['3_months', '1_year'] as const;
+/** The most days from a range's first to its last. */
+export const WEIGHT_RANGE_DAYS_MAX = 366;
 export type WeightRange = (typeof WEIGHT_RANGES)[number];
 
 /**

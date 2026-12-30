@@ -597,7 +597,7 @@ One Delta to it, in F0:
   header only suggests a first one.
 - **`confirm_again`** is a word about the caller, so it needs an entry in § 6 (403, beside
   `forbidden`, which `not_owner` maps to).
-- **Kinds of call.** Logging writes, which § 5 covers: `addForgottenSets`, `startUnplanned`,
+- **Kinds of call.** Logging writes, which § 5 covers: `addForgottenSets`, `logUnplannedSet`,
   `logActivity`, the item note, and the row actions. Planning writes, online only: replacements,
   rotation, targets, copies, archives. **Web only,** as household administration: everything an owner
   confirms, excusals, policy and zone included.
@@ -1105,7 +1105,7 @@ erasure graph and in the export, and the notice, **before** the first row is wri
 | New data                                                                                                                 | Who sees it                                                                             | Kept                                                                                                                                                                                                                          | Erased with                                                                      | Leaves in                                                         |
 | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | Captures, the targets as written included (Delta 2, item 9); verdicts and their revisions; tracking periods              | The group                                                                               | Captures, as long as the athlete's training history; the rest, while the athlete exists                                                                                                                                       | The athlete, or the household                                                    | The report                                                        |
-| Excusal, revoked ones included                                                                                           | The group; the reason, owners only                                                      | While the athlete exists                                                                                                                                                                                                      | The athlete                                                                      | The report, without the reason; the full copy                     |
+| Excusal, revoked ones included                                                                                           | The group; the reason, owners only                                                      | While the athlete exists. The reason, until a revoke that leaves no settled day                                                                                                                                               | The athlete                                                                      | The report, without the reason; the full copy                     |
 | Streak policy, hide counters                                                                                             | The group                                                                               | While the athlete exists                                                                                                                                                                                                      | The athlete                                                                      | The full copy                                                     |
 | Household zone; athlete zone                                                                                             | The group                                                                               | Until no unsettled day needs the row; the newest always                                                                                                                                                                       | The household; the athlete                                                       | The full copy                                                     |
 | Unplanned sessions, new activity types, replacements, a practice standing in, one taken off or put back                  | The group                                                                               | As any log                                                                                                                                                                                                                    | The athlete                                                                      | The export                                                        |
@@ -1128,6 +1128,8 @@ erasure graph and in the export, and the notice, **before** the first row is wri
 
 - **The weigh-in trend stores nothing new.** Everyone who can open the group's app can read it, later members and an
   athlete holding a signed-in phone included, as they can each weigh-in today. S4's PR adds that view to the inventory and re-reads the notice.
+- **No address holds a movement's name.** Progress's cursors carry ids. What a person types into its search does
+  reach the address and the host's request log, unless S4 sends it another way; S4's PR says which in the inventory.
 - **The note's field never asks about health.**
 - **An excusal reason can suggest something about a person's family.** It is shown only when an owner
   opens that excusal: not on Today, the picker, the calendar or the report. The form says so.
@@ -1351,7 +1353,8 @@ place. **Where the rest and the text above disagree, this wins.**
     `amendActivity` corrects an activity. Deleting and restoring are `hideEntriesSchema` and
     `restoreHiddenSchema`, widened, for every kind and any age. **`expired`** is judged from the day in the token itself, for one record or all of a day, so it is the same before and after the purge runs, and the purge never erases a record before `expired` would be its answer.
 14. **The day read** changes with them, by optional keys, so an old fixture still parses: the session's public
-    id, activities, item notes, the late mark, `canAddForgotten` for the day and `canCorrect` for each record;
+    id, activities, item notes, each deleted record that keeps its place (what it was and what Put back sends; no
+    value, and not who), the late mark, `canAddForgotten` for the day and `canCorrect` for each record;
     and later the replaced mark and optional and withdrawn rows. `writable` keeps its meaning, a ✓ today or
     yesterday.
 

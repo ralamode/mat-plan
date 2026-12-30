@@ -18,7 +18,7 @@ import {
 } from '../program/pieces';
 import { SETS_WITH_AMOUNT } from '../program/day-shapes';
 import { unitSchema } from '../units';
-import { ACTIVITIES, DELETED_PAGE_SIZE, HISTORY_PAGE_SIZE } from './words';
+import { ACTIVITIES, DELETED_PAGE_SIZE, HISTORY_PAGE_SIZE, HISTORY_PAGES_MAX } from './words';
 
 /**
  * **History, Last time and the deleted records** (Beta 1 gate 2, F0 group 2; spec § Reads).
@@ -55,19 +55,22 @@ const cardMovementsSchema = z.array(movementLabelSchema).min(1);
 const HAS_NOTE = { hasNote: z.literal(true).optional() };
 
 /**
- * One recorded workout. `name` and `programName` are as they were logged. `unplanned` reads "Strength,
+ * One recorded workout. `publicId` is its session's: the page's address names the card by it, to come
+ * back to (AX6). `name` is as it was logged; `programName` is the program's own. `unplanned` reads "Strength,
  * not in a program"; a `name` of `null` without it is an old record, and reads "Workout".
- * `sets.of` is what that day asked for, `null` where nothing knows: never today's program.
+ * `sets.of` is how many required sets that day asked for, 0 where all were optional, `null` where
+ * nothing knows: never today's program.
  */
 const workoutCardSchema = z
   .object({
     kind: z.literal('workout'),
+    publicId: lowerCaseUuidSchema,
     day: isoDaySchema,
     name: workoutNameSchema.nullable(),
     programName: programNameSchema.nullable(),
     unplanned: z.literal(true).optional(),
     movements: cardMovementsSchema,
-    sets: z.object({ done: someSchema, of: someSchema.nullable() }),
+    sets: z.object({ done: someSchema, of: countSchema.nullable() }),
     addedLate: countSchema,
     ...HAS_NOTE,
   })
@@ -78,14 +81,17 @@ const workoutCardSchema = z
   );
 const activityCardSchema = z.object({
   kind: z.literal('activity'),
+  /** The record's own, for the same use as a workout card's. */
+  publicId: lowerCaseUuidSchema,
   day: isoDaySchema,
   activity: z.enum(ACTIVITIES),
   minutes: activityMinutesSchema.nullable(),
 });
-/** All of a day's extras, and old sets that belong to no recorded workout. */
+/** All of a day's extras, and old sets that belong to no recorded workout: `count` of them. One a day. */
 const extrasCardSchema = z.object({
   kind: z.literal('extras'),
   day: isoDaySchema,
+  count: someSchema,
   movements: cardMovementsSchema,
 });
 
@@ -97,7 +103,7 @@ export const historyPageSchema = z
       .array(
         z.discriminatedUnion('kind', [workoutCardSchema, activityCardSchema, extrasCardSchema]),
       )
-      .max(HISTORY_PAGE_SIZE),
+      .max(HISTORY_PAGE_SIZE * HISTORY_PAGES_MAX),
     /** Where the next page starts; `null` at the end. */
     next: historyCursorSchema.nullable(),
   })
@@ -123,6 +129,8 @@ export const loggedRecordSchema = z.discriminatedUnion('kind', [
     set: setNumberSchema.nullable(),
     values: rowValuesSchema,
     fellShort: z.literal(true).optional(),
+    /** A band was used. It is no weight. */
+    band: z.literal(true).optional(),
   }),
   z
     .object({
@@ -166,8 +174,8 @@ export const lastTimeSchema = z
 export type LastTime = z.infer<typeof lastTimeSchema>;
 
 /**
- * Last time in full, for one item: that day's records, one block for each recorded workout and one for
- * records in none. **No movement's name:** the page has today's, and an old typed one never comes back.
+ * Last time in full, for one item: that day's records, in blocks. A recorded workout has one, or one for
+ * each place the item had in it; a record in no workout is a block of its own. **No movement's name:** the page has today's, and an old typed one never comes back.
  */
 export const lastTimeDetailSchema = z
   .object({
@@ -225,7 +233,10 @@ export const deletedRecordsSchema = z.object({
   records: z
     .array(
       z.object({
-        /** What Restore names, with `hiddenAt`. For a cleared day, the lowest of its records' ids. */
+        /**
+         * What Restore names, with `hiddenAt`. For a cleared day it is the lowest of its records' ids and
+         * only orders the list: Restore all sends `restoreClearSchema`, the athlete, the day and the token.
+         */
         entryPublicId: lowerCaseUuidSchema,
         hiddenAt: hiddenAtSchema,
         profilePublicId: lowerCaseUuidSchema,
@@ -253,6 +264,8 @@ export const deletedRecordsSchema = z.object({
         }),
       'the soonest to go is first',
     ),
+  /** How many there are in all: the link to the list shows it. */
+  total: countSchema,
   next: recordCursorSchema.nullable(),
 });
 export type DeletedRecords = z.infer<typeof deletedRecordsSchema>;

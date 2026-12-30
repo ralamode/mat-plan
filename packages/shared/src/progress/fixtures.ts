@@ -43,13 +43,19 @@ export const movementHistoryGoblet: MovementHistory = deepFreeze({
   itemPublicId: GOBLET,
   name: 'Goblet squat',
   records: [
-    { day: back(3), record: { kind: 'extra', sets: 3, amount: 10, unit: null } },
+    {
+      day: back(3),
+      entryPublicId: fixtureIds.entry(8204),
+      record: { kind: 'extra', sets: 3, amount: 10, unit: null },
+    },
     {
       day: back(5),
+      entryPublicId: fixtureIds.entry(8203),
       record: { kind: 'set', set: 1, values: { reps: 10, quantities: [lb(35)] } },
     },
     {
       day: back(5),
+      entryPublicId: fixtureIds.entry(8202),
       record: {
         kind: 'set',
         set: 2,
@@ -57,7 +63,11 @@ export const movementHistoryGoblet: MovementHistory = deepFreeze({
         fellShort: true,
       },
     },
-    { day: back(12), record: { kind: 'set', set: 1, values: { reps: 8, quantities: [] } } },
+    {
+      day: back(12),
+      entryPublicId: fixtureIds.entry(8201),
+      record: { kind: 'set', set: 1, values: { reps: 8, quantities: [] } },
+    },
   ],
   next: {
     day: back(12),

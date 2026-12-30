@@ -72,7 +72,6 @@ export type OnProgram = (typeof ON_PROGRAM_STATES)[number];
 export const onProgramSchema = z.enum(ON_PROGRAM_STATES);
 export const ON_PROGRAM = keyBySelf(ON_PROGRAM_STATES);
 
-/** One row of an item: a set, or the single row of a Check, Count or Duration. */
 /**
  * What gate 2 adds to each logged record on a day (spec § Delta 1, item 14). Optional, absent reads as
  * no. `addedLate`: added two to seven days after, as a forgotten set. `canCorrect`: this record can be
@@ -85,6 +84,7 @@ const RECORD_MARKS = {
 /** The notes on one item. Two when a prescription's own and its movement's meet (`itemKey`). */
 const itemNotesSchema = z.array(itemNoteSchema).optional();
 
+/** One row of an item: a set, or the single row of a Check, Count or Duration. */
 const dayRowSchema = z
   .object({
     set: setNumberSchema,
@@ -457,8 +457,11 @@ const dayUnplannedItemSchema = dayItemSchema
           canCorrect: RECORD_MARKS.canCorrect,
         }),
       )
-      .min(1)
       .max(MAX_SETS_PER_MOVEMENT),
+  })
+  // An item whose sets were all deleted is listed while it has a note, or nobody could remove the note.
+  .refine((item) => item.sets.length > 0 || (item.itemNotes?.length ?? 0) > 0, {
+    message: 'an unplanned item has a set or a note',
   });
 
 /** One activity on a day. `minutes: null` is "not timed", never zero. */
@@ -468,6 +471,38 @@ const dayActivitySchema = z.object({
   minutes: activityMinutesSchema.nullable(),
   canCorrect: RECORD_MARKS.canCorrect,
 });
+
+/**
+ * A deleted record that keeps its place on the day until it is erased, for every adult: what it was and
+ * what Put back sends (`restoreHiddenSchema`). **No value and not who.** `canRestore` is `false` once its
+ * 30 days are over ("Being erased").
+ */
+const deletedOnDay = {
+  entryPublicId: lowerCaseUuidSchema,
+  hiddenAt: hiddenAtSchema,
+  canRestore: z.boolean(),
+};
+const dayDeletedSchema = z.discriminatedUnion('kind', [
+  z.object({
+    ...deletedOnDay,
+    kind: z.literal('set'),
+    sessionPublicId: lowerCaseUuidSchema.nullable(),
+    /** `null` for a set outside a program, or whose prescription is gone. */
+    prescriptionPublicId: lowerCaseUuidSchema.nullable(),
+    itemPublicId: lowerCaseUuidSchema,
+    name: movementLabelSchema,
+    set: setNumberSchema.nullable(),
+    /** Un-ticked, not deleted. On a `writable` day the row's own `unticked` says so instead. */
+    unticked: z.literal(true).optional(),
+  }),
+  z.object({
+    ...deletedOnDay,
+    kind: z.literal('extra'),
+    itemPublicId: lowerCaseUuidSchema,
+    name: movementLabelSchema,
+  }),
+  z.object({ ...deletedOnDay, kind: z.literal('activity'), activity: z.enum(ACTIVITIES) }),
+]);
 
 /**
  * One athlete's day: day resolver + DAL → the day screen.
@@ -583,6 +618,11 @@ export const dayPlanSchema = z.object({
   /** Practices, walks and the rest, in the order they were logged (gate 2, S3). */
   activities: z.array(dayActivitySchema).optional(),
   /**
+   * Records deleted one at a time and not yet erased (gate 2, S3). A cleared day's are not here: they are
+   * its one line, with Restore all. Nor are weigh-ins, whose section is not in this plan.
+   */
+  deleted: z.array(dayDeletedSchema).optional(),
+  /**
    * `true` on a day two to seven days back where a forgotten set can be added (`addForgottenSets`) as
    * the day was read; the write decides. Never on a `writable` day, which has the ✓.
    */
@@ -596,11 +636,13 @@ export type DayPlan = z.infer<typeof dayPlanSchema>;
  *
  * On such a day a workout nobody logged is absent from `workouts`, an item with no logged row is
  * absent from its workout, and PREVIOUS is `null`. A future day is not one: it shows what is
- * coming, with no rows. One function, so the fixture builder, the day resolver and the day screen
+ * coming, with no rows. Nor is a day where a forgotten set can be added: it shows what is missing. One function, so the fixture builder, the day resolver and the day screen
  * (its "No workouts logged on <day>." line) ask the same question the same way.
  */
-export function showsOnlyLogged(day: Pick<DayPlan, 'writable' | 'future'>): boolean {
-  return !day.writable && !day.future;
+export function showsOnlyLogged(
+  day: Pick<DayPlan, 'writable' | 'future' | 'canAddForgotten'>,
+): boolean {
+  return !day.writable && !day.future && day.canAddForgotten !== true;
 }
 
 /**

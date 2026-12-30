@@ -32,6 +32,8 @@ export const FORGOTTEN_SETS_MAX = 50;
 
 /** History's cards on a page, and deleted records'. */
 export const HISTORY_PAGE_SIZE = 30;
+/** Coming back from a day reads every page that was shown, up to this many, in one request (AX6). */
+export const HISTORY_PAGES_MAX = 5;
 export const DELETED_PAGE_SIZE = 50;
 
 /**
@@ -48,7 +50,7 @@ export const DELETED_PAGE_SIZE = 50;
  *   workout has no live set.
  * - `started`: the day already has the other version of this workout.
  * - `day_taken`: that day already has a practice. Until its one-a-day index is dropped (S3).
- * - `limit_reached`: that movement already has `MAX_SETS_PER_MOVEMENT` sets there.
+ * - `limit_reached`: that movement already has `MAX_SETS_PER_MOVEMENT` sets there, deleted ones included.
  * - `changed`: it is not what the sender saw. Nothing was written.
  * - `expired`: its 30 days are over, judged from the day in the token.
  * - `stale`: the note there now is not the one the sender saw. It carries nothing: the page reads the

@@ -34,8 +34,9 @@ import { ACTIVITIES, activityMinutesFit, FORGOTTEN_SETS_MAX, HISTORY_REFUSAL } f
  *   made). Unchanged since: the first answer again. Corrected since (`entries.amended`): what is stored
  *   now, with `applied: false`. Deleted since: `own_hidden`, as a ✓ has it, and it stays deleted. Once
  *   the record is erased its id is free, and the day's window answers `closed_day`.
- * - `setItemNote` (its id is kept beside the note until the next save): `ok` while the note is still the
- *   one that save wrote, even if the workout's sets were deleted since. Changed since: `stale`.
+ * - `setItemNote` (its id is kept beside the note until the next save), sent with the same words: `ok`
+ *   while the note is still the one that save wrote, even if the workout's sets were deleted since. Changed since: `stale`.
+ *   The same id with other words is a new save.
  * - A note's FIRST save (`seenVersion: null`), repeated after someone removed that note: `stale`, and
  *   nothing is written (ADR 0010). ⚠️ The version cannot show this: no note was seen and none is there.
  *   S5 needs something kept to know it by, and its plan records that nothing is kept yet.

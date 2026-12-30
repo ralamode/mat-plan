@@ -66,6 +66,15 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   test per schema built on it.
 - **Severity:** low.
 
+### Two reads gate 2's History screens need have no shape yet (added 2026-12-30, the History shapes' review)
+
+- **What & why it's debt:** "Forgot to log something?" lists the last seven days' workouts with sets missing, and
+  a cleared day's Restore all says which records did not come back. No read holds the first, and
+  `restoreClearResultSchema` only counts. `canAddForgotten` is also accepted on a `writable` day, which its docblock rules out.
+- **Impact:** none until S3b. Each is an added read or an added key.
+- **Proposed fix:** H3b adds the first and the check on the flag, R5 the second, each with its own fixture.
+- **Severity:** low.
+
 ### The streak's lists have no page size, and today carries no date (added 2026-12-29, the streak shapes' review)
 
 - **What & why it's debt:** `excusalsOf.excusals` has no limit or cursor, which ADR 0010 §1 asks of a list.

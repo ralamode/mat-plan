@@ -2,7 +2,9 @@ import { z } from 'zod';
 
 import { BODYWEIGHT_CONTEXTS, BODYWEIGHT_UNITS } from '../bodyweight';
 import { isoDaySchema } from '../date';
+import { isoDayDiff } from '../iso-day-diff';
 import { loggedRecordSchema } from '../history/shapes';
+import { HISTORY_PAGES_MAX } from '../history/words';
 import { movementLabelSchema } from '../movements';
 import {
   lowerCaseUuidSchema,
@@ -11,12 +13,19 @@ import {
   setNumberSchema,
 } from '../program/pieces';
 import { LOAD_BASES } from '../quantity-slots';
-import { UNIT_DIMENSION, unitSchema, unitsOfDimension, type UnitDimension } from '../units';
+import {
+  isMassUnit,
+  UNIT_DIMENSION,
+  unitSchema,
+  unitsOfDimension,
+  type UnitDimension,
+} from '../units';
 import {
   LEFT_OUT_REASONS,
   MOVEMENT_HISTORY_PAGE_SIZE,
   MOVEMENTS_PAGE_SIZE,
   WEIGHT_CARRIED,
+  WEIGHT_RANGE_DAYS_MAX,
   WEIGHT_RANGES,
 } from './words';
 
@@ -26,11 +35,11 @@ import {
  * shown on Progress alone (HP8), so the day read has no key for one.
  */
 
-/** The last movement shown, by name and then id. */
-export const movementsCursorSchema = z.strictObject({
-  name: movementLabelSchema,
-  itemPublicId: lowerCaseUuidSchema,
-});
+/**
+ * The last movement shown. **Its id and never its name:** a cursor sits in an address, and so in a request
+ * log, and a name can be one a person typed. The read finds the name in the group's own query, to order by.
+ */
+export const movementsCursorSchema = z.strictObject({ itemPublicId: lowerCaseUuidSchema });
 export type MovementsCursor = z.infer<typeof movementsCursorSchema>;
 
 /** The movements this athlete has logged, by name, or those a search found. */
@@ -68,15 +77,24 @@ export const movementHistoryCursorSchema = z.strictObject({
 });
 export type MovementHistoryCursor = z.infer<typeof movementHistoryCursorSchema>;
 
-/** Every record of one movement, newest day first. No note. */
+/**
+ * Every record of one movement, newest day first. No note. Coming back works as History's does (AX6):
+ * `entryPublicId`, with the set's number for an old entry of several sets, names the place.
+ */
 export const movementHistorySchema = z
   .object({
     profilePublicId: lowerCaseUuidSchema,
     itemPublicId: lowerCaseUuidSchema,
     name: movementLabelSchema,
     records: z
-      .array(z.object({ day: isoDaySchema, record: loggedRecordSchema }))
-      .max(MOVEMENT_HISTORY_PAGE_SIZE),
+      .array(
+        z.object({
+          day: isoDaySchema,
+          entryPublicId: lowerCaseUuidSchema,
+          record: loggedRecordSchema,
+        }),
+      )
+      .max(MOVEMENT_HISTORY_PAGE_SIZE * HISTORY_PAGES_MAX),
     next: movementHistoryCursorSchema.nullable(),
   })
   .refine(
@@ -113,13 +131,19 @@ const bestGroupSchema = z
     z.object({ measure: z.literal('longest'), unit: unitOf(UNIT_DIMENSION.time), ...best }),
     z.object({ measure: z.literal('farthest'), unit: unitOf(UNIT_DIMENSION.length), ...best }),
   ])
-  .refine(
-    (group) =>
-      group.measure === 'most_reps'
-        ? group.values.reps !== undefined
-        : group.values.quantities.some(({ unit }) => unit === group.unit),
-    'a best holds the number it is best at',
-  );
+  .refine((group) => {
+    // A zero is no measure: twelve pull-ups with a zero typed are twelve reps.
+    const measured = group.values.quantities.filter(({ value }) => value > 0);
+    if (group.measure === 'most_reps')
+      return group.values.reps !== undefined && measured.length === 0;
+    if (group.measure === 'heaviest') {
+      const weights = measured.filter(({ unit }) => isMassUnit(unit));
+      return weights.length === 1 && weights[0]?.unit === group.unit;
+    }
+    return (
+      group.values.reps === undefined && measured.length === 1 && measured[0]?.unit === group.unit
+    );
+  }, 'a best holds the number it is best at, and nothing that puts its set in another group');
 const groupKey = (group: z.infer<typeof bestGroupSchema>) =>
   JSON.stringify([
     group.measure,
@@ -180,5 +204,9 @@ export const weightSeriesSchema = z
         ),
       ),
     'readings run oldest first, inside the range',
-  );
+  )
+  .refine(({ fromDay, toDay }) => {
+    const days = isoDayDiff(toDay, fromDay);
+    return days >= 0 && days <= WEIGHT_RANGE_DAYS_MAX;
+  }, 'at most one year at a time');
 export type WeightSeries = z.infer<typeof weightSeriesSchema>;
