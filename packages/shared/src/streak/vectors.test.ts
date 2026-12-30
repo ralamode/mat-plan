@@ -79,12 +79,10 @@ describe('the vectors', () => {
       rows.some((row) => row.setsConfirmed.length > 0);
     // For each piece of work, the switches its activity may carry.
     const worked = occurrences.flatMap(({ counts, rows, replacement }) => {
+      if (replacement?.kind === STAND_IN_KIND.practice)
+        return replacement.state === STAND_IN_PRACTICE_STATE.not_logged ? [] : [[counts]];
       const pieces = anySet(rows) ? [[counts]] : [];
-      if (replacement?.kind === STAND_IN_KIND.practice) {
-        if (replacement.state !== STAND_IN_PRACTICE_STATE.not_logged) pieces.push([counts]);
-      } else if (replacement && anySet(replacement.rows)) {
-        pieces.push(counts ? [true, false] : [false]);
-      }
+      if (replacement && anySet(replacement.rows)) pieces.push(counts ? [true, false] : [false]);
       return pieces;
     });
     const switches = activity.flatMap(({ workoutCounts }) => workoutCounts ?? []);
