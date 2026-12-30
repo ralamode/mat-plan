@@ -290,11 +290,12 @@ describe('the scope seam is structurally contained (TEN-1 1b)', () => {
     ).toEqual([]);
   });
 
-  it('only the three named constructors call the shared brand application', () => {
+  it('only the four named constructors call the shared brand application', () => {
     // `makeHouseholdScope` mints a scope from any number; each caller is a NAMED constructor with one
     // kind of caller: a request (`householdScopeForRequest`), a script (`householdScopeForScript`),
-    // and setup's new household (`setupScope`, Beta 1 G1 chunk 2w, 2w1). A fourth is a new way to
-    // mint authority, so it is a visible edit here.
+    // setup's new household (`setupScope`, Beta 1 G1 chunk 2w, 2w1), and the household an invite is
+    // for (`joinScope`, JOIN-1, the same module). A fifth is a new way to mint authority, so it is a
+    // visible edit here.
     const namers = [...DB_SOURCES, ...WEB_SOURCES].filter((f) =>
       /\bmakeHouseholdScope\b/.test(code(join(REPO, f))),
     );
@@ -317,6 +318,18 @@ describe('the scope seam is structurally contained (TEN-1 1b)', () => {
     );
     expect(namers.sort(), 'setupScope is private to the setup writer').toEqual(
       [SETUP_SCOPE_MODULE, 'packages/db/src/writers/setup/setup-household.ts'].sort(),
+    );
+  });
+
+  it('🔴 joinScope has exactly one caller, the join writer, and no barrel publishes it', () => {
+    // Its one legitimate argument is the `household_id` the join's `UPDATE admissions … RETURNING`
+    // gave (`writers/setup/scope.ts`). `db:verify`'s join proof covers the argument, this covers that
+    // there is one caller.
+    const namers = [...DB_SOURCES, ...WEB_SOURCES].filter((f) =>
+      /\bjoinScope\b/.test(code(join(REPO, f))),
+    );
+    expect(namers.sort(), 'joinScope is private to the join writer').toEqual(
+      [SETUP_SCOPE_MODULE, 'packages/db/src/writers/setup/join-household.ts'].sort(),
     );
   });
 

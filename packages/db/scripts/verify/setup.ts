@@ -49,7 +49,7 @@ const TICKED = CURRENT_AUDIENCE_STATEMENT_VERSION;
 const NOT_CURRENT = 'v0' as never;
 
 /** A fresh, distinct verify identity: a Clerk-shaped id and an address the CHECK accepts. */
-function adult(tag: string): { clerkUserId: string; email: string } {
+export function adult(tag: string): { clerkUserId: string; email: string } {
   return { clerkUserId: `user_verifysetup${tag}`, email: `setup-${tag}@example.test` };
 }
 
@@ -68,7 +68,7 @@ async function admit(
   });
 }
 
-async function newHousehold(tx: Executor, name: string): Promise<number> {
+export async function newHousehold(tx: Executor, name: string): Promise<number> {
   const [row] = await tx
     .insert(schema.households)
     .values({ publicId: newId(), name })
@@ -77,7 +77,7 @@ async function newHousehold(tx: Executor, name: string): Promise<number> {
 }
 
 /** The row counts a refusal must leave as they were. */
-async function counts(tx: VerifyTx): Promise<string> {
+export async function counts(tx: VerifyTx): Promise<string> {
   const [row] = (
     await tx.execute<{ h: number; m: number; used: number }>(
       sql`SELECT (SELECT count(*) FROM households)::int AS h,
@@ -101,7 +101,7 @@ async function admissionOf(tx: VerifyTx, where: SQL) {
   return row;
 }
 
-async function membershipsOf(tx: VerifyTx, clerkUserId: string) {
+export async function membershipsOf(tx: VerifyTx, clerkUserId: string) {
   return tx
     .select({
       householdId: schema.householdMembers.householdId,
@@ -117,7 +117,7 @@ async function membershipsOf(tx: VerifyTx, clerkUserId: string) {
 }
 
 /** The adult's 13+ statement on their live membership; `atNow` is Postgres's own comparison. */
-async function statementOf(tx: VerifyTx, clerkUserId: string) {
+export async function statementOf(tx: VerifyTx, clerkUserId: string) {
   const at = schema.householdMembers.audienceStatementAt;
   return tx
     .select({
@@ -241,7 +241,7 @@ function deferred<T extends object>(builder: T, before: () => Promise<void>): T 
  * transaction has failed. `landed` says what the `k`-th statement was, or stays unset when the
  * writer ran fewer than `k`.
  */
-function landingBefore(
+export function landingBefore(
   exec: Executor,
   k: number,
   winner: (tx: Executor) => Promise<void>,

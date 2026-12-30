@@ -182,6 +182,10 @@ const OVERRIDES: Record<string, readonly string[]> = {
   // use of the predicate (`isEligibleCreateAdmission`) is not published, so it stays in the package.
   setupAnswerWithoutClerk: [SETUP_DAL],
   setupHousehold: [SETUP_DAL],
+  // JOIN-1 PR 2: the join and the decline, for the join screen's DAL (PR 4). Nothing imports them yet.
+  joinHousehold: [],
+  joinAnswerWithoutClerk: [],
+  declineInvite: [],
   holdsEligibleCreateAdmission: [SETUP_DAL],
   // The operator Admit screen, PR 1: the admit core is published for PR 3's DAL, and nothing imports
   // it until then. PR 3 names its one importer here.

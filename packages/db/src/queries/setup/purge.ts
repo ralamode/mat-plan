@@ -1,4 +1,4 @@
-import { and, count, isNull, lt, sql, type SQL } from 'drizzle-orm';
+import { and, count, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 
 import { schema } from '../../client';
 import type { Executor } from '../../writers/executor';
@@ -9,10 +9,10 @@ import type { Executor } from '../../writers/executor';
  * asks of the admit correction", ask 1).
  *
  * An admission is **due** once it is unused and its expiry is more than
- * {@link ADMISSION_PURGE_AFTER_DAYS} days past. A used admission holds no email (K13,
+ * {@link ADMISSION_PURGE_AFTER_DAYS} days past, or {@link JOIN_PURGE_AFTER_DAYS} for a **join**
+ * admission, an invite (`docs/plans/beta1-join.md` J4). A used admission holds no email (K13,
  * `admissions_used_cleared_check`) and goes with its household (`HOUSEHOLD_GRAPH`), so it is never
- * due. An unused **join** admission is due the same way: it expires like a create one, and RG48
- * keeps it from being used meanwhile (recorded for `INVITE-1`).
+ * due.
  *
  * 🔴 **Written once, here.** The admit correction's `--purge` (`scripts/corrections/admit.ts`)
  * deletes by {@link isPurgeDue}, and PURGE-1's scheduled check counts by the same fragment through
@@ -22,8 +22,15 @@ import type { Executor } from '../../writers/executor';
  * that names a person, so the app's DAL may import the counts (PURGE-1 PR 1).
  */
 
-/** K13: an unused admission is deleted this many days after it expires. */
+/** K13: an unused create admission is deleted this many days after it expires. */
 export const ADMISSION_PURGE_AFTER_DAYS = 30;
+
+/**
+ * An unused invite is deleted this many days after it expires. Shorter than a create's 30, which let
+ * the operator recover an admission: an invite only has to last long enough for its admin to see that
+ * it ended (J4).
+ */
+export const JOIN_PURGE_AFTER_DAYS = 7;
 
 /**
  * The instant the predicate compares against: the database's clock (`now()`, the transaction's
@@ -33,18 +40,32 @@ function asOfSql(now?: Date): SQL {
   return now === undefined ? sql`now()` : sql`${now.toISOString()}::timestamptz`;
 }
 
+/** An unused row with no household: the operator's own admission, never an invite. */
+export function isCreateAdmission(): SQL {
+  return isNull(schema.admissions.householdId);
+}
+
 /**
- * **THE purge predicate:** unused, and expired more than {@link ADMISSION_PURGE_AFTER_DAYS} days
- * (plus `extraDays`) before `now`. A `WHERE` fragment over `admissions`.
+ * **THE purge predicate:** unused, and expired more than its kind's number of days (plus
+ * `extraDays`) before `now`: {@link ADMISSION_PURGE_AFTER_DAYS} for a create,
+ * {@link JOIN_PURGE_AFTER_DAYS} for a join. A `WHERE` fragment over `admissions`.
  */
 export function isPurgeDue(opts: { now?: Date; extraDays?: number } = {}): SQL {
-  const days = ADMISSION_PURGE_AFTER_DAYS + (opts.extraDays ?? 0);
-  if (!Number.isInteger(days) || days < ADMISSION_PURGE_AFTER_DAYS) {
+  const extraDays = opts.extraDays ?? 0;
+  if (!Number.isInteger(extraDays) || extraDays < 0) {
     throw new RangeError('extraDays must be a whole number of days, zero or more');
   }
+  const expiredMoreThan = (days: number) =>
+    lt(
+      schema.admissions.expiresAt,
+      sql`${asOfSql(opts.now)} - make_interval(days => ${days + extraDays})`,
+    );
   return and(
     isNull(schema.admissions.usedAt),
-    lt(schema.admissions.expiresAt, sql`${asOfSql(opts.now)} - make_interval(days => ${days})`),
+    or(
+      and(isCreateAdmission(), expiredMoreThan(ADMISSION_PURGE_AFTER_DAYS)),
+      and(isNotNull(schema.admissions.householdId), expiredMoreThan(JOIN_PURGE_AFTER_DAYS)),
+    ),
   )!;
 }
 
@@ -54,6 +75,15 @@ export async function countDue(exec: Executor, opts: { now?: Date } = {}): Promi
     .select({ n: count() })
     .from(schema.admissions)
     .where(isPurgeDue({ now: opts.now }));
+  return Number(row?.n ?? 0);
+}
+
+/** How many of {@link countDue}'s are invites. A number, never a row. */
+export async function countDueInvites(exec: Executor, opts: { now?: Date } = {}): Promise<number> {
+  const [row] = await exec
+    .select({ n: count() })
+    .from(schema.admissions)
+    .where(and(isPurgeDue({ now: opts.now }), isNotNull(schema.admissions.householdId)));
   return Number(row?.n ?? 0);
 }
 

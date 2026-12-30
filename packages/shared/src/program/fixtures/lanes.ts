@@ -116,8 +116,13 @@ export const LANE_BLOCKS = {
   },
   // 1130–1139: board, 2026-12-27
   'feat-2w7-amended': { mutations: [[1130, 1139]] },
-  /** JOIN-1 (a second adult joins a group). 1230–1239: board, 2026-12-30. */
-  'join-plan': { mutations: [[1230, 1239]] },
+  /** JOIN-1 (a second adult joins a group). 1230–1239, then 1240–1249: board, 2026-12-30. */
+  'join-plan': {
+    mutations: [
+      [1230, 1239],
+      [1240, 1249],
+    ],
+  },
 } as const satisfies Record<string, LaneBlock>;
 
 export type Lane = keyof typeof LANE_BLOCKS;

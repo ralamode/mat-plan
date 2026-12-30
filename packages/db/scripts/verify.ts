@@ -192,6 +192,7 @@ import { verifyProgram } from './verify/program';
 import { verifySchema } from './verify/schema';
 import { verifySetup } from './verify/setup';
 import { verifyAdmissionPurge } from './verify/admissions';
+import { verifyJoin } from './verify/join';
 import { verifyAdmitCorrection } from './verify/admit';
 import { verifySingleValues } from './verify/single-values';
 
@@ -9315,5 +9316,8 @@ await verifyHouseholdRename();
 
 // Beta 1 G1 chunk 2w (2w8): extras and Clear this day, after Restore all's own proofs (B2-0). LAST.
 await verifyExtrasOnAClearedDay();
+
+// JOIN-1 PR 2: joining a group from an invite, and declining one. LAST.
+await verifyJoin();
 
 console.log('✓ verify passed');

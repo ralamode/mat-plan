@@ -6,6 +6,8 @@ import { describe, it } from 'vitest';
  * plan). Each line is turned into a real test by the PR that proves it, and deleted here in the same
  * PR, so what is left is what has not been proved yet. A to-do list, not skipped tests.
  *
+ * JOIN-1 PR 2 proved the join writer's two lines in `scripts/verify/join.ts`, and added its own.
+ *
  * Granted to the migrations lane by the board (lane/migrations/a13m-setup-owed): only `it.todo`
  * lines live here.
  */
@@ -14,7 +16,6 @@ describe('the 13+ statement: owed by the create-household correction (13+ PR 5b)
   it.todo('create-household refuses once the setup tick ships, on a trigger the PR names');
 });
 
-describe('the 13+ statement: owed by the join writer, when it is built', () => {
-  it.todo("the joining adult's membership insert writes the current version and now()");
-  it.todo('a join with a version that is not the current one is refused, and writes no row');
+describe('joining a group: owed by whichever of DEL-1 and JOIN-1 lands second (beta1-join.md J8)', () => {
+  it.todo('a join is refused while a deletion of the group is pending');
 });

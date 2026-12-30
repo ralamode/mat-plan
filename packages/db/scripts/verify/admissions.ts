@@ -7,8 +7,10 @@ import { schema } from '../../src/client';
 import {
   ADMISSION_PURGE_AFTER_DAYS,
   countDue,
+  countDueInvites,
   countOverdue,
   isPurgeDue,
+  JOIN_PURGE_AFTER_DAYS,
 } from '../../src/queries/setup/purge';
 import { asTx, rolledBack, type VerifyContext } from './harness';
 import { joinAdmissionValues } from './test-database';
@@ -20,8 +22,9 @@ import { joinAdmissionValues } from './test-database';
  * LAST, so no earlier mutation's first failure moves.
  *
  * The four shapes K13 names: due (unused, expired more than 30 days), not yet due (expired 29
- * days), used (never due: its household erases it), and an unused join admission (due like a create
- * one). Plus the boundary on each side of the 30th day, measured against a fixed `now`.
+ * days), used (never due: its household erases it), and an unused join admission, an invite, which is
+ * due sooner, 7 days past expiry (`docs/plans/beta1-join.md` J4). Plus the boundary on each side of the
+ * 30th day and of an invite's 7th, measured against a fixed `now`.
  */
 export async function verifyAdmissionPurge(_ctx: VerifyContext): Promise<void> {
   await rolledBack(async (tx) => {
@@ -51,6 +54,16 @@ export async function verifyAdmissionPurge(_ctx: VerifyContext): Promise<void> {
           expiresAt: daysAgo(40),
           ...(await joinAdmissionValues(exec, household!.id)),
         },
+        {
+          email: 'purge-join-edge-in@example.test',
+          expiresAt: daysAgo(JOIN_PURGE_AFTER_DAYS + 0.01),
+          ...(await joinAdmissionValues(exec, household!.id)),
+        },
+        {
+          email: 'purge-join-edge-out@example.test',
+          expiresAt: daysAgo(JOIN_PURGE_AFTER_DAYS - 0.01),
+          ...(await joinAdmissionValues(exec, household!.id)),
+        },
         { email: 'purge-live@example.test', expiresAt: daysAgo(-7) },
         {
           email: null,
@@ -69,28 +82,38 @@ export async function verifyAdmissionPurge(_ctx: VerifyContext): Promise<void> {
       .where(sql`${inArray(schema.admissions.id, ids)} AND ${isPurgeDue({ now })}`);
     assert.deepEqual(
       due.map((r) => r.email).sort(),
-      ['purge-due@example.test', 'purge-edge-in@example.test', 'purge-join@example.test'],
-      'K13 purge: due = unused, expired more than 30 days (a join admission included); never used, never recent',
+      [
+        'purge-due@example.test',
+        'purge-edge-in@example.test',
+        'purge-join-edge-in@example.test',
+        'purge-join@example.test',
+      ],
+      'K13 purge: due = unused, expired more than 30 days, or 7 for an invite; never used, never recent',
     );
 
     // The counts read the same predicate: what PURGE-1 reports is what --purge deletes.
-    assert.equal(
-      await countDue(exec, { now }),
-      3,
-      'K13 purge: countDue counts the purge predicate',
+    assert.deepEqual(
+      [await countDue(exec, { now }), await countDueInvites(exec, { now })],
+      [4, 2],
+      'K13 purge: countDue counts the purge predicate, and how many of those are invites',
     );
     assert.equal(
       await countOverdue(exec, { now, graceDays: 9 }),
       1,
-      'K13 purge: countOverdue counts only rows due for more than the grace (the join, 40 days)',
+      'K13 purge: countOverdue counts only rows due for more than the grace (the invite, 40 days)',
+    );
+    assert.throws(
+      () => isPurgeDue({ now, extraDays: -1 }),
+      RangeError,
+      'K13 purge: a negative grace is refused, for an invite as for the operator’s admission',
     );
     assert.equal(
       await countDue(exec, { now: daysAgo(-365) }),
-      6,
+      8,
       'K13 purge: a year on, every unused admission is due and the used one still is not',
     );
   });
   console.log(
-    '✓ 2w2: the purge deletes unused admissions 30 days past expiry, joins included, never a used one; its counts read the same predicate',
+    '✓ 2w2: the purge deletes unused admissions 30 days past expiry, an invite 7, never a used one; its counts read the same predicate',
   );
 }

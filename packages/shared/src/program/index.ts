@@ -33,6 +33,8 @@ export type {
   CopyStarter,
   CopyStarterResult,
   ExtraResult,
+  DeclineInvite,
+  JoinHousehold,
   MovementRename,
   MovementRenameResult,
   MoveWorkout,

@@ -20,7 +20,14 @@ import {
 } from '../../src/admit/core';
 import { schema, type Database } from '../../src/client';
 import { normalizeAdmissionEmail } from '../../src/queries/setup/admission';
-import { countDue, isPurgeDue } from '../../src/queries/setup/purge';
+import {
+  ADMISSION_PURGE_AFTER_DAYS,
+  countDue,
+  countDueInvites,
+  isCreateAdmission,
+  isPurgeDue,
+  JOIN_PURGE_AFTER_DAYS,
+} from '../../src/queries/setup/purge';
 import { rowsOf, setLocalTimeouts, type Executor } from '../../src/writers/executor';
 import { ADVISORY_LOCK } from '../../src/writers/locks';
 import {
@@ -587,15 +594,17 @@ async function dryRun(deps: AdmitDeps, mode: Mode): Promise<CorrectionLine[]> {
   if (mode === 'purge') {
     // V3: one instant, read once, for the count, the addresses and the apply that follows.
     const asOf = await databaseNow(exec);
-    const n = await countDue(exec, { now: asOf });
+    const total = await countDue(exec, { now: asOf });
+    const invites = await countDueInvites(exec, { now: asOf });
     const lines: CorrectionLine[] = [
       note(
-        `${n} unused admission(s) are due (expired more than 30 days); Clerk is not called on a dry run`,
+        `${total} unused admission(s) are due: ${total - invites} admitted by the operator (expired more than ${ADMISSION_PURGE_AFTER_DAYS} days) and ${invites} group invite(s) (more than ${JOIN_PURGE_AFTER_DAYS} days); Clerk is not called on a dry run`,
       ),
       note(`as of ${asOf.toISOString()}: set ${PURGE_AS_OF_ENV} to this instant for --apply`),
     ];
     if (deps.flags.has(ADMIT_FLAG.showDueAddresses)) {
-      // The consent-form step needs the addresses; only to a terminal nothing captures (D7).
+      // The consent-form step needs the addresses; only to a terminal nothing captures (D7). Never an
+      // invite's: a group's admin typed it, and the operator has no step that needs it (J4).
       if (!deps.isTTY || deps.env.ci) {
         throw new CorrectionRefusal(
           `${ADMIT_FLAG.showDueAddresses} prints only to an interactive terminal, outside CI; nothing printed`,
@@ -604,7 +613,7 @@ async function dryRun(deps: AdmitDeps, mode: Mode): Promise<CorrectionLine[]> {
       const rows = await exec
         .select({ email: schema.admissions.email })
         .from(schema.admissions)
-        .where(isPurgeDue({ now: asOf }));
+        .where(and(isPurgeDue({ now: asOf }), isCreateAdmission()));
       deps.print(DUE_ADDRESSES_BEGIN);
       for (const r of rows) if (r.email !== null) deps.print(r.email);
       deps.print(DUE_ADDRESSES_END);
