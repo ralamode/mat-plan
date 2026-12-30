@@ -1,6 +1,6 @@
 # Beta 1, gate 2, S4: Progress, and an export that asks first
 
-> **Status: reviewed, and its six questions answered** _(maintainer, 2026-12-24)_; § Decisions has them. Six lenses read it; § Review-response log has each verdict. Spec: [beta-1-g2-three-to-five-groups.md](../specs/beta-1-g2-three-to-five-groups.md) with its Deltas 1 to 3. Screens: gate 2's prototype, `docs/prototypes/beta-1/g2/feel-first.html` (#1235), signed off _(maintainer, 2026-12-29)_; the earlier page in #1225 is a record. Shapes: [F0's plan](./beta1-g2-f0-contract.md), PRs 8 and 10.
+> **Status: reviewed, and its six questions answered** _(maintainer, 2026-12-24)_; § Decisions has them. Six lenses read it; § Review-response log has each verdict. Spec: [beta-1-g2-three-to-five-groups.md](../specs/beta-1-g2-three-to-five-groups.md) with its Deltas 1 to 4. Screens: gate 2's prototype, `docs/prototypes/beta-1/g2/feel-first.html` (#1235), signed off _(maintainer, 2026-12-29)_; the earlier page in #1225 is a record. Shapes: [F0's plan](./beta1-g2-f0-contract.md), PRs 8 and 10.
 > Backlog: `V1-16`. Its link in `plan.md` follows when the PRs that have that file open have landed. No code ships with this plan.
 
 ## Goal
@@ -53,7 +53,7 @@ Fourteen, and one more if the measurement asks for an index: the 14 to 15 of the
 | 11  | The purge of export requests                     | One more delete on the purge's scheduled run and its pinned list                                                 | PR 10 applied; the scheduler (see The purge, below)                                                                                                                                                        |
 | 12  | Asking for an export                             | `askForExport`, the export page, the release; both links replaced                                                | PRs 9, 11; S1's role check inside a transaction; S2's audit and confirm step; the recent sign-in check; its own drawn page, UX pass and yes, since gate 2's prototype draws no export page; **the notice** |
 | 13  | The report of days                               | The report's file, one a month                                                                                   | PR 9; S2's calendar; its own columns reviewed; **the notice**                                                                                                                                              |
-| 14  | An unlikely number is asked about once           | Its numbers beside `FAR_WEIGHT`, the pure check and its table; the ask on every screen where a set is typed. LG8 | S5's PR 1 (last time's); its own UX pass before it is built. **Merges before PR 6**                                                                                                                        |
+| 14  | An unlikely number is asked about once           | Its numbers beside `FAR_WEIGHT`, the pure check and its table; the ask on every screen where a set is typed. LG8 | S5's PRs 1 and 2 (last time's); its own UX pass before it is built. **Merges before PR 6**                                                                                                                 |
 
 **Order.** Three lines that share no file: 3 to 8, 9 to 12, and 13 after 9. PR 14 shares no file with them and merges before PR 6, so no best is on a screen before a typing slip is asked about (the spec's Delta 3, item 4). Within the first, 3, 5 and 7 are the contract owner's, 4, 6 and 8 are
 lane R's. **The report is planned here only by place and by what it waits for.** Its columns come in its own PR's plan, with a privacy pass before code.
@@ -115,15 +115,15 @@ builder approves. The first line that fits decides, so each set gives one measur
 A typing slip, 80 reps for 8, would otherwise become a best. The spec's Delta 3, item 4 and LG8 settle the rule; this is where it is built.
 
 - **When it asks:** the reps or seconds typed for a set are more than 3 times its target, or, with no target, more than 3 times last time's.
-  A target given as a range is read at its top. Last time's is the most that S5's Last time shows for that item, in the same measure.
+  A target given as a range is read at its top. Last time's is the most that S5's Last time shows for that item, in the same measure: its detail (S5's PR 2), not only the summary.
   Exactly 3 times, or a set with neither to compare with, saves without asking.
 - **A soft note, like the far-weight one.** The screen asks once; kept, the number saves as typed and can be a best; changed, the new number is
-  judged afresh. The server never refuses a set for it and stores no mark. Its numbers (3 times, for each comparison) go beside `FAR_WEIGHT` in
+  judged afresh. The server never refuses a set for it and stores no mark. The once lives in the open form's state: nothing goes to browser storage, and no flag is sent with the set. Its numbers (3 times, for each comparison) go beside `FAR_WEIGHT` in
   `packages/shared/src/soft-notes.ts`, pinned by literal in its test, and the check is a pure function with a table test in `packages/shared`.
-- **Every screen where a set is typed:** a logged set, a correction, and a forgotten set (S3's adding step). A correction does not ask about a
+- **Every screen where a set is typed:** a logged set, a correction, and a forgotten set once S3's adding step ships. A correction does not ask about a
   number the person did not change. A screen that lands after PR 14 uses the same check, and its own plan says so.
 - **Not before:** a set saved before PR 14, or from a page opened before it, is not asked about, and correcting it corrects its best (HP4).
-- The screen change has its UX pass before it is built, and lane L's end-to-end tests for LG8 pass on the live page (the spec's route L).
+- The screen change has its UX pass before it is built, and lane L's end-to-end tests for LG8 pass on the live page (the spec's lane L).
 
 ## Weigh-ins
 
@@ -246,6 +246,7 @@ It has its version in its path. It covers a month with no log, which today's fil
 | 10, 11 | The table, the session's digest, its clock              | With PR 12                                                                                                            |
 | 12     | Request logs hold a one-use id; the export's audit rows | Getting your data out; how long we keep it                                                                            |
 | 13     | What an export holds; no longer "no export reads moves" | What the download contains                                                                                            |
+| 14     | None: it stores nothing                                 | None                                                                                                                  |
 
 - **Progress stores nothing.** It shows what the group's adults can already see a day at a time, in a form that makes a trend easy to see.
 - **S1's zones and captures are in no download until PR 13,** which carries the captures' outcomes. Zones stay in the full copy an adult can ask for. S1's plan says it adds a tech-debt row
@@ -259,7 +260,7 @@ It has its version in its path. It covers a month with no log, which today's fil
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | EX1       | PR 1, in the app's case-table runner, calling the real `buildExportZip` over PGlite, so that `lib/dal/export.ts` itself is under test. Its fixture has a program row, an old strength entry with and without its frozen target, a skipped movement, a set that fell short, kilograms, a band, a worn weight, a check-in, a weigh-in, a hidden row, a formula-like note. Dropping one column in the DAL turns it red. A G1b PR that adds a column re-records it and says why |
 | HP2, HP3  | `bestsOf`'s vectors: each line of the table, each pair of lines that both fit, a banded set on a band-assisted movement, zero, labelled and unlabelled together, a set that fell short, a tie on weight with more reps on the later day, a tie on both on two days and in one day, a shuttle run                                                                                                                                                                            |
-| LG8       | PR 14: the check's table (3 times exactly, just above, a range read at its top, no target and no last time, reps and seconds); end-to-end on a logged set, a correction that leaves the number alone, and a forgotten set                                                                                                                                                                                                                                                   |
+| LG8       | PR 14: the check's table (3 times exactly, just above, a range read at its top, no target with last time's, no target and no last time, reps and seconds); an action test that 80 reps against a target of 8 saves; end-to-end on a logged set, a changed number judged afresh, a correction that leaves the number alone, and a forgotten set once S3's adding step ships                                                                                                  |
 | HP4       | `db:verify`: correct, hide and restore the best set, reading after each                                                                                                                                                                                                                                                                                                                                                                                                     |
 | HP5, HP6  | Two names on one day; a unit that changes mid-range, where the chart draws the last weigh-in's unit, the table holds every row and the line gives the count left out; a cleared weigh-in; one reading; a nearly flat series; the drawing's points equal the table's rows; no change over the range in the response or on the page, for a teenager and for an adult                                                                                                          |
 | HP7       | PRs 3, 5 and 7, on PR 2's harness: 100 warm runs, 5 ms added to each statement as the ledger's lab does, on Postgres with nine other groups on the same library movements. The row goes in the ledger as lab context                                                                                                                                                                                                                                                        |
@@ -412,5 +413,9 @@ The re-check of these fixes, by the same lens: every P1 closed, P0 0, P1 0, P2 5
 _Roadmap alignment (2026-12-30): checked against the private roadmap; nothing to add here._
 
 Delta 3, item 4 gave S4 a soft note on an unlikely number of reps or seconds, before a best is on any screen, and item 7 counted S4 at 14 to
-15 with it. The plan had no PR for it. PR 14 and § PR 14 add it, PR 6 waits for it, and the Tests table gains LG8. The lenses this change owes
-are in its pull request.
+15 with it. The plan had no PR for it. PR 14 and § PR 14 add it, PR 6 waits for it, and the Tests table gains LG8.
+
+Its lenses were S1's plan's (round 1, on `25e5aa04c`; S1 part 1's log has the counts). On this plan, P0 0 · P1 0 · P2 4, each folded in a line:
+LG8's row lacked a case with no target and a last time, a changed number and the server's never refusing (correctness); last time's is
+S5's detail, PR 2, and the forgotten set waits for S3's adding step (correctness); the header's Deltas and "lane L" (correctness); and where
+the once is remembered, with a row in the notice table (privacy).

@@ -1,12 +1,12 @@
 # Beta 1, gate 2, S1 part 1: each day's plan is kept, in the group's own time
 
-> **Status: draft, for the panel.** Spec: [beta-1-g2-three-to-five-groups.md](../specs/beta-1-g2-three-to-five-groups.md) with its Deltas 1 and 2. Shapes: [F0's plan](./beta1-g2-f0-contract.md).
+> **Status: draft, for the panel.** Spec: [beta-1-g2-three-to-five-groups.md](../specs/beta-1-g2-three-to-five-groups.md) with its Deltas 1, 2 and 5 (A2's vector rows). Shapes: [F0's plan](./beta1-g2-f0-contract.md).
 > Part 2, what people see: [beta1-g2-s1b-number-on-today.md](./beta1-g2-s1b-number-on-today.md). No code ships with it.
 
 ## Goal
 
 When a day ends, the app keeps what that day asked for, so that editing a program later cannot change whether the day
-was done. "When a day ends" is read from a time zone the group confirmed, not from whichever phone is open. A person sees one thing change in this part: once a group has a zone, an ended day's page keeps what that day asked for.
+was done. "When a day ends" is read from a time zone the group confirmed, not from whichever phone is open. A person sees one thing change in this part: once a group has a zone, an ended day's page keeps what that day asked for, and so does a workout already started today when its program is edited.
 
 **Why two plans.** S1 touches stored data, access and screens, which owe more reviewers than one plan may have. Part 1 is the
 tables, the pure rules and the writers. Part 2 is who may do what, the reads and the screens.
@@ -43,21 +43,21 @@ Read at `625fc1316`.
 
 ## The PRs
 
-| #   | PR                                               | Holds                                                                                                                                                                                                   | Waits for                                                           |
-| --- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| A1  | `trainingDay`, a pure rule                       | `packages/shared/src/training-day.ts`; `localDayIso` and the time zone check (`isIanaTimeZone`) move beside it; TD1 and TD2                                                                             | F0 4                                                                |
-| A2  | `judgeDay` and `settlesOn`, pure rules           | Held to the shared vectors, rows 1 to 55, approved by someone who builds none of the rule. `settlesOn` is fixed when the day ends (ST21)                                                                | F0 5; rows 44 to 55 in `vectors.json`                               |
-| A3  | Migration: zones, starts and periods             | `household_training_zones`, `household_tracking`, `tracking_periods`, with their erasure edges and inventory rows                                                                                       | F0 1, 4; the queue                                                  |
-| A4  | Migration: captures                              | `day_captures`, `captured_occurrences`, `captured_rows`; the set-null links, each in the erasure graph; the exact columns below, the targets as written included (PG5)                                  | A3 applied                                                          |
-| A5  | Program row writers read the day inside the lock | One query for an athlete's day, which falls back to the day the action passes while a group has no zone; clear day and its restore. AGENTS.md's Time rule changes here. TD3, TD4                        | A1, A3 applied; chunk 2w                                            |
-| A6  | The older forms do too                           | Weigh-in and practice, saved or corrected: the athlete `FOR SHARE`, then the day                                                                                                                        | A5                                                                  |
-| A7  | Facts for a range of days                        | Chunk 2w's `schedule-facts.ts`, widened from one decision to a range; no second loader                                                                                                                  | A4 applied; chunk 2w                                                |
-| A8  | `bringUpToDate`, captures only, and the guard    | The function, the three lists, and the test that fails on an unlisted writer                                                                                                                            | A5, A6, A7                                                          |
-| A9  | Captures in the program writers                  | `saveWeek`, `saveWorkout`, `copyWorkout`: the athlete lock added after the program's; a workout started today is copied before the edit (PG20)                                                          | A8                                                                  |
-| A10 | Captures in the athlete writers                  | Put on, Take off, Move, Change days. Adding, archiving and restoring an athlete open and close periods                                                                                                  | A8                                                                  |
-| A11 | Removals and renames on request                  | The three corrections lock and capture first, then blank the name in captures; a rename renames it there. The runbook's procedures and tests                                                            | A8                                                                  |
-| A12 | The day reads its capture                        | The day page, ✓, un-tick and Change use the captured rows of an ended day. Before a capture exists nothing changes                                                                                      | A8                                                                  |
-| A13 | The start, and the way back                      | `set-tracking-start` and `clear-day-records`, both registered corrections, with their runbook. **On `main` and ready to run before part 2's zone question ships.** `set-tracking-start` first runs last | A4 applied; A9 to A12 and part 2 **in production** to run the start |
+| #   | PR                                               | Holds                                                                                                                                                                                                                                                           | Waits for                                                           |
+| --- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| A1  | `trainingDay`, a pure rule                       | `packages/shared/src/training-day.ts`; `localDayIso` and the time zone check (`isIanaTimeZone`) move beside it; TD1 and TD2                                                                                                                                     | F0 4                                                                |
+| A2  | `judgeDay` and `settlesOn`, pure rules           | Held to the shared vectors, rows 1 to 55, approved by someone who builds none of the rule. `settlesOn` is fixed when the day ends (ST21)                                                                                                                        | F0 5; rows 44 to 55 in `vectors.json`                               |
+| A3  | Migration: zones, starts and periods             | `household_training_zones`, `household_tracking`, `tracking_periods`, with their erasure edges and inventory rows                                                                                                                                               | F0 1, 4; the queue                                                  |
+| A4  | Migration: captures                              | `day_captures`, `captured_occurrences`, `captured_rows`, `captured_quantities`; the set-null links, each in the erasure graph; the exact columns below, the targets as written included (PG5)                                                                   | A3 applied                                                          |
+| A5  | Program row writers read the day inside the lock | One query for an athlete's day, which falls back to the day the action passes while a group has no zone; clear day and its restore. AGENTS.md's Time rule changes here. TD3, TD4                                                                                | A1, A3 applied; chunk 2w                                            |
+| A6  | The older forms do too                           | Weigh-in and practice, saved or corrected: the athlete `FOR SHARE`, then the day                                                                                                                                                                                | A5                                                                  |
+| A7  | Facts for a range of days                        | Chunk 2w's `schedule-facts.ts`, widened from one decision to a range; no second loader                                                                                                                                                                          | A4 applied; chunk 2w                                                |
+| A8  | `bringUpToDate`, captures only, and the guard    | The function, the three lists, and the test that fails on an unlisted writer. Rule 7 of `packages/db/scripts/corrections/README.md` gains a second departure: a correction that catches up more than 300 athlete-days, in batches; the timed batch and catch-up | A5, A6, A7                                                          |
+| A9  | Captures in the program writers                  | `saveWeek`, `saveWorkout`, `copyWorkout`: the athlete lock added after the program's; a workout started today is copied before the edit (PG20)                                                                                                                  | A8                                                                  |
+| A10 | Captures in the athlete writers                  | Put on, Take off, Move, Change days. Adding, archiving and restoring an athlete open and close periods                                                                                                                                                          | A8                                                                  |
+| A11 | Removals and renames on request                  | The three corrections lock and capture first, then blank the name in captures; a rename renames it there. The runbook's procedures and tests                                                                                                                    | A8                                                                  |
+| A12 | The day reads its capture                        | The day page, ✓, un-tick and Change use the captured rows of an ended day, and of a workout copied today because it was started (PG20). Before a capture exists nothing changes                                                                                 | A8                                                                  |
+| A13 | The start, and the way back                      | `set-tracking-start` and `clear-day-records`, both registered corrections, with their runbook. **On `main` and ready to run before part 2's zone question ships.** `set-tracking-start` first runs last                                                         | A4 applied; A9 to A12 and part 2 **in production** to run the start |
 
 **Order.** A1, A2 and A3 share no file. A9, A10 and A11 are one writer PR at a time, in the contract owner's queue.
 
@@ -76,21 +76,35 @@ second step. `lockAthletes` skips archived athletes and refuses when one is miss
 - **The day is read with `clock_timestamp()`, in a statement after the lock.** `now()` is when the transaction began, so a save that
   waited past midnight would think the day had not ended. A source pin holds it, and a mutation to `now()` must go red.
 - **A save now waits for a ✓ by an athlete on that program, and the other way round.** There is no nightly job (the spec's Delta 2,
-  item 3), so a save that captures also brings its athletes' days up to date, and the limit below is the rule for good, not a stopgap.
+  item 3), so every writer that captures (A9's program writers, A10's athlete writers, A11's corrections) also brings its athletes' days
+  up to date, and the limit below binds each of them for good, not as a stopgap.
 - **The limit counts athlete-days,** as the spec's § Capture and settle does: an ended day with no copy and, once S2 stores verdicts, a
   day whose official date has come with no stored verdict. A day with a stored verdict, or before the zone was confirmed, is never owed.
-  At 300 or fewer (`CATCH_UP_LIMIT_ATHLETE_DAYS`), counted before any lock, everything happens in the save's one transaction. **Above 300,**
-  the save first works the backlog off in short transactions of its own, one athlete at a time under that athlete's lock, oldest first and at
-  most 300 days each. It then takes its locks, counts again, captures what is left and writes. Still above 300 under its locks, or out of
-  time, it writes nothing more and answers `retry`, and the finished batches stay (ST22).
-- **The time.** One batch of 300 athlete-days commits in under 1 second on real Postgres, with rows inserted in batches, so a ✓ waits
-  for at most one such transaction. A call starts no new batch once 20 seconds have passed since it began. Assumption 4's fixture, ten athletes each a year
-  behind (3,650 athlete-days, 13 batches), is caught up and the edit applied in one call, in under 10 seconds: A8 times the catch-up and A9 the
-  save. If either misses, the batches get smaller before the 20 seconds change.
+  At 300 or fewer (`CATCH_UP_LIMIT_ATHLETE_DAYS`), counted before any lock, everything happens in the writer's one transaction.
+- **No batch starts before the checks.** The caller's role, the target's group, a repeat of the same save and the confirmation are checked
+  before the first batch, and again in the final transaction. A repeat runs no batch.
+- **Above 300,** the writer works the backlog off in batches of its own: one athlete per transaction, under that athlete's lock, oldest
+  days first and at most 300 days each, until 300 or fewer are owed. It then takes its locks, counts again, captures what is left and
+  writes. Still above 300 under its locks, or out of time, it writes nothing more and answers `retry`, and the finished batches stay (ST22).
+- **A correction** runs no batch on a dry run, which reports what is owed, and a failed `--apply` says the batches were kept. Rule 7 of
+  `packages/db/scripts/corrections/README.md` gains this departure in A8.
+- **Every transaction is bounded from inside.** Each batch and the final transaction call `setLocalTimeouts(tx, '30s')` first: a 5 s lock
+  wait and a 30 s statement. Today `saveWeek`, `saveWorkout` and `lockAthletes` set neither. A `db:verify` check and a mutation patch for
+  each writer hold it. So a ✓ waits for at most one batch, and at worst 5 s behind a final transaction that is itself waiting, then answers
+  `retry`.
+- **The time.** Assumption 4's fixture, ten athletes each a year behind, owes 3,650 athlete-days: 16 batches (ten of 300, then six of 65)
+  and 260 left for the final transaction. A batch of up to 300 athlete-days commits in under 0.5 s on real Postgres, with each table's rows
+  in one multi-row insert, and the whole call, edit included, in under 10 s. A call starts no new batch once 20 s have passed since it began,
+  so ST22's fixture applies in one call with room to spare. A8 times one batch and the catch-up, A9 the save, on CI's Postgres and once on a
+  preview database through the pooler. If the call misses 10 s, the inserts get faster or Assumption 4 changes; smaller batches would only
+  lengthen it. A9 sets the program pages' `maxDuration` above 20 s plus one transaction's bound, and a source pin holds it.
 - **An edit copies a workout started today before it applies** (the spec's Delta 2, item 10; PG20). Today still asks for what it asked,
   and the edit applies from the next occurrence. The edit copies, never the ✓, so logging today or yesterday still captures nothing, and a
   failed copy refuses the edit, never a ✓. With the order above, a first ✓ either waits behind the edit's athlete lock or commits first,
-  and the edit, reading after its locks, sees the workout started.
+  and the edit, reading `started` in a statement after its locks, sees it.
+- **That copy is not the day's copy.** It holds the started occurrence only, and A4 marks it as taken before its day ended, so the day stays
+  owed. When the day has ended, its capture adds the other occurrences and leaves the copied one as it is. Rows are inserted only with
+  their occurrence, so a row the edit added never joins the earlier copy. A12's page and ✓ read that copy for the rest of today.
 - **One day for the whole transaction.** The zone is read once, after the lock, and that day is passed to `bringUpToDate` and to the write. Read twice,
   a zone confirmed between the two would give one save two todays. A race case commits a zone in between.
 - **A lock wait that times out answers `retry`,** never the error page. A race case holds the lock and checks the ✓'s answer.
@@ -168,12 +182,24 @@ athletes in id order. `set-tracking-start` refuses a group with no zone or with 
 | `day_captures`             | An athlete, a day, and whether it was a planned rest day                                                                                                                                   | The athlete | Not yet: S4 |
 | `captured_occurrences`     | The day first due, whether it counts, **the workout's name**; links to the assignment and workout                                                                                          | The athlete | Not yet: S4 |
 | `captured_rows`            | Position, number of sets, measure, optional; **the reps, time, distance and weight as written**, each marked as the program's or the athlete's own; links to the prescription and its item | The athlete | Not yet: S4 |
+| `captured_quantities`      | A captured row's time and distance as written: slot, dimension, unit, least and most, each marked as the program's or the athlete's own                                                    | The athlete | Not yet: S4 |
 
-- **The workout's name is the only typed text copied.** Instructions, notes and a typed movement's name are not. A
-  removed item leaves its row with no name.
+- **The typed text copied is the workout's name and the targets as written:** reps such as "8-12" or "AMRAP", and an athlete's own
+  load and reps. Instructions, notes and a typed movement's name are not. A removed item leaves its row with no name, and A11, removing an
+  item on request, blanks its captured targets too.
 - **The targets are copied** (the spec's Delta 2, item 9; PG5): the reps, time, distance and weight as written, and whether each came from
   the program or from the athlete's own number. An edit overwrites the program's values in place, so they cannot be added to a capture
   later: A4 carries the columns from the start. It is more stored data about each athlete, and the inventory's row for captures names it.
+- **A4's columns are no stricter than their sources,** so a copy never fails on a value the program already holds. Reps and an own
+  number's load and reps are `text`, with their source's checks and nothing more (`prescriptions.target_reps`; `prescription_targets.load`
+  and `reps`, which have no length check). Time and distance live in `prescription_quantities` rows, so they go to `captured_quantities`
+  with the same columns and checks, one row per captured row and slot. The origin is `text` with a CHECK of `program` or `own`. A4's
+  pull request sets each column beside its source.
+- **A kept own number outlives its deletion** (the spec's Delta 5, item 6, "What stays"; PG28). `removeTarget`, removing the item, and
+  the deletion after a last day leave the kept days that already hold it. It goes with the athlete's erasure, with `clear-day-records`
+  before S2 stores a verdict, and with A11's removal of the item on request. Own numbers already exist on `main`, so A9 and A10 can keep
+  the first copy before S6's notice for own numbers: B2's notice names the targets among what is kept about each ended day, and A4's
+  inventory edit also changes `prescription_targets`' row to say a kept day's copy stays.
 - **Every ended day from the day the zone is confirmed is captured the first time a writer that could change it reaches its athlete,**
   archived athletes and days before the start included. A day no writer reached has no capture, and a read works it out from the dated
   facts (the spec's Delta 2, item 3). A workout first due
@@ -184,18 +210,22 @@ athletes in id order. `set-tracking-start` refuses a group with no zone or with 
 
 ## Tests
 
-| Criterion            | Where it is proved                                                                                                                                                               |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ST1, and ST3's count | The vectors, both rules; a property test that a day adds at most one                                                                                                             |
-| ST4, ST5             | `db:verify` on the named fixtures; a removed row still accepted on a moved workout's new day (A12)                                                                               |
-| ST6                  | A rest day that gains a workout, and an athlete whose last day was yesterday. The two fixtures with a counting switch and a replacement are S6's, with their writers             |
-| ST10                 | A generated year of edits, moves and logs: after each write, every ended day's verdict is what it was before, except the days a hand-written table allows for that kind of write |
-| ST11                 | `db:concurrency`: the save waits, and the instant it reads is later than the other's commit. The settle half is S2's                                                             |
-| ST17, ST18           | The guard and its two mutations; a ✓ while `bringUpToDate` throws                                                                                                                |
-| TD1, TD2             | A unit table: both clock changes, −11 to +14 and back, two changes an hour apart                                                                                                 |
-| TD3                  | Each of the six actions, and every program row writer, with a cookie zones to the west and to the east                                                                           |
-| TD4                  | A zone row committed by the test while a write waits. No control changes a zone until S2                                                                                         |
-| Assumptions 3 and 4  | A9's timed save; A8's timed catch-up of one athlete's year                                                                                                                       |
+| Criterion            | Where it is proved                                                                                                                                                                                                                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ST1, and ST3's count | The vectors, both rules; a property test that a day adds at most one                                                                                                                                                                                                                                         |
+| ST4, ST5             | `db:verify` on the named fixtures; a removed row still accepted on a moved workout's new day (A12)                                                                                                                                                                                                           |
+| ST6                  | A rest day that gains a workout, and an athlete whose last day was yesterday. The two fixtures with a counting switch and a replacement are S6's, with their writers                                                                                                                                         |
+| ST10                 | A generated year of edits, moves and logs: after each write, every ended day's verdict is what it was before, except the days a hand-written table allows for that kind of write                                                                                                                             |
+| ST11                 | `db:concurrency`: the save waits, and the instant it reads is later than the other's commit. The settle half is S2's                                                                                                                                                                                         |
+| ST17, ST18           | The guard and its two mutations; a ✓ while `bringUpToDate` throws                                                                                                                                                                                                                                            |
+| TD1, TD2             | A unit table: both clock changes, −11 to +14 and back, two changes an hour apart                                                                                                                                                                                                                             |
+| TD3                  | Each of the six actions, and every program row writer, with a cookie zones to the west and to the east                                                                                                                                                                                                       |
+| TD4                  | A zone row committed by the test while a write waits. No control changes a zone until S2                                                                                                                                                                                                                     |
+| ST21                 | A2's table for `settlesOn`, on ST21's six cases                                                                                                                                                                                                                                                              |
+| ST22                 | `db:concurrency`, on A8 and A9: ten athletes a year behind, applied in one call; a call stopped after a batch keeps it, leaves the program unchanged, and applies when sent again; a ✓ for another athlete does not wait while one athlete's batch is open. Statements are counted per batch beside the time |
+| PG5                  | `db:verify`, A12: Monday's 3 sets of 8 missed and moved to Wednesday, changed to 3 sets of 5 on Tuesday; Wednesday still asks for 8                                                                                                                                                                          |
+| PG20                 | `db:verify`, A9: two workouts on one day, one started and then edited, and the day captured after it ends; `db:concurrency`: a first ✓ that lands during the edit                                                                                                                                            |
+| Assumptions 3 and 4  | A9's timed save; A8's timed batch, and its catch-up of ST22's ten athletes                                                                                                                                                                                                                                   |
 
 ## Rollout
 
@@ -254,4 +284,21 @@ The spec's Delta 2 ("What else follows") named four places where this plan reste
 plan to absorb. Each is now in the text: the save's catch-up limit is permanent, counts days to settle as well as days to copy, and has a
 call time (§ Locks); a day is captured the first time a writer reaches it, not every day (§ Data); a captured row keeps its targets as
 written (A4, § Data); `settlesOn` is fixed when the day ends (A2, § An ended day); an edit copies a workout started today (A9, § Locks);
-and A2 is held to the 55 vector rows, not 28. The lenses this change owes are in its pull request.
+and A2 is held to the 55 vector rows, not 28.
+
+**Round 1, on `25e5aa04c`.** Lenses: database safety, privacy, correctness, on Fable. Database P0 0 · P1 5 · P2 1; privacy P0 0 · P1 1 · P2 2;
+correctness P0 0 · P1 5 · P2 3 (two of them on S4's plan, logged there).
+
+| Lens                           | Severity             | Finding                                                                                                                                                | Verdict and answer                                                                                                                     |
+| ------------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Database, correctness          | P1                   | Ten athletes a year behind are 16 batches, not 13, and the per-batch, total and budget numbers did not agree                                           | **Holds.** § Locks, the time: 16 batches, under 0.5 s each, under 10 s in all, a 20 s cut-off; smaller batches are not the remedy      |
+| Database                       | P1                   | Nothing bounded a batch or the final transaction from inside, so a ✓ could wait longer than stated                                                     | **Holds.** Each sets `setLocalTimeouts` first, held by a check and a mutation; the ✓'s worst case is stated; A9 sets `maxDuration`     |
+| Database                       | P1                   | The copy of a workout started today could merge with the day's capture, or count as it                                                                 | **Holds.** § Locks: that copy is not the day's copy; rows go in only with their occurrence; PG20's two-workout case                    |
+| Database, correctness, privacy | P1                   | A4's target columns were not exact, and "the only typed text copied" was false                                                                         | **Holds.** § Data: no stricter than the sources, `captured_quantities` for time and distance, the typed text named, A11 blanks targets |
+| Privacy                        | P1                   | A kept own number outlives its deletion with no deletion or notice answer                                                                              | **Holds.** § Data says what stays and what removes it; B2 names the targets; A4's inventory edit covers `prescription_targets`         |
+| Database, correctness          | P1                   | No test row for ST21, ST22, PG5 or PG20; the timing row still said one athlete                                                                         | **Holds.** Four rows added; the timing row corrected                                                                                   |
+| Correctness                    | P1                   | A12 read captures only of an ended day, so today's started workout followed the edit                                                                   | **Holds.** A12 and the Goal cover today's copy                                                                                         |
+| Correctness, database          | P1                   | The checks before any batch, the limit on every capturing writer, and a correction's dry run were left out                                             | **Holds.** § Locks, one bullet each; A8 carries rule 7's change                                                                        |
+| Correctness                    | P2                   | The header cited Deltas 1 and 2, though A2 rests on Delta 5's rows                                                                                     | **Folded**, one line                                                                                                                   |
+| Database                       | P2                   | `settlesOn` also reads whether a pulled-forward workout was started by the day's end, and a ✓ on yesterday changes that later; no stored fact is named | **Filed** as tech debt                                                                                                                 |
+| Correctness                    | P2, outside the diff | § What `main` has today is stale: the move writer and the facts loader exist, and every ✓ takes the athlete `FOR SHARE`                                | **Filed** as tech debt                                                                                                                 |
