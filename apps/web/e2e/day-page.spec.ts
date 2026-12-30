@@ -491,6 +491,45 @@ test('a workout moves to another day from its card, and Move back brings it home
   await expect(back).toHaveCount(0);
 });
 
+// The seeded athlete's programs started in November and run Monday to Saturday, and nothing before
+// yesterday can be logged, so the last 7 days always hold a missed workout with a day to go to. Read only: it picks both choices and cancels.
+test('🔴 a missed workout can be picked from today at every phone width and at 200% text', async ({
+  page,
+}) => {
+  const button = page.getByRole('button', { name: DAY_COPY.missedMove.open, exact: true });
+  const sheet = page.getByRole('dialog');
+  const check = async (at: string) => {
+    await expect(button).toBeVisible();
+    await expectNoHorizontalOverflow(page, `missed workout, ${at}`);
+    await expectTapTargets(page, `today, ${at}`);
+    await button.click();
+    // Its two questions in order: which workout, then which day.
+    const which = sheet.getByRole('group').first();
+    await expect(which.getByRole('radio', { checked: true })).toHaveCount(0);
+    await which.getByRole('radio').first().check();
+    await sheet.getByRole('group').nth(1).getByRole('radio').first().check();
+    await settleAnimations(page);
+    await expectNoHorizontalOverflow(page, `missed workout, ${at}`);
+    await expectNoOverflowWithin(sheet, `missed sheet, ${at}`);
+    await expectNoAxeViolations(page, `missed sheet, ${at}`);
+    await sheet.getByRole('button', { name: 'Cancel' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(button).toBeFocused();
+  };
+  for (const viewport of [NARROW_VIEWPORT, { width: 195, height: 422 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(SEED_PROFILE_ROUTE);
+    await expectHydrated(page);
+    await check(`${viewport.width}px`);
+  }
+  await page.setViewportSize(NARROW_VIEWPORT);
+  await setDoubleText(page);
+  await page.goto(SEED_PROFILE_ROUTE);
+  await expectHydrated(page);
+  await expectDoubleText(page);
+  await check('200% text');
+});
+
 test('more than the look-ahead ahead renders today', async ({ page }) => {
   await page.goto(`${SEED_PROFILE_ROUTE}?d=${addDays(today(), LOOK_AHEAD_DAYS + 1)}`);
   await expect(dayLineText(page, /^Today ·/)).toBeVisible();

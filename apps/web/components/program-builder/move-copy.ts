@@ -111,6 +111,11 @@ export const MOVE_SHEET_COPY = {
   move: 'Move',
   moving: 'Moving…',
   needWhich: 'Pick which day to move.',
+  missedIntro: 'A workout from the last 7 days that wasn’t logged can move to today or later.',
+  missedWhich: 'Which workout',
+  missedNeedWhich: 'Pick which workout to move.',
+  dueAgain: 'due again today',
+  lastDay: 'last day it can move',
   needTo: 'Pick a day to move it to.',
   noDayLeft: 'No day this week or next can take it now.',
   failed: 'Couldn’t save the move. Check the connection and try again.',
@@ -127,6 +132,15 @@ export const MOVE_SHEET_COPY = {
 /** The title: from a program's row, the athlete; from a day card, the workout. */
 export const moveSheetTitle = (from: { name: string } | { workout: string }) =>
   'name' in from ? `Move one of ${from.name}’s days` : `Move ${from.workout}`;
+
+/** The missed list's title: named for the athlete, since the sheet covers the page's own heading. */
+export const missedSheetTitle = (name: string) => `Move one of ${name}’s missed workouts`;
+/** The missed list emptied while the sheet was open. */
+export const noMissedLeftText = (name: string) =>
+  `${name} has nothing left to move from the last 7 days.`;
+/** A picked one that today has too: moving it is allowed, and seldom what is wanted. */
+export const dueAgainText = (workout: string) =>
+  `${workout} is due again today. Usually you leave this one unlogged and do today’s.`;
 
 /** The occurrences are not on the read yet (absent is "not known", never "nothing coming"). */
 export const notListedYetText = (name: string) => `${name}’s coming workouts can’t be listed yet.`;
@@ -200,6 +214,7 @@ export const lostDayGoneText = (label: string, more: boolean) =>
 export const lostWorkoutText = (
   why: { kind: 'started' | 'too_old'; workout: string } | { kind: 'gone' },
   more: boolean,
+  needWhich: string = MOVE_SHEET_COPY.needWhich,
 ) =>
   [
     why.kind === 'started'
@@ -207,7 +222,7 @@ export const lostWorkoutText = (
       : why.kind === 'too_old'
         ? `${why.workout} is now too long ago to move.`
         : 'The workout you picked isn’t on the list any more.',
-    more ? MOVE_SHEET_COPY.needWhich : null,
+    more ? needWhich : null,
   ]
     .filter(Boolean)
     .join(' ');
