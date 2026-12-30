@@ -66,6 +66,16 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   test per schema built on it.
 - **Severity:** low.
 
+### No sample data shows an extra with a distance unit (added 2026-12-30, the History shapes' review)
+
+- **What & why it's debt:** every extra in `packages/shared/src/history/fixtures.ts` and `progress/fixtures.ts` has
+  `unit: null`. The samples have no movement measured by distance.
+- **Impact:** none yet. A Last time or History screen built from the samples could drop the unit, show "1 × 2.5" for
+  2.5 miles, and still pass its tests.
+- **Proposed fix:** add a distance movement to the samples, with one extra of 2.5 `mi`, before the first screen that
+  shows an extra's amount.
+- **Severity:** low.
+
 ### What a deleted set or note still shows on a day (added 2026-12-30, the History shapes' privacy review)
 
 - **What & why it's debt:** three gaps. (1) A note on a planned item whose own sets were all deleted, while the workout

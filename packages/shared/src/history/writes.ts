@@ -40,7 +40,7 @@ import { ACTIVITIES, activityMinutesFit, FORGOTTEN_SETS_MAX, HISTORY_REFUSAL } f
  *   The same id with other words is a new save.
  * - A note's FIRST save (`seenVersion: null`), repeated after someone removed that note: `stale`, and
  *   nothing is written (ADR 0010). ⚠️ The version cannot show this: no note was seen and none is there.
- *   S5 needs something kept to know it by, and its plan records that nothing is kept yet.
+ *   S5 keeps a mark to know it by, the id of the save that made the note (spec § Delta 4, item 5).
  * - `removeItemNote`, and the amends (known by state): already so answers the same success.
  */
 
