@@ -55,10 +55,10 @@ action:
 
 | Action                                                               | Known by                                        | A repeat answers                                                                                               |
 | -------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `addForgottenSets`                                                   | Row, one `clientId` for each set                | One result for each set, in input order; the first result, while the row is unchanged ‡                        |
-| `logUnplannedSet`, `logActivity`                                     | Row: the entry's `clientId`                     | The first result, while the row is unchanged ‡                                                                 |
+| `addForgottenSets`                                                   | Row, one `clientId` for each set                | One result for each set, in input order; the first result, while the row is unchanged, else as below           |
+| `logUnplannedSet`, `logActivity`                                     | Row: the entry's `clientId`                     | The first result, while the row is unchanged, else as below                                                    |
 | Amend, un-tick, delete, restore                                      | As today                                        | As today                                                                                                       |
-| `setItemNote`                                                        | Last, judged **before** `stale`                 | `ok`, while the note is still the one that save wrote. Changed since: `stale`                                  |
+| `setItemNote`                                                        | Last, judged **before** `stale`                 | `ok`, sent with the same words, while the note is still the one that save wrote. Changed since: `stale`        |
 | `removeItemNote`                                                     | State                                           | `ok`, while no note is there. Another note there: `stale`                                                      |
 | `replaceWorkout`, `putBackReplacement`; `cancelReplacement`          | Row; state                                      | The first result, while the row is unchanged ‡; `ok`                                                           |
 | `saveWorkout`, `saveRotation`, the switch between set days and turns | Last: `saveClientId`, judged **before** `stale` | `ok`, while the saved version is still the one that save wrote. Changed since: `stale`, with what is saved now |
@@ -101,9 +101,15 @@ minutes.
   version sent no longer matches, so the answer is `stale`. One case the version alone
   does not catch: a note saved where there was none, and removed by someone since. That repeat is refused
   too, never written again; [ADR 0008](./0008-deletion.md) (Amendment 3, point 7) leaves how to
-  S3's plan, and F0's PR 8 settles what it answers before the shape is frozen.
+  S3's plan. It answers `stale`, carrying nothing (F0's PR 8). ⚠️ The version cannot show this case, and
+  S3's and S5's plans keep nothing that could, so S5 owes either a stored mark or an amendment here. A mark would hold no
+  words, have an end date, and get its own row in the spec's Privacy table.
+- **A repeat of a logged set or activity whose row changed since** (`addForgottenSets`, for each set,
+  `logUnplannedSet` and `logActivity`; F0's PR 8). It is known before the day or the workout is judged. Corrected since
+  (`entries.amended`): `ok`, with what is stored now and `applied: false`. Deleted since: `own_hidden`, as a ✓
+  answers it, and it stays deleted. An id used by another group, athlete or day: `not_found`.
 - **‡ Still owed, by the F0 PR that writes each shape, before it is frozen:** what a repeat of
-  `addForgottenSets`, `logUnplannedSet`, `logActivity`, `replaceWorkout`, `putBackReplacement` or `excuseDays` answers
+  `replaceWorkout`, `putBackReplacement` or `excuseDays` answers
   when its row was corrected, hidden, cancelled or revoked since. The spec says how the repeat is
   known, not that answer. It rests on a stored fact, as § Delta 2026-11-30 asks, and may need its
   own arm in the result, as the ✓ needed `applied: false`.
@@ -147,6 +153,7 @@ minutes.
 | `in_use`                                                                                                | The people on the program now, in the archive panel's row shape                                                                                                                                                                                                                                               |
 | `stale`                                                                                                 | From `saveWorkout`, the saved draft with its `editVersion`; from `saveRotation` and the switch, the mode, order and `editVersion` held now, or only a new preview (the spec's Delta 5, item 4); from a copy, `saveWeek`, `setStartingSlot`, `setItemNote` and `removeItemNote`, nothing: the page reads again |
 | `check_weights`                                                                                         | `CheckWeight` or `CheckProgramWeight`: the weights asked about, the athletes, and each one's last weight and its day, or that they have none to compare                                                                                                                                                       |
+| `started`                                                                                               | From one record's restore, the workout's name and the day each version was first due; from every other write, nothing                                                                                                                                                                                         |
 
 - **What a refusal carries is as private as a read. Only `reason` may ever be logged or reported.**
   Names, drafts, days and weights go to no log and no error report, on any transport. So a handler never
