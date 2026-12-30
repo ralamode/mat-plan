@@ -29,7 +29,8 @@ const OLDEST_DAY = '1900-01-01';
  *   Nothing is converted, joined, averaged or compared.
  * - **Ranges run back from `today` end to end, and `to` only says which one:** the one that day falls in. So
  *   no address can pick the first or last day shown, which would read off what an athlete lost between
- *   two days. `range` and `to` come from an address: a bad one is answered with the first.
+ *   two days. A link opened after midnight is counted from the new day, so its range can sit a day later.
+ *   `range` and `to` come from an address: a bad one is answered with the first.
  * - **`today` is the athlete's day, from the caller.** A weigh-in dated after it is not shown.
  * - **`olderTo` and `newerTo` name the next range that way.** From a range with nothing in it they name the
  *   nearest that has something, so nobody taps through empty ones.

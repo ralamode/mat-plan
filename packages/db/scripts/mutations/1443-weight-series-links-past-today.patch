@@ -1,7 +1,7 @@
 diff --git a/packages/db/src/queries/progress/weight-series.ts b/packages/db/src/queries/progress/weight-series.ts
 --- a/packages/db/src/queries/progress/weight-series.ts
 +++ b/packages/db/src/queries/progress/weight-series.ts
-@@ -67,7 +67,7 @@
+@@ -68,7 +68,7 @@
        newer: sql<string | null>`${exec
          .select({ day: min(e.activityDate) })
          .from(e)

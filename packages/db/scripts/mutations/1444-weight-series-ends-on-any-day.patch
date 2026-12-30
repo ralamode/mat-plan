@@ -1,12 +1,12 @@
 diff --git a/packages/db/src/queries/progress/weight-series.ts b/packages/db/src/queries/progress/weight-series.ts
 --- a/packages/db/src/queries/progress/weight-series.ts
 +++ b/packages/db/src/queries/progress/weight-series.ts
-@@ -53,7 +53,7 @@
+@@ -54,7 +54,7 @@
      addDays(today, -length * Math.floor(isoDayDiff(today, day) / length));
    const asked = isoDaySchema.safeParse(args.to);
    const toDay =
 -    asked.success && asked.data >= OLDEST_DAY && asked.data <= today ? endOf(asked.data) : today;
-+    asked.success && asked.data >= OLDEST_DAY && asked.data <= today ? asked.data : today;
++    asked.success && asked.data >= OLDEST_DAY && asked.data <= today ? (endOf(asked.data) === today ? today : asked.data) : today;
    const fromDay = addDays(toDay, 1 - length);
  
    const weighIns = () => and(eq(e.profileId, p.id), isShownWeighIn());

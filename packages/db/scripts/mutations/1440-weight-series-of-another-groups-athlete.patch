@@ -1,7 +1,7 @@
 diff --git a/packages/db/src/queries/progress/weight-series.ts b/packages/db/src/queries/progress/weight-series.ts
 --- a/packages/db/src/queries/progress/weight-series.ts
 +++ b/packages/db/src/queries/progress/weight-series.ts
-@@ -70,7 +70,7 @@
+@@ -71,7 +71,7 @@
          .where(and(weighIns(), gt(e.activityDate, toDay), lte(e.activityDate, today)))}`,
      })
      .from(p)

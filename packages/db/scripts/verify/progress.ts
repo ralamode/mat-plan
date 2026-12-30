@@ -569,6 +569,17 @@ async function verifyWeighIns(f: Fixture, tx: VerifyTx) {
     [back(400)],
     'S4 7: and that range holds it',
   );
+  assert.equal(
+    (await read({ to: back(276) }))?.newerTo,
+    back(92),
+    'S4 7: the newer link passes over an empty range too',
+  );
+  await f.weighed({ activityDate: back(700) });
+  assert.equal(
+    (await read({ to: back(184) }))?.olderTo,
+    back(368),
+    'S4 7: the older link stops at the nearest, not at the first weigh-in ever',
+  );
 
   const year = await read({ range: '1_year' });
   assert.deepEqual(
@@ -578,6 +589,11 @@ async function verifyWeighIns(f: Fixture, tx: VerifyTx) {
   );
 
   // An address says which range, never where one starts or ends.
+  assert.equal(
+    (await read({ to: back(100) }))?.toDay,
+    back(92),
+    'S4 7: a day inside an older range answers that whole range',
+  );
   for (const to of [back(1), back(45), back(91)]) {
     assert.equal((await read({ to }))?.toDay, DAY, `S4 7: ${to} is in the newest range`);
   }

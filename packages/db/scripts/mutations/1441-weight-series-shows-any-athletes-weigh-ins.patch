@@ -1,7 +1,7 @@
 diff --git a/packages/db/src/queries/progress/weight-series.ts b/packages/db/src/queries/progress/weight-series.ts
 --- a/packages/db/src/queries/progress/weight-series.ts
 +++ b/packages/db/src/queries/progress/weight-series.ts
-@@ -77,7 +77,7 @@
+@@ -78,7 +78,7 @@
      .select({ name: e.context, day: e.activityDate, value: e.valueNum, unit: e.unit })
      .from(e)
      .where(
