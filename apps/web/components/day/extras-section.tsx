@@ -1,6 +1,12 @@
 'use client';
 
-import { ON_PROGRAM, SUPERVISION_LABELS, type DayExtra, type DayPlan } from '@mat-plan/shared';
+import {
+  MAX_DAY_EXTRAS,
+  ON_PROGRAM,
+  SUPERVISION_LABELS,
+  type DayExtra,
+  type DayPlan,
+} from '@mat-plan/shared';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import type { MovementPickerProps } from '@/components/movements/movement-picker';
@@ -59,13 +65,12 @@ export function ExtrasSection({
   const { actions, readOnly } = useDay();
   const base = useId();
   const section = useRef<HTMLElement>(null);
-  const extras = useExtras(section);
-
   const listed = plan.extras ?? [];
   const isToday = plan.day === plan.today;
   const addWired = Boolean(actions.addExtra && loadItems);
-  const canAdd =
-    addWired && !readOnly && isToday && plan.onProgram === ON_PROGRAM.yes && !extras.late;
+  const takesAdd = addWired && !readOnly && isToday && plan.onProgram === ON_PROGRAM.yes;
+  const extras = useExtras(section, takesAdd);
+  const canAdd = takesAdd && !extras.late;
   const name = athleteNameOf(plan);
   const why =
     !addWired || canAdd ? null : (!readOnly && extras.late) || whyLine(plan, readOnly, name);
@@ -145,6 +150,7 @@ export function ExtrasSection({
         <AddExtra
           athlete={name}
           today={plan.today}
+          full={listed.length >= MAX_DAY_EXTRAS}
           loadItems={loadItems}
           howTo={howTo}
           onAdded={({ name: item, result, trackingType, away }) =>
@@ -229,12 +235,16 @@ function watchForMoveOn(opener: HTMLElement | null): () => boolean {
  *   Add was refused for an item that is gone.
  * - **The tap checks midnight first**, and again once the items load, before anyone picks and types
  *   for a day that has ended.
+ * - **On a full day (`MAX_DAY_EXTRAS` listed) the button stays**, with the line that says so under it:
+ *   hiding it would close an open sheet when another phone adds the last one. A tap says the line and
+ *   reads the day again, so a page another phone has made stale corrects itself.
  * - **An Add still sending when its sheet is closed** is answered here: the button names the item
  *   until the answer, and a failure shows under it.
  */
 function AddExtra({
   athlete,
   today,
+  full,
   loadItems,
   howTo,
   onAdded,
@@ -242,6 +252,8 @@ function AddExtra({
 }: {
   athlete: string;
   today: string;
+  /** The day lists `MAX_DAY_EXTRAS`. */
+  full: boolean;
   loadItems: LoadItems;
   howTo?: MovementPickerProps['howTo'];
   onAdded: (added: Added) => void;
@@ -250,6 +262,7 @@ function AddExtra({
 }) {
   const { announce, pinDay, reload } = useDay();
   const problemId = useId();
+  const fullId = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const [step, setStep] = useState<AddStep>('closed');
   const next = useRef<AddNext>(null);
@@ -266,10 +279,21 @@ function AddExtra({
   }, []);
 
   const inert = loading || sending !== null;
+  // Read when the items land, not when the tap was made: another phone may have added since.
+  const fullNow = useRef(full);
+  useEffect(() => {
+    fullNow.current = full;
+  }, [full]);
 
   function show() {
     next.current = null;
     setStep('picking');
+  }
+
+  /** The day is full: the line under the button is said, and the day is read again. */
+  function sayFull() {
+    announce(EXTRA_COPY.full);
+    reload();
   }
 
   function fail(copy: RefusalCopy) {
@@ -281,6 +305,7 @@ function AddExtra({
     if (inert) return;
     if (pinDay()) return onClosedDay(null);
     setProblem(null);
+    if (full) return sayFull();
     if (ready && !stale.current) return show();
     const n = begin();
     const movedOn = watchForMoveOn(opener.current);
@@ -299,6 +324,7 @@ function AddExtra({
     if (loaded === null) return fail({ message: EXTRA_COPY.loadGone, reload: true });
     stale.current = false;
     setReady(loaded);
+    if (fullNow.current) return sayFull();
     if (moved) announce(EXTRA_COPY.ready);
     else show();
   }
@@ -316,7 +342,10 @@ function AddExtra({
           PENDING_CLASS,
         )}
         aria-haspopup="dialog"
-        aria-describedby={problem ? problemId : undefined}
+        aria-describedby={
+          [full ? fullId : undefined, problem ? problemId : undefined].filter(Boolean).join(' ') ||
+          undefined
+        }
         // `aria-disabled`, never `disabled`: focus stays on it while it waits.
         aria-disabled={inert || undefined}
         onClick={() => void open()}
@@ -327,6 +356,11 @@ function AddExtra({
             ? EXTRA_COPY.sendingItem(sending)
             : EXTRA_COPY.add}
       </Button>
+      {full ? (
+        <p id={fullId} className="text-muted-foreground text-sm">
+          {EXTRA_COPY.full}
+        </p>
+      ) : null}
       <FailureLine copy={problem} id={problemId} onReload={reload} />
       {ready ? (
         <ready.Sheets

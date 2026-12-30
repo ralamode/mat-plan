@@ -657,8 +657,9 @@ END $$;
   failure, so the behavioural proof has to be the one that goes red.
 - **Opens only on a positive cutover, not on the absence of a NULL.** M4 records each of these:
   - **The insert paths.** `git grep -n "insert(schema.programAssignmentWeekdays)"` lists only the
-    dated writers. Today the one app path is `putOn` (`writers/program/assign.ts:242`); the rest are
-    `db:verify` and mutation patches.
+    dated writers. Today the one app path is `putOn` (`writers/program/assign.ts`); the rest are
+    `db:verify`, the race cases' fixture and mutation patches. The grep misses an alias and raw SQL, so
+    (f)'s PR also classifies every mention of the table in the app.
   - **The deployment.** Production's current deployment is a build that contains the dated `putOn`.
   - **No NULL since then.** No row with `effective_from IS NULL` was created after that deploy.
   - **No NULL-start row that closes before its assignment starts:** `effective_from IS NULL AND
@@ -683,6 +684,23 @@ effective_to < active_from`. The backfill would give such a row a reversed range
     (f)'s block, read from its file by slug. Each row gets its assignment's start;
   - the closing assertion raises when a NULL remains.
 - **Mutations:** `773` drops the CHECK; `784` adds `AND w.deleted_at IS NULL` to (f)'s block.
+- **As built (`0039`, 2026-12-28):**
+  - The file starts with the two `SET`s, as every letter does. The closing block raises with
+    `ERRCODE = 'assert_failure'` (`P0004`), so the migrate log tells it from the guard's `P0001`
+    without a message; the header lists each SQLSTATE and whether it is retryable.
+  - The marked backfill is a breakpoint chunk of its own: a bare `--> statement-breakpoint` line
+    follows the end marker, so the chunk holds the `UPDATE` alone, and the proof asserts that.
+  - The constraint's name is `WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK` in `schema.ts`. The proof also
+    asserts it is NOT VALID (`convalidated` false), which (g) turns true.
+  - **Two earlier proofs meet NULL rows on purpose:** (b)'s backfill and guard proofs, and chunk 2w
+    2w4's undated-row read in `verify/schema.ts` § (c2). Each now drops (f)'s CHECK inside its own
+    rolled-back transaction (`DROP CONSTRAINT IF EXISTS`, so `773` still reaches (f)'s proof), which
+    is the state those proofs describe. The read's `coalesce` fallback stays until a later change
+    removes it.
+  - **A restore from a source older than (f)** is refused on its `source:` journal before any row is
+    read (`scripts/restore/run.ts`). The runbook's remedy migrates a child of the held branch, which
+    runs (f) there too, so the copied rows carry the backfilled date and no `23514` is expected
+    (privacy lens, PV-2).
 
 ### (g) `beta1_g1_1g_validate_effective_from` — its VALIDATE
 

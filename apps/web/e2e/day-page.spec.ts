@@ -30,6 +30,7 @@ import {
   ROUTINE_COPY,
   SAVE_FAILED,
 } from '../lib/constants';
+import { EARLY_TAP_ATTRIBUTE } from '../lib/early-tap';
 import { LIFE_ACTIVITIES } from '../lib/life/life-activities';
 
 import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
@@ -171,6 +172,43 @@ test.describe('Morning habits rows', () => {
         'true',
       );
     }
+  });
+
+  /**
+   * Day-page.md invariant 33. The chunks are held, not aborted: the page is on screen with React
+   * absent, as on a slow network after a release, and then it arrives. Only here does the inline
+   * script run under the real CSP and nonce.
+   */
+  test('a ✓ tapped before the page’s scripts arrive waits, then saves', async ({ page }) => {
+    test.setTimeout(60_000);
+    const box = tick(page, ROWS.check);
+    await page.goto(routeFor(logDay()));
+    await expectHydrated(page);
+    if ((await box.getAttribute('aria-pressed')) === 'true') {
+      await box.click();
+      await settled(box, false);
+    }
+
+    let release = () => {};
+    const released = new Promise<void>((done) => (release = done));
+    await page.route('**/_next/static/chunks/**/*.js', async (route) => {
+      await released;
+      await route.continue();
+    });
+    await page.goto(routeFor(logDay()), { waitUntil: 'commit' });
+    await box.click();
+    await expect(box, 'the tap shows at once').toHaveAttribute(EARLY_TAP_ATTRIBUTE, '');
+    await expect(box, 'never as logged: nothing is sent yet').toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    release();
+    await settled(box, true);
+    await expect(box).not.toHaveAttribute(EARLY_TAP_ATTRIBUTE, '');
+
+    await page.unrouteAll({ behavior: 'wait' });
+    await page.reload();
+    await expect(box, 'the early ✓ was stored').toHaveAttribute('aria-pressed', 'true');
   });
 
   test('a ✓ in flight when the parent switches athlete is logged when they come back', async ({

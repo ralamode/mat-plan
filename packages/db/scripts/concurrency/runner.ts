@@ -1,22 +1,9 @@
-import { fileURLToPath } from 'node:url';
-
 import { assertLocalDbUrl } from '@mat-plan/shared';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { Client } from 'pg';
 
-import { createDb, createDbPool } from '../../src/client';
-import { resolveSeedOptions, SEED_FIXTURES_ENV, seed } from '../../src/seed';
+import { withOwnDatabase } from '../own-database';
 
 import { RACE_CASES } from './cases';
-import {
-  CASE_TIMEOUT_MS,
-  isRaceDatabaseName,
-  openSession,
-  raceDatabaseName,
-  type RaceCase,
-  type Session,
-  withDatabase,
-} from './harness';
+import { CASE_TIMEOUT_MS, openSession, type RaceCase, type Session } from './harness';
 
 /**
  * `pnpm --filter @mat-plan/db db:concurrency` — **the race cases, on a real Postgres** (Beta 1 G1
@@ -39,7 +26,6 @@ import {
  */
 
 const CONTEXT = 'db:concurrency';
-const migrationsFolder = fileURLToPath(new URL('../../migrations', import.meta.url));
 
 function selectedCases(): readonly RaceCase[] {
   const at = process.argv.indexOf('--only');
@@ -49,16 +35,6 @@ function selectedCases(): readonly RaceCase[] {
   const cases = RACE_CASES.filter((c) => c.name.includes(text));
   if (cases.length === 0) throw new Error(`${CONTEXT}: no case matches --only ${text}`);
   return cases;
-}
-
-async function prepare(url: string): Promise<void> {
-  const pool = createDbPool(url);
-  try {
-    await migrate(createDb(pool), { migrationsFolder });
-    await seed(createDb(pool), resolveSeedOptions({ [SEED_FIXTURES_ENV]: '1' }, url));
-  } finally {
-    await pool.end();
-  }
 }
 
 /** Run one case with its own sessions, all closed afterwards, within `CASE_TIMEOUT_MS`. */
@@ -97,24 +73,11 @@ async function main(): Promise<number> {
   assertLocalDbUrl(adminUrl, CONTEXT);
   const cases = selectedCases();
 
-  const database = raceDatabaseName();
-  if (!isRaceDatabaseName(database)) throw new Error(`${CONTEXT}: a malformed database name`);
-  const raceUrl = withDatabase(adminUrl, database);
-  assertLocalDbUrl(raceUrl, CONTEXT);
-
-  const admin = new Client({ connectionString: adminUrl });
-  await admin.connect();
-  // An identifier cannot be a bind parameter. The name is this runner's own, checked against its
-  // exact shape above, and quoted besides.
-  const quoted = admin.escapeIdentifier(database);
-  await admin.query(`CREATE DATABASE ${quoted}`);
-  console.log(`▸ ${CONTEXT}: a database of its own, migrated and seeded with the fixtures`);
   let failed = 0;
-  try {
-    await prepare(raceUrl);
+  await withOwnDatabase({ kind: 'race', adminUrl, context: CONTEXT }, async (url) => {
     for (const race of cases) {
       try {
-        await runCase(raceUrl, race);
+        await runCase(url, race);
         console.log(`✓ ${race.name}`);
       } catch (error) {
         console.error(`✗ ${race.name}`);
@@ -123,10 +86,7 @@ async function main(): Promise<number> {
         break; // the first failure is the one a mutation's .expect names
       }
     }
-  } finally {
-    await admin.query(`DROP DATABASE IF EXISTS ${quoted} WITH (FORCE)`).catch(() => {});
-    await admin.end();
-  }
+  });
   if (failed > 0) return 1;
   console.log(`\n✓ ${CONTEXT}: ${cases.length} race case(s) green`);
   return 0;
