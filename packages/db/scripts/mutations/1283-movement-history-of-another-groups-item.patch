@@ -6,6 +6,6 @@ diff --git a/packages/db/src/queries/progress/movement-history.ts b/packages/db/
        and(
          isLiveProfile(args.profilePublicId, args.scope),
 -        movementIsReadableBy(args.scope),
-         // Hidden ones count: "you deleted them all" is not "never logged".
+         // Hidden ones count: "you deleted them all" is not "never logged". One only ever skipped does not.
          exists(
            exec

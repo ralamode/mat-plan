@@ -1,10 +1,10 @@
 diff --git a/packages/db/src/queries/progress/movements-logged.ts b/packages/db/src/queries/progress/movements-logged.ts
 --- a/packages/db/src/queries/progress/movements-logged.ts
 +++ b/packages/db/src/queries/progress/movements-logged.ts
-@@ -55,7 +55,6 @@ export async function movementsLogged(
-               eq(e.profileId, p.id),
-               eq(e.metricKey, SEED_METRIC_KEYS.bodyweight),
+@@ -62,7 +62,6 @@ export async function movementsLogged(
+               eq(e.status, ENTRY_STATUS.done),
                isNotNull(e.valueNum),
+               isNull(e.valueText),
 -              isNull(e.deletedAt),
              ),
            ),
