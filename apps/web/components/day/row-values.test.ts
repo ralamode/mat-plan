@@ -197,7 +197,8 @@ describe('textOf and formatRowValues', () => {
   const five = { quantities: [{ slot: primary, unit: 'min' as const, value: 5 }] };
 
   it('a typed 5.0 is 5', () => {
-    expect(readTyped(splits, q('5.0'))).toMatchObject({ ok: true, values: five });
+    const typed = readTyped(splits, q('5.0'));
+    expect(typed.ok && typed.values).toEqual(five);
   });
 
   it('a row’s values as field text and as display text', () => {

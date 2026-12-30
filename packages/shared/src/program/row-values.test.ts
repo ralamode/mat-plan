@@ -459,4 +459,9 @@ describe('sameRowValues: whether two rows hold the same numbers', () => {
     expect(sameRowValues(row, other)).toBe(false);
     expect(sameRowValues(other, row)).toBe(false);
   });
+
+  it('a number and an empty row are not the same, with no reps on either', () => {
+    expect(sameRowValues({ quantities: [load] }, { quantities: [] })).toBe(false);
+    expect(sameRowValues({ quantities: [] }, { quantities: [load] })).toBe(false);
+  });
 });
