@@ -239,6 +239,8 @@ on the day twice, any excusal, and any qualifying activity. It takes the first l
   picked is never missed (Delta 2, item 8). A workout that stands in for another, and is also due in
   its own right, is two commitments: done once, it counts for the one it replaced (Delta 2, item 11).
   A finished replacement of either version finishes the one commitment (Delta 5, item 7).
+- **A workout withdrawn for safety whose replacement is finished** is a done commitment for line 3. With the replacement unfinished it
+  is a withdrawn one, for line 7, and never owed (Delta 5, item 7).
 - **Line 8 asks whether the workout counted before any safety withdrawal,** so a withdrawal never turns that neutral
   day into a missed one (Delta 5, item 7).
 - **Line 3 before line 4** is what stops extra work covering an open commitment.
@@ -293,7 +295,8 @@ settlesOn(day) = max(day, the latest first_due_day among the workouts pulled for
 With both windows at 7 and `MOVE_AHEAD_DAYS` at 6, that is 8 to 14 days after the day, and never
 later. **A day is settled once its date has come, whether or not the row is stored yet,** and never
 opens again. A later move does not change the date, and a pulled-forward workout that was done counts
-for nothing in it, so its day settles after the usual eight. The date is worked out from the moves as
+for nothing in it, so its day settles after the usual eight. A finished replacement is not a start of the workout it stands in for, so that
+workout still holds the date back (Delta 5, item 7). The date is worked out from the moves as
 they stood when the day ended. Every writer that could change a settled day answers `settled`.
 
 **`bringUpToDate(tx, profile, today)`** is the one shared helper. In the writer's own transaction, after
@@ -748,7 +751,7 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 | ST18 | **When** `bringUpToDate` throws, logging a set today or yesterday **shall** still succeed                                                                                                                                                                                                                                                                                                                                   |
 | ST19 | The policy chooser **shall** say that under daily activity a planned rest day with no activity counts as missed. No screen **shall** urge training on a rest day                                                                                                                                                                                                                                                            |
 | ST20 | **When** a workout moved to a day ends there not done and is moved on later, that day **shall** show "Moved to …" with the new day, **shall** be judged as a day it moved away from, and the calendar **shall** give it both the moved-here and the moved marks, in words too. Fixture: Monday's Run moved to Tuesday, Tuesday ending with it not done, and on Wednesday moved on to Thursday (Delta 2, item 6)             |
-| ST21 | `settlesOn` **shall** be fixed when the day ends (Delta 2, item 2). A workout pulled forward six days and not started then **shall** make it 14 days later; moved home before the day ended, 8; moved home after, still 14; done there, 8                                                                                                                                                                                   |
+| ST21 | `settlesOn` **shall** be fixed when the day ends (Delta 2, item 2). A workout pulled forward six days and not started then **shall** make it 14 days later; moved home before the day ended, 8; moved home after, still 14; done there, 8; replaced there and the replacement done, still 14                                                                                                                                |
 | ST22 | **When** a program edit owes a longer catch-up than the limit, no transaction **shall** exceed it and, left alone, the edit **shall** apply in that call. **If** it stops after a batch, **then** that batch **shall** stay, the program **shall** be unchanged, and the edit sent again **shall** apply. While one athlete's batch is held open, a ✓ for another **shall not** wait. Fixture: ten athletes, a year behind  |
 
 ### Training day (TD)
@@ -939,8 +942,10 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 | 45  | A replacement whose required rows are all withdrawn, nothing confirmed   | missed                 | missed                 |
 | 46  | One workout in two different versions, the replacement of one done       | earned                 | earned                 |
 | 47  | One workout in two matching versions, the replacement of the second done | earned                 | earned                 |
+| 48  | The only workout withdrawn, its switched-off replacement done            | earned                 | earned                 |
+| 49  | The only workout withdrawn, its replacement not done, no activity        | neutral                | neutral                |
 
-Rows 44 to 47 are Delta 5's (item 7). They join `vectors.json` in the change after rows 39 to 43, and before `judgeDay` merges. Rows 39 to 43 are Delta 4's (item 6). `vectors.json` gains them in a pull request of its own, approved by
+Rows 44 to 49 are Delta 5's (item 7). They join `vectors.json` in the change after rows 39 to 43, and before `judgeDay` merges. Rows 39 to 43 are Delta 4's (item 6). `vectors.json` gains them in a pull request of its own, approved by
 someone who builds none of the rule, before S1's `judgeDay` merges.
 
 ## Chunks and order
@@ -1704,11 +1709,11 @@ this wins.** No outcome ADR 0007 decides changes, so it gains no amendment.
    off. Take off keeps its own rule, where an un-ticked row doesn't count (ADR 0007). If it is wrong, S6's
    `keepsToday` and PG3's and PG16's fixtures change. The rest of S6's D0 is Delta 5.
 
-## Delta 5 (2026-12-30): what S6's plan adds to this spec, and three cases of the verdict
+## Delta 5 (2026-12-30): what S6's plan adds to this spec, and five cases of the verdict
 
 _Roadmap alignment (2026-12-30): advances `CLONE-1`, `RETIRE-1`, `TGT-1` and `MOT-1`; gates nothing._
 
-What [S6's plan](../plans/beta1-g2-s6-programs.md) settled in its review and this spec did not hold (its D0), three cases of the
+What [S6's plan](../plans/beta1-g2-s6-programs.md) settled in its review and this spec did not hold (its D0), five cases of the
 day's verdict, and what the review of this Delta added. F0's PR 9 takes its shapes from items 1, 4, 5 and 8. The text above is changed wherever it would mislead, and points
 here. **Where the rest and this disagree, this wins.** No feature is added, and no outcome ADR 0007 decides changes: its
 Amendment 8 already lets a workout stand in on a day it is also due, and item 1 is how that is stored. [ADR 0010](../decisions/0010-api-transports.md) gains the switch
@@ -1768,14 +1773,22 @@ and what an order's `stale` carries.
    - **What stays:** a kept copy of a day holds the target it was given (Delta 2, item 9), and a logged set its weight. The words beside Remove don't say that these go.
    - Put on again while the last day is still today keeps them. Any later Put on deletes what is left first, so an old number never comes back by itself.
    - The notice for own numbers says all of this before the first is stored.
-7. **Three cases the verdict left open** _(this spec's reading, asked by S1's `judgeDay`)_. None changes a vector above.
+7. **Five cases the verdict and the settling date left open** _(this spec's reading, asked by S1's `judgeDay`)_. None changes a vector above.
    - **A workout moved off a day, whose required rows are all withdrawn for safety by that day.** Example: Run is due Monday
      and was moved to Tuesday; its only movement is withdrawn on Sunday. Moved away is neutral and withdrawn is neutral (vectors 7
      and 13), so both together are neutral: line 8 asks whether the workout's switch is on and it has a row that isn't optional,
      withdrawn or not. Under daily activity the day is missed, as it is with no withdrawal. Vector 44.
    - **A replacement whose required rows are all withdrawn, with nothing confirmed.** The original is still owed, because it was not
      withdrawn and can still be done: going back to it is open until the day is official. The replacement then has no required
-     row, so one confirmed set finishes it, a set confirmed before the withdrawal included. If the original's own required rows are all withdrawn too, line 7 applies. Vector 45.
+     row, so one confirmed set finishes it, a set confirmed before the withdrawal included. If the original's own required rows are all withdrawn too, the next case applies. Vector 45.
+   - **A workout withdrawn for safety, with a replacement standing in**. A finished
+     replacement earns the day by line 3, whatever its own switch says, as it would with no withdrawal (Delta 4, item 1): a
+     withdrawal never makes a day worse. An unfinished one leaves the day neutral by line 7, because nothing withdrawn is
+     owed. Another commitment left undone still makes the day missed. Vectors 48 and 49.
+   - **A workout pulled forward, whose replacement is finished when the day ends.** It still holds the settling date back, a practice standing in
+     included. Example: Run, first due on the 15th, is pulled forward to the 9th and Bike is done in its place. The day is final from the 23rd, not
+     the 17th: Bike can be taken off until the day is official, and Run could then be moved until the 22nd, which would change a settled day
+     (Delta 1, item 2). ST21.
    - **One workout twice on a day, with a replacement on one of the two.** The two are one commitment, so a finished replacement of
      either finishes it, whether they match or differ. The facts mark the version that has a live replacement as picked. Vectors 46 and 47.
 8. **While something stands in for a workout, that workout is closed, in both its versions.** Otherwise a day could hold a replacement
