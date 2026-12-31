@@ -1133,7 +1133,9 @@ async function verifyClearDay(): Promise<void> {
       assert.ok('hiddenAt' in r, 'B2-0: the clear answered an event');
       return r;
     };
-    const OLDER = tokenDaysAgo(1, '00:00:00.000001');
+    // Two days back, not one: proof 11's NEWER is yesterday, so the two clears fall on different UTC
+    // dates and a read that keeps only the newest date's events fails it. Both stay inside the 30 days.
+    const OLDER = tokenDaysAgo(2, '00:00:00.000001');
     const OLDEST = '2025-12-31T00:00:00.000001Z';
 
     // 2 · The CHECKs refuse: a reason that is not a HIDE_REASONS value; a reason on a live row; an
@@ -1415,6 +1417,11 @@ async function verifyClearDay(): Promise<void> {
     // Every clear in this one transaction shares one now() (as on any Postgres), and PGlite's is in
     // milliseconds, so the newer event gets its own six-digit token too.
     const NEWER = tokenDaysAgo(1, '12:00:00.000002');
+    assert.notEqual(
+      OLDER.slice(0, 10),
+      NEWER.slice(0, 10),
+      'B1-2 proof 11: the two clears fall on different UTC dates',
+    );
     await backDate(w11b, NEWER);
     const two = await events(D11);
     assert.deepEqual(
