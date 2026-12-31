@@ -442,6 +442,9 @@ async function verifyMovementsLogged(f: Fixture) {
     'S4 6: a search matches the name as the picker does',
   );
   assert.equal((await f.logged({ search: 'zzz' }))?.total, 0, 'S4 6: a search that finds nothing');
+  // Proof 3 asks this of an athlete with no weigh-ins; here they have one, so a read that let another
+  // group in only through a weigh-in is refused too.
+  assert.equal(await f.logged({ scope: f.F_SCOPE }), null, 'S4 6: another group reads no list');
 
   // Past one page, with two movements of one name to tie on. "Mid Name" sorts after Apple Picker and the
   // 48 Lifts and before Pull-Ups, so the pair takes places 50 and 51: the tie falls on the page's end.
