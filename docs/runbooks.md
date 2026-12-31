@@ -3123,8 +3123,9 @@ section used before 3b): tell that household the removal is now built, and run s
        line, which must be `adult`. **Tell the adult first** that each admin will be
        told and that the copy may wait 7 days. Then tell each admin as this arm says, with the profile's link, and **send the
        copy only once every admin has replied, or 7 days after they were told**. Take both ids from the
-       query above and the confirmed link, because this writes no ledger entry. Once the adult confirms they have it, delete the thread, the emailed copy and any
-       copy on your machine.
+       query above and the confirmed link, because this writes no ledger entry. The message that
+       carries the copy says that we delete ours 7 days after sending it. Delete the thread, the emailed copy and any copy on your
+       machine once the adult confirms they have it, or 7 days after it was sent, whichever is first.
      - **A reply from any admin that the profile is someone else's stops the request for the
        maintainer,** and no copy goes out.
 
@@ -3673,7 +3674,8 @@ machine (Retention above) _(maintainer, 2026-12-17)_; nothing else of it is kept
 membership bound in error: remove it here, asked by `maintainer`, and not by hand in SQL, which leaves no
 ledger entry, so a restored database would give that account its access again. **If the wrong account is the
 group's only admin, the script refuses:** bind the right one first, then remove it. If that can't happen the
-same day, the maintainer hides it by hand and writes the `member` entry by hand too.
+same day, the maintainer hides it by hand, writes the `member` entry by hand too, and binds the right one as soon
+as they are confirmed ("A tester can't get in", step 4): until then nobody can open the group.
 
 **Why a script and a procedure:** the app cannot remove an adult. `remove-member` hides one membership
 and refuses what the rules below do not allow; who asked, who is told and the mail are the operator's.
@@ -3778,9 +3780,11 @@ prints no id: the maintainer reads the live membership's `public_id` from `house
 session.)
 
 - **The same id:** the apply did not go through. Go back to step 3, or, if nobody is to be removed after all,
-  delete the entry.
+  delete the entry. After a lost connection, wait ten minutes and run the dry run again before deleting it:
+  a commit can land late.
 - **Another id:** the removal went through, and somebody has added this adult again since. Do not remove them
-  on this request: a second removal is a new one. Delete the entry, as "A tester can't get in" step 5 says.
+  on this request: a second removal is a new one, with an entry of its own. Change this entry's `pending` to
+  `removed` and keep it until step 7's date.
 
 **On any stop, and at the end of any run here,** close the shell after:
 `unset REMOVE_MEMBER_HOUSEHOLD REMOVE_MEMBER_ACCOUNT REMOVE_MEMBER_ASKED_BY REMOVE_MEMBER_EXPECT PROD_DB`.
@@ -3795,7 +3799,7 @@ session.)
   want of their own record, because we confirm that at this address; and that they may object by replying within 7
   days, which goes to the maintainer. An adult who asked to leave gets the same, without the objection.
 - **The admin who asked:** that it is done; that copies the adult already downloaded, and a page left
-  open on their phone, stay with them; to check the list of adults in Settings; and that the adult may object,
+  open on their phone, stay with them; and that the adult may object,
   and that they are told first if the maintainer takes the removal back.
 - **Every other admin:** that the adult is no longer in the group.
 
@@ -3828,7 +3832,9 @@ DATABASE_URL_UNPOOLED="$PROD_DB" REMOVE_MEMBER_HOUSEHOLD="$REMOVE_MEMBER_HOUSEHO
   pnpm --filter @mat-plan/db db:correct remove-member --undo
 ```
 
-**3. Apply.** Check step 1 is done, then run the same line with `--apply` at the end.
+**3. Apply.** First look up the group's admins again. Anyone who became one since step 1 is written to now, as
+step 1 says, and the same wait starts for them. When step 1 is done for every admin there is today, run the same
+line with `--apply` at the end.
 
 - **`✓ brought back membership …`: delete the ledger entry,** because a replay would remove them again, and tell
   the adult they are back.
@@ -3844,15 +3850,15 @@ membership ("A tester can't get in", step 4).
 For each `member` line that ["Recover prod after a bad migration"](#recover-prod-after-a-bad-migration--restore-from-a-neon-branch) lists, before the app is
 re-enabled: the undo's command with `--replay` in place of `--undo`, both ids from the entry, first dry, then with `--apply`.
 
-| It says                                             | What it means                                                                                                                                                                   |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `✓ removed membership … again`                      | Done                                                                                                                                                                            |
-| `This membership is already hidden.`                | The restore point was after the removal. Nothing to do                                                                                                                          |
-| `No membership with this id is in this database. …` | The adult joined after the restore point. Check that against the cut's date; if it does not fit, the id is wrong: stop                                                          |
-| `this would leave the group with no admin …`        | The admin who stayed joined after the restore point. The maintainer binds them first (`household-claim-2026-10-25`), then replays                                               |
-| `that membership is in another group …`             | The two ids are from different entries. Stop, and read the ledger again                                                                                                         |
-| `no group with this id is here …`                   | The group was set up after the restore point, or an earlier entry erased it. Check its date against the cut: nothing to remove. If the date does not fit, the id is wrong: stop |
-| `this group is hidden …`                            | Nobody has access to it. Nothing to remove                                                                                                                                      |
+| It says                                             | What it means                                                                                                                                                                                 |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `✓ removed membership … again`                      | Done. If the group had let this adult back in since, the restore lost that newer membership: bind them again once an admin confirms they still belong in it ("A tester can't get in", step 5) |
+| `This membership is already hidden.`                | The restore point was after the removal. Nothing to do                                                                                                                                        |
+| `No membership with this id is in this database. …` | The adult joined after the restore point. Check that against the cut's date; if it does not fit, the id is wrong: stop                                                                        |
+| `this would leave the group with no admin …`        | The admin who stayed joined after the restore point. The maintainer binds them first (`household-claim-2026-10-25`), then replays                                                             |
+| `that membership is in another group …`             | The two ids are from different entries. Stop, and read the ledger again                                                                                                                       |
+| `no group with this id is here …`                   | The group was set up after the restore point, or an earlier entry erased it. Check its date against the cut: nothing to remove. If the date does not fit, the id is wrong: stop               |
+| `this group is hidden …`                            | Nobody has access to it. Nothing to remove                                                                                                                                                    |
 
 ## Remove one program, workout or typed item on request
 
@@ -4730,8 +4736,9 @@ how a stranger joins a family's household. Work through the causes in order:
    `household-claim-2026-10-25` correction after the household's owner confirms on the verified
    channel.
 5. **A removed member.** Not re-added from here. The household's owner asks on the verified
-   channel, and it is handled as step 4. Then delete the removal's ledger entry, if there still is one: after a
-   full restore it would take out an adult the group has since let back in. If the removal itself was a mistake, the maintainer takes it
+   channel, and it is handled as step 4. **Keep the removal's ledger entry until its own date:** without it, a
+   restore to before that removal would bring the old membership back, even if the adult has been removed again
+   since. If the removal itself was a mistake, the maintainer takes it
    back instead ([Undo a removal](#undo-a-removal)).
 6. **Lost access to the Google account itself.** Clerk cannot recover a Google account, and lost
    access does not prove nobody else holds it. So the old login loses access first: the owner
