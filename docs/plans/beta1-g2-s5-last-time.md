@@ -42,7 +42,7 @@ Read at `2557a7919`.
 | 3   | Last time, on screen         | The button and the sheet, with loading, failed and none; Previous's date; the link and its warning; end-to-end. LT4, AX1, AX2                                                                                                                                               | L                          | 2; the maintainer's yes to the page; the day page's turn   |
 | 4   | Migration: item notes        | `item_notes`, `item_note_removals` and everything § Erasing lists for them; their inventory rows                                                                                                                                                                            | A                          | The queue; S3's purge migration                            |
 | 5   | The note's writers and reads | `setItemNote` and `removeItemNote` in the database and DAL layers, **with no action yet**; the note on the day read and in the detail; the export file; the purge deletes notes and marks; the runbook's steps; the inventory's reads, export and retention lines. LT6, LT7 | Contract owner             | 4 applied; S3's session delete and purge **in production** |
-| 6   | The notice                   | The words in § The notice, and the step for telling people                                                                                                                                                                                                                  | Owner of `docs/privacy/`   | 5; S3's words for when a purge runs                        |
+| 6   | The notice                   | The words in § The notice, and the step for telling people                                                                                                                                                                                                                  | Owner of `docs/privacy/`   | 5                                                          |
 | 7   | The note shown, and Remove   | The note under its item, a closed day's card for it, Remove with its question, and asking again on `stale`, and the lines on un-tick and Clear this day                                                                                                                     | L, with the contract owner | 3, 5; the maintainer's yes to the page                     |
 | 8   | Writing a note               | The save action, More, the field, asking before it replaces; end-to-end. LT5                                                                                                                                                                                                | L, with the contract owner | 7; **6 live and every adult told**                         |
 
@@ -141,7 +141,7 @@ Unique on `(session_id, item_key)`, which also covers `session_id`.
 
 ### Saving and removing
 
-- **`setItemNote`** makes or replaces the note. **`removeItemNote`** deletes it, and answers `ok` when it is already gone. Any adult in the group may do either. Neither replaces or removes words its sender has not seen. Remove also erases a note hidden with its session, when a page opened earlier still shows it; no page offers it afterwards. The notice's row says nobody can remove a hidden note, which is untrue in that one case. Its words are the maintainer's, so they are asked about it before PR 4, together with one more: the notice's row on ids a device makes says nothing of how long a removed note's last save id stays (with its session).
+- **`setItemNote`** makes or replaces the note. **`removeItemNote`** deletes it, and answers `ok` when it is already gone. Any adult in the group may do either. Neither replaces or removes words its sender has not seen. Remove also erases a note hidden with its session, when a page opened earlier still shows it; no page offers it afterwards. The notice's row says nobody can remove a hidden note, which is untrue in that one case. Its words are the maintainer's, so they are asked about it before PR 4. How long a removed note's save id stays is settled (§ Erasing).
 - **When someone else got there first, the app asks** (§ Decided, 5). The day read gives each note's `updated_at` as its version, in the form `saveWorkout`'s `editVersion` has: UTC text, six digits, compared as text. A save sends the version it saw, or `null` when it saw no note; Remove always sends one. Both are required from the first deploy.
   - **The version is the one shown when the field, or Remove's question, opened.** Every ✓ refreshes the page, so a newer note can arrive while someone types. It does not move the version: only showing that note and asking does.
   - **The stored version differs, or the note a save saw is gone:** nothing is written and the answer is `stale`. It carries no words, so LT6 holds as written. The action refreshes the page in the same response, as an `ok` does, and the note that is there now arrives through the day read, which never returns a hidden one.
@@ -182,6 +182,7 @@ Unique on `(session_id, item_key)`, which also covers `session_id`.
 
 ### Erasing
 
+- **A removed-note mark lives as long as its day's session** _(maintainer, 2026-12-30)_: erased with the athlete or the group, or by the purge with a deleted session. The notice gets no new line for it.
 - **An athlete or a group:** `item_notes` and `item_note_removals` join `HOUSEHOLD_GRAPH` and `ATHLETE_GRAPH` before `sessions`. With no action on delete, leaving it out makes the erasure fail, so the proof has teeth. A cascade would have hidden the omission.
 - **A typed movement removed on request:** a note on it refuses the removal, as a log does. That needs more than `ITEM_EDGES`: the item pre-flight's count, the census of who refers to a movement (`queries/movement-ownership.ts`) and the household pre-flight built on it all learn to count notes. Otherwise the removal stops on a raw database error.
 - **The restore tool** (`packages/db/scripts/restore/plan.ts`) must name every graph table. It puts notes and their marks back with their sessions: it exists to undo an erasure made in error.
@@ -199,7 +200,7 @@ Unique on `(session_id, item_key)`, which also covers `session_id`.
 
 ## The notice
 
-**The maintainer agreed to these words on 2026-12-24. Nothing in `docs/privacy/` changes here.** PR 6 puts them in, with S3's words and the dates filled in. Any other change to them goes back to the maintainer.
+**The maintainer agreed to these words on 2026-12-24, and to the 30 days for a hidden note on 2026-12-30. Nothing in `docs/privacy/` changes here.** PR 6 puts them in, with the dates filled in. Any other change to them goes back to the maintainer.
 
 **In "What gets logged", a new bullet:**
 
@@ -208,14 +209,14 @@ Unique on `(session_id, item_key)`, which also covers `session_id`.
 
 **In "How long we keep it", a new row:**
 
-> | A note on an exercise | Until someone removes it, or the athlete or the group is deleted. Removing it deletes it from the database at once, and the app cannot bring it back. A database backup can still hold it for up to 7 days. If we ever had to restore the whole database from one, a note removed since would come back, and we would tell you. An export or full copy made earlier still has it. If everything logged in that workout is deleted, its notes are hidden with it, and nobody can read or remove them. They come back if anything in that workout is restored or logged again; to erase one sooner, do that, remove the note, and delete the workout again. Otherwise they are erased with the workout, [S3's words for when]. |
+> | A note on an exercise | Until someone removes it, or the athlete or the group is deleted. Removing it deletes it from the database at once, and the app cannot bring it back. A database backup can still hold it for up to 7 days. If we ever had to restore the whole database from one, a note removed since would come back, and we would tell you. An export or full copy made earlier still has it. If everything logged in that workout is deleted, its notes are hidden with it, and nobody can read or remove them. They come back if anything in that workout is restored or logged again; to erase one sooner, do that, remove the note, and delete the workout again. If nothing in it is, they are erased after 30 days. |
 
 **The dated entry, which is what each adult is sent before notes start:**
 
 > **What changed on [date]**
 >
 > - **From [start date] you can leave a note on an exercise. Nothing is stored before then.** Everyone in your group can read, change or remove it, including people who join later and an athlete holding the phone. It is shown again when that exercise next comes up. The app does not record who wrote it.
-> - **Removing a note erases it at once,** though a database backup can hold it for up to 7 days. Deleting the workout does not: its notes are hidden, and come back if anything in it is logged again. Notes are in the export.
+> - **Removing a note erases it at once,** though a database backup can hold it for up to 7 days. Deleting the workout does not: its notes are hidden, come back if anything in it is logged again, and are erased after 30 days if nothing is. Notes are in the export.
 > - **Please don't write about injuries, illness or anything medical, or about someone else.** Tell your athletes that others in the group can read it, and ask them not to either.
 
 **Sentences already in the notice that the note makes untrue or incomplete:**
