@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/queries/progress/logged-records.ts b/packages/db/src/queries/progress/logged-records.ts
+--- a/packages/db/src/queries/progress/logged-records.ts
++++ b/packages/db/src/queries/progress/logged-records.ts
+@@ -17,7 +17,6 @@ export function isShownEntry(profileId: number) {
+   return and(
+     eq(schema.entries.profileId, profileId),
+     isNotNull(schema.entries.movementId),
+-    isNull(schema.entries.deletedAt),
+     ne(schema.entries.status, ENTRY_STATUS.skipped),
+   );
+ }

@@ -13,9 +13,11 @@ import {
   loggedRowUnit,
   prescribedTarget,
   rowValuesSchema,
+  sameRowValues,
   TRACKING_TYPE_FIELDS,
   unitsForTrackingType,
   type PrescribedTarget,
+  type RowValues,
 } from './pieces';
 
 /**
@@ -433,5 +435,33 @@ describe('loggedRowUnit: the unit an amend is judged in (C28)', () => {
       reps: 8,
       quantities: [primary('kg', 12.5)],
     });
+  });
+});
+
+describe('sameRowValues: whether two rows hold the same numbers', () => {
+  const load = { slot: QUANTITY_SLOT.primary, unit: 'lb', value: 30 } as const;
+  const distance = { slot: QUANTITY_SLOT.distance, unit: 'yd', value: 50 } as const;
+  const row: RowValues = { reps: 8, quantities: [load, distance] };
+
+  it('the same numbers, in any order', () => {
+    expect(sameRowValues(row, { reps: 8, quantities: [distance, load] })).toBe(true);
+    expect(sameRowValues({ quantities: [] }, { quantities: [] })).toBe(true);
+  });
+
+  it.each<[string, RowValues]>([
+    ['reps', { ...row, reps: 9 }],
+    ['no reps', { quantities: row.quantities }],
+    ['the value', { reps: 8, quantities: [{ ...load, value: 35 }, distance] }],
+    ['the unit', { reps: 8, quantities: [{ ...load, unit: 'kg' }, distance] }],
+    ['a quantity fewer', { reps: 8, quantities: [load] }],
+    ['the slot', { reps: 8, quantities: [{ ...load, slot: QUANTITY_SLOT.distance }, distance] }],
+  ])('not the same when they differ in %s', (_, other) => {
+    expect(sameRowValues(row, other)).toBe(false);
+    expect(sameRowValues(other, row)).toBe(false);
+  });
+
+  it('a number and an empty row are not the same, with no reps on either', () => {
+    expect(sameRowValues({ quantities: [load] }, { quantities: [] })).toBe(false);
+    expect(sameRowValues({ quantities: [] }, { quantities: [load] })).toBe(false);
   });
 });

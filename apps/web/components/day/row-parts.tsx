@@ -306,34 +306,26 @@ function WritableTick({
   );
 }
 
-/** A row's message, with Reload when the page is out of date. Focus goes to the ✓ before it goes. */
+/** A row's message, with Reload when the page is out of date. */
 export function RowMessage({
-  r,
+  error,
+  onReload,
   errorId,
-  tickRef,
   onGone,
 }: {
-  r: ReturnType<typeof useRow>;
+  error: { message: string; reload: boolean };
+  /** Moves focus to the ✓ first: Reload goes with its message. */
+  onReload: () => void;
   errorId: string;
-  tickRef: React.RefObject<HTMLButtonElement | null>;
   onGone: () => void;
 }) {
-  if (!r.error) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <p id={errorId} className="text-destructive text-sm">
-        {r.error.message}
+        {error.message}
       </p>
-      {r.error.reload ? (
-        <CardButton
-          variant="outline"
-          size="sm"
-          onGone={onGone}
-          onClick={() => {
-            tickRef.current?.focus();
-            r.reload();
-          }}
-        >
+      {error.reload ? (
+        <CardButton variant="outline" size="sm" onGone={onGone} onClick={onReload}>
           {DAY_COPY.reload}
         </CardButton>
       ) : null}

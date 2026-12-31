@@ -7,8 +7,8 @@ import { isoDayDiff } from './iso-day-diff';
  *
  * Moved here from `apps/web/lib/date.ts` at SCHED-1 chunk 1a (FAM-1 step 2), because `packages/*`
  * cannot import from `apps/web` and the scheduling tables need a weekday on both sides. Nothing here
- * reads a timezone, a cookie or `Intl`: the helpers that resolve the ACTIVE timezone
- * (`localDayIso` and the formatters) stay in the app, where V1-6c's rule is documented.
+ * reads a timezone, a cookie or `Intl`: `localDayIso` is `./local-day`, and the formatters stay in
+ * the app.
  */
 
 export { isoDayDiff };

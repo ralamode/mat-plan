@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/records-kept.ts b/packages/db/src/queries/records-kept.ts
+index 03bceb1be..dda861044 100644
+--- a/packages/db/src/queries/records-kept.ts
++++ b/packages/db/src/queries/records-kept.ts
+@@ -16,7 +16,7 @@ import { sql, type AnyColumn, type SQL } from 'drizzle-orm';
+  */
+ export function keptDaysOverSql(
+   deletedAt: SQL | AnyColumn,
+-  now: SQL = sql`clock_timestamp()`,
++  now: SQL = sql`now()`,
+ ): SQL<boolean | null> {
+   return sql<
+     boolean | null

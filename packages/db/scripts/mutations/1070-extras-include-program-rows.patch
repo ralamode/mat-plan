@@ -1,9 +1,9 @@
 diff --git a/packages/db/src/queries/day/extras.ts b/packages/db/src/queries/day/extras.ts
 --- a/packages/db/src/queries/day/extras.ts
 +++ b/packages/db/src/queries/day/extras.ts
-@@ -34,9 +34,6 @@
-     eq(schema.entries.profileId, profileId),
-     eq(schema.entries.activityDate, day),
+@@ -36,9 +36,6 @@ import { readLiveSets } from '../live-sets';
+ export function isExtraEntry() {
+   return and(
      isNotNull(schema.entries.movementId),
 -    isNull(schema.entries.sessionId),
 -    isNull(schema.entries.prescriptionId),

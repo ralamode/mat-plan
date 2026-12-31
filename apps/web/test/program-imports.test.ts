@@ -630,6 +630,8 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
     'packages/db/src/queries/day/stored-row-values.ts': 'static',
     // An extra's stored sets (chunk 2w 2w8).
     'packages/db/src/queries/day/extras.ts': 'static',
+    // A movement's records, on Progress (Beta 1 gate 2 S4): a read.
+    'packages/db/src/queries/progress/movement-history.ts': 'static',
   },
   // logRow, untickRow, retickRow, amendRow: the day writers' barrel, then the entry.
   'packages/db/src/writers/day/amend-row.ts': {

@@ -731,6 +731,8 @@ const RETICK_REFUSAL: Record<RestoreReason, RowRefusal | null> = {
   ok: null,
   slot_taken: ROW_REFUSAL.slot_taken,
   changed: ROW_REFUSAL.not_found,
+  // Not reachable: a re-tick is today's or yesterday's, and its delete is younger still.
+  expired: ROW_REFUSAL.not_found,
   not_found: ROW_REFUSAL.not_found,
 };
 
