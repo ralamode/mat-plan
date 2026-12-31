@@ -252,4 +252,11 @@ export const ROW_RESULTS = deepFreeze({
     values: { quantities: [{ slot: 'primary', unit: 'sec', value: 45 }] },
     applied: false,
   },
+  /** A Change from an out-of-date screen (`rowAmendSchema`'s `seenValues`): another phone's 35 stays. */
+  staleChange: {
+    ok: true,
+    entryPublicId: fixtureIds.entry(1101),
+    values: { quantities: [{ slot: 'primary', unit: 'sec', value: 35 }] },
+    applied: false,
+  },
 } satisfies Record<string, RowResult>);

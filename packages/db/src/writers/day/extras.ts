@@ -12,7 +12,6 @@ import {
   TRACKING_TYPE,
   type TrackingType,
   trackingTypeSchema,
-  unitSchema,
 } from '@mat-plan/shared';
 import { and, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -93,7 +92,7 @@ async function extraNamed(exec: Executor, profileId: number, day: string, entryP
  *    Remove hid it) when it is an extra of this athlete on this day, else `not_found` — before the
  *    item and the program, so a retry answers as the first call did;
  * 4. the item, available to the scope → else `not_found`;
- * 5. the amount its type takes (`extraSetRows`) → else `bad_value`;
+ * 5. the amount, and a distance's unit, that its type takes (`extraSetRows`) → else `bad_value`;
  * 6. the athlete on a program that day (the day's `onProgram` is `yes`: the resolver's own
  *    `dayAssignments`, so the page and the write agree; a rest day of a program they are on is on
  *    it) → else `not_scheduled`;
@@ -127,7 +126,6 @@ export async function addExtra(
         id: schema.movements.id,
         name: schema.movements.name,
         trackingType: schema.movements.trackingType,
-        unit: schema.movements.unitDefault,
       })
       .from(schema.movements)
       .where(and(eq(schema.movements.publicId, input.itemPublicId), movementIsAvailableTo(scope)))
@@ -135,10 +133,9 @@ export async function addExtra(
       .for('key share');
     if (!item) refuse(ROW_REFUSAL.not_found);
     const trackingType = trackingTypeSchema.parse(item.trackingType);
-    const unit = item.unit === null ? null : unitSchema.parse(item.unit);
 
     // 5 — the amount, by the item's type.
-    const rows = extraSetRows({ trackingType, unit }, input);
+    const rows = extraSetRows(trackingType, input);
     if (!rows) refuse(ROW_REFUSAL.bad_value);
 
     // 6 — on a program that day.
@@ -276,6 +273,8 @@ const RESTORE_REFUSAL: Record<RestoreReason, RowRefusal | null> = {
   ok: null,
   slot_taken: ROW_REFUSAL.slot_taken,
   changed: ROW_REFUSAL.not_found,
+  // Not reachable: an Undo is today's or yesterday's, and its delete is younger still.
+  expired: ROW_REFUSAL.not_found,
   not_found: ROW_REFUSAL.not_found,
 };
 

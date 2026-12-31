@@ -1,11 +1,14 @@
 'use client';
 
 import {
+  LENGTH_UNITS,
   newId,
   ROW_REFUSAL,
   TRACKING_TYPE_LABELS,
+  UNIT_LABELS,
   type DayExtra,
   type ExtraResult,
+  type LengthUnit,
 } from '@mat-plan/shared';
 import { useId, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
@@ -14,6 +17,7 @@ import { MovementPicker, type MovementPickerProps } from '@/components/movements
 import { Button } from '@/components/ui/button';
 import { PENDING_CLASS } from '@/components/ui/pending-class';
 import { FieldLabel } from '@/components/ui/field-label';
+import { FIELD_CLASS } from '@/components/ui/name-field';
 import { Sheet } from '@/components/ui/sheet';
 import { SheetFormFooter } from '@/components/ui/sheet-form-footer';
 import { useAttempt } from '@/components/ui/use-attempt';
@@ -27,10 +31,11 @@ import { DAY_COPY, EXTRA_COPY, extraNotDone, extraRefusalCopy, type RefusalCopy 
 import { useDay } from './day-context';
 import {
   EMPTY_EXTRA,
+  errorsAfterChange,
   extraFields,
   fieldsHint,
-  plainOnlyText,
   readExtra,
+  type ExtraErrors,
   type ExtraField,
   type ExtraText,
 } from './extra-values';
@@ -64,7 +69,7 @@ export type Added = {
  * **"Add an extra"'s two sheets** (Beta 1 L11, K9; chunk 3a L1-4): the shared picker (crossing 3)
  * listing movements only (`existingOnly`, R2: an extra stores a movement id and cannot make an
  * item), then a sheet for what was done, both fields optional and **both or neither** (a plain ✓);
- * a `check` takes no field. "Add to today" sends one `addExtra`, with one `clientId` per attempt: a
+ * a `check` takes no field, and a distance has its unit picked beside it, one set when Sets is empty. "Add to today" sends one `addExtra`, with one `clientId` per attempt: a
  * retry of the same pick and numbers resends it, so a lost answer never adds the extra twice.
  *
  * **Two sheets, one after the other, never stacked** (`sheet.tsx`: one open sheet at a time). The
@@ -119,10 +124,11 @@ export function AddExtraSheets({
   const fieldRefs = {
     sets: useRef<HTMLInputElement>(null),
     amount: useRef<HTMLInputElement>(null),
+    unit: useRef<HTMLSelectElement>(null),
   };
   const [picked, setPicked] = useState<MovementOptionDTO | null>(null);
   const [text, setText] = useState<ExtraText>(EMPTY_EXTRA);
-  const [errors, setErrors] = useState<Partial<Record<ExtraField, string>>>({});
+  const [errors, setErrors] = useState<ExtraErrors>({});
   const [message, setMessage] = useState('');
   const [offerReload, setOfferReload] = useState(false);
   const [pending, setPending] = useState(false);
@@ -135,8 +141,11 @@ export function AddExtraSheets({
 
   const write = actions.addExtra;
   if (!write) return null;
-  const fields = picked ? extraFields(picked.trackingType, picked.unitDefault) : null;
-  const shownFields: ExtraField[] = fields ? (fields.sets ? ['sets', 'amount'] : ['amount']) : [];
+  const fields = picked ? extraFields(picked.trackingType) : null;
+  const shownFields: ExtraField[] = [];
+  if (fields?.sets) shownFields.push('sets');
+  if (fields) shownFields.push('amount');
+  if (fields?.unit) shownFields.push('unit');
   const hintId = `${base}-hint`;
   const messageId = `${base}-message`;
   const formId = `${base}-form`;
@@ -156,9 +165,18 @@ export function AddExtraSheets({
     nextRef.current = 'details';
   }
 
+  /** A pick answers "choose one", and may bring the distance within the new unit's most. */
+  function pickUnit(unit: LengthUnit) {
+    if (!picked) return;
+    const now = { ...text, unit };
+    setText(now);
+    setErrors(errorsAfterChange(picked.trackingType, errors, now));
+    if (Object.values(errors).includes(message)) setMessage('');
+  }
+
   async function submit() {
     if (pending || !picked || !write) return;
-    const read = readExtra(picked.trackingType, picked.unitDefault, text);
+    const read = readExtra(picked.trackingType, text);
     if (!read.ok) {
       const first = shownFields.find((f) => read.errors[f]);
       const field = first ? fieldRefs[first].current : null;
@@ -176,8 +194,11 @@ export function AddExtraSheets({
     setErrors({});
     setMessage('');
     setOfferReload(false);
-    const values = read.sets === undefined ? {} : { sets: read.sets, amount: read.amount };
-    const key = JSON.stringify([picked.publicId, read.sets ?? null, read.amount ?? null]);
+    const { sets, amount, unit } = read;
+    const values =
+      sets === undefined ? {} : { sets, amount, ...(unit === undefined ? {} : { unit }) };
+    // What is sent, not what is on screen: a unit picked with no distance changes nothing.
+    const key = JSON.stringify([picked.publicId, values]);
     const send = (clientId: string) => {
       sent.current = { key, clientId };
       return settle(
@@ -220,6 +241,67 @@ export function AddExtraSheets({
     if (wasAway) return onFailedAway(copy);
     setMessage(copy.message);
     setOfferReload(copy.reload);
+  }
+
+  /** An error's own line, and the hint, as a field is described by them. */
+  const described = (field: ExtraField) =>
+    errors[field] ? `${hintId} ${base}-${field}-error` : hintId;
+
+  function numberField(field: 'sets' | 'amount', width = 'w-32') {
+    const id = `${base}-${field}`;
+    return (
+      <div className="flex min-w-0 flex-col gap-1">
+        <FieldLabel htmlFor={id} optional>
+          {field === 'sets' ? EXTRA_COPY.sets : fields?.amountLabel}
+        </FieldLabel>
+        <input
+          ref={fieldRefs[field]}
+          id={id}
+          type="text"
+          inputMode={field === 'sets' || fields?.whole ? 'numeric' : 'decimal'}
+          autoComplete="off"
+          enterKeyHint="done"
+          className={cn(INPUT_CLASS, width)}
+          value={text[field]}
+          aria-invalid={errors[field] ? true : undefined}
+          aria-describedby={described(field)}
+          onChange={(event) => {
+            const value = event.target.value;
+            setText((was) => ({ ...was, [field]: value }));
+          }}
+        />
+      </div>
+    );
+  }
+
+  /** The workout editor's unit field, for a distance: nothing chosen until the person does. */
+  function unitField() {
+    const id = `${base}-unit`;
+    return (
+      <div className="flex min-w-0 flex-col gap-1">
+        <FieldLabel htmlFor={id}>{EXTRA_COPY.unit}</FieldLabel>
+        <select
+          ref={fieldRefs.unit}
+          id={id}
+          className={FIELD_CLASS}
+          value={text.unit}
+          aria-invalid={errors.unit ? true : undefined}
+          aria-describedby={described('unit')}
+          onChange={(event) => pickUnit(event.target.value as LengthUnit)}
+        >
+          {text.unit === '' ? (
+            <option value="" disabled>
+              {EXTRA_COPY.chooseUnit}
+            </option>
+          ) : null}
+          {LENGTH_UNITS.map((unit) => (
+            <option key={unit} value={unit}>
+              {UNIT_LABELS[unit]}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
   }
 
   const first = shownFields[0];
@@ -320,35 +402,20 @@ export function AddExtraSheets({
             {fields ? (
               <fieldset className="flex flex-col gap-3">
                 <legend className="mb-2 text-sm font-medium">{EXTRA_COPY.doneLegend}</legend>
-                <div className="flex flex-wrap gap-3">
-                  {shownFields.map((field) => {
-                    const id = `${base}-${field}`;
-                    const error = errors[field];
-                    return (
-                      <div key={field} className="flex flex-col gap-1">
-                        <FieldLabel htmlFor={id} optional>
-                          {field === 'sets' ? EXTRA_COPY.sets : fields.amountLabel}
-                        </FieldLabel>
-                        <input
-                          ref={fieldRefs[field]}
-                          id={id}
-                          type="text"
-                          inputMode={field === 'sets' || fields.whole ? 'numeric' : 'decimal'}
-                          autoComplete="off"
-                          enterKeyHint="done"
-                          className={cn(INPUT_CLASS, 'w-32')}
-                          value={text[field]}
-                          aria-invalid={error ? true : undefined}
-                          aria-describedby={error ? `${hintId} ${id}-error` : hintId}
-                          onChange={(event) => {
-                            const value = event.target.value;
-                            setText((was) => ({ ...was, [field]: value }));
-                          }}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
+                {fields.unit ? (
+                  <div className="@container flex flex-col gap-3">
+                    {numberField('sets')}
+                    <div className="grid grid-cols-2 gap-3 @max-3xs:grid-cols-1">
+                      {numberField('amount', 'w-full min-w-0')}
+                      {unitField()}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-3">
+                    {fields.sets ? numberField('sets') : null}
+                    {numberField('amount')}
+                  </div>
+                )}
                 {shownFields
                   .filter((field) => errors[field])
                   .map((field) => (
@@ -365,7 +432,7 @@ export function AddExtraSheets({
                 </p>
               </fieldset>
             ) : (
-              <p className="text-muted-foreground text-sm">{plainOnlyText(picked.trackingType)}</p>
+              <p className="text-muted-foreground text-sm">{EXTRA_COPY.checkOnly}</p>
             )}
             {offerReload ? (
               <Button

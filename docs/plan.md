@@ -2084,10 +2084,13 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/plans/beta1-g1-p2-move-day-sheet.md](./plans/beta1-g1-p2-move-day-sheet.md).
   P2b's plan (lane P: Move back, and the rows' "Moved" lines):
   [docs/plans/beta1-g1-p2b-move-back.md](./plans/beta1-g1-p2b-move-back.md).
+  P3's plan (a missed workout moves from today's page):
+  [docs/plans/beta1-g1-p3-missed-workout-sheet.md](./plans/beta1-g1-p3-missed-workout-sheet.md).
   Chunk 2w's plan (the contract owner's G1a writers, in thirteen PRs):
   [docs/plans/beta1-g1-chunk-2w-writers.md](./plans/beta1-g1-chunk-2w-writers.md).
   Its follow-up, the limit of 70 extras a day:
-  [docs/plans/beta1-g1-2w8-extras-limit.md](./plans/beta1-g1-2w8-extras-limit.md).
+  [docs/plans/beta1-g1-2w8-extras-limit.md](./plans/beta1-g1-2w8-extras-limit.md); and a distance's unit:
+  [docs/plans/beta1-g1-2w8-distance-unit.md](./plans/beta1-g1-2w8-distance-unit.md).
   Chunk 7's plan (the G1b migrations, in five PRs):
   [docs/plans/beta1-g1b-chunk-7-migrations.md](./plans/beta1-g1b-chunk-7-migrations.md).
   Chunk 8's plan (the movement library's half of the weight work, in six PRs):
@@ -2108,7 +2111,8 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [deleting, restoring and erasing](./plans/beta1-g2-s3a-delete-and-restore.md), then
   [History and what was forgotten](./plans/beta1-g2-s3b-history-and-old-days.md).
   [Chunk S4's plan](./plans/beta1-g2-s4-progress.md) (Progress and the export) and
-  [S5's](./plans/beta1-g2-s5-last-time.md) (Last time and the note).
+  [S5's](./plans/beta1-g2-s5-last-time.md) (Last time and the note). Before any of its migrations,
+  [CI runs the code in production against each one](./plans/beta1-g2-cd5-last-deploy-run.md) (CD5).
 
 <a id="invite-1"></a>
 

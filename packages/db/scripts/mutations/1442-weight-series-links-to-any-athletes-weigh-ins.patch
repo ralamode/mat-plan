@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/progress/weight-series.ts b/packages/db/src/queries/progress/weight-series.ts
+--- a/packages/db/src/queries/progress/weight-series.ts
++++ b/packages/db/src/queries/progress/weight-series.ts
+@@ -57,7 +57,7 @@
+     asked.success && asked.data >= OLDEST_DAY && asked.data <= today ? endOf(asked.data) : today;
+   const fromDay = addDays(toDay, 1 - length);
+ 
+-  const weighIns = () => and(eq(e.profileId, p.id), isShownWeighIn());
++  const weighIns = () => isShownWeighIn();
+   const [athlete] = await exec
+     .select({
+       id: p.id,

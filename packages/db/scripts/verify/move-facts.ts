@@ -6,6 +6,7 @@ import { eq, sql } from 'drizzle-orm';
 
 import { schema } from '../../src/client';
 import type { VerifyTx } from './harness';
+import { accepts, indexIsGone } from './last-deploy';
 
 /**
  * **A G1 world's moves and weekday periods as rows** (Beta 1 G1 chunk 2w, 2w5), for the day's proofs
@@ -29,7 +30,10 @@ export async function seedWeekdays(
   // An ended period beside an open one of the same weekday is legal once migration (h) replaces this
   // unique key with one that holds `effective_from`. Dropped here as (h) will; the proof rolls back.
   if (world.weekdays?.some((w) => w.to !== undefined)) {
-    await tx.execute(sql`drop index uq_program_assignment_weekdays_assignment_weekday`);
+    const oldKey = 'uq_program_assignment_weekdays_assignment_weekday';
+    if (!accepts('move-facts-drops-old-weekday-key', await indexIsGone(tx, oldKey))) {
+      await tx.execute(sql`drop index ${sql.identifier(oldKey)}`);
+    }
   }
   for (const [athlete, list] of Object.entries(world.assign)) {
     for (const [idx, a] of list.entries()) {

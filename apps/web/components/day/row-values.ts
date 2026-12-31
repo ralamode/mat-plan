@@ -20,6 +20,7 @@ import {
   type RowCopy,
   type RowValues,
   type Unit,
+  sameRowValues,
 } from '@mat-plan/shared';
 
 import { VALUE_JOINER } from '@/lib/constants';
@@ -230,14 +231,6 @@ export function sameText(a: RowText, b: RowText): boolean {
   return a.quantity === b.quantity && a.reps === b.reps;
 }
 
-/** Two rows hold the same numbers: `5` and `5.0` are one value. Order of quantities is ignored. */
-export function sameValues(a: RowValues, b: RowValues): boolean {
-  if (a.reps !== b.reps || a.quantities.length !== b.quantities.length) return false;
-  return a.quantities.every((q) =>
-    b.quantities.some((p) => p.slot === q.slot && p.unit === q.unit && p.value === q.value),
-  );
-}
-
 /**
  * The fields' text for a row's values: what an un-ticked row keeps in its fields.
  *
@@ -408,7 +401,7 @@ export function readAmend(
       : [...quantities, quantity];
   }
   const values: RowValues = reps === undefined ? { quantities } : { quantities, reps };
-  if (sameValues(values, logged) || !rowValuesSchema.safeParse(values).success) {
+  if (sameRowValues(values, logged) || !rowValuesSchema.safeParse(values).success) {
     return { send: null, kept };
   }
   // Checked by the amend writer's rule before it is sent, so the screen never sends what it refuses:

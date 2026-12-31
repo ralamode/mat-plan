@@ -29,7 +29,7 @@ type Row = Occurrence['rows'][number];
  * Which activity can earn a day (spec § Words): training, never a measurement or a routine. A
  * `Record`, so a new type does not compile until it is placed here.
  *
- * The spec names kinds of training, not these keys. `rice_bucket` and `brush_teeth` are a reading.
+ * The spec lists each key's value. Rice bucket and Brush teeth count (Delta 6, item 1).
  */
 export const QUALIFIES: Readonly<Record<ActivityTypeKey, boolean>> = {
   [ACTIVITY_TYPE_KEYS.weigh_in]: false,

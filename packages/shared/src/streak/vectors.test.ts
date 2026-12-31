@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dayFactsSchema } from './facts';
+import { type DayFacts, dayFactsSchema } from './facts';
 import { dayVerdictSchema } from './shapes';
 import vectors from './vectors.json';
 import {
@@ -16,7 +16,7 @@ import {
 } from './words';
 
 /**
- * **The form of the 38 expected streak results**, not the rule: nothing here judges a day. They were
+ * **The form of the 55 expected streak results**, not the rule: nothing here judges a day. They were
  * written from the spec's § Vectors before any `judgeDay` existed, and whoever builds it neither
  * writes nor approves them. S1's evaluator has to match them, so a change to a row is a change to the spec first.
  *
@@ -32,9 +32,9 @@ const byPolicy = vectors.flatMap(({ n, situation, facts, expected }) =>
 );
 
 describe('the vectors', () => {
-  it('are numbered 1 to 38, each its own situation, with both policies and nothing else', () => {
-    expect(vectors.map(({ n }) => n)).toEqual(Array.from({ length: 38 }, (_, i) => i + 1));
-    expect(new Set(vectors.map(({ situation }) => situation)).size).toBe(38);
+  it('are numbered 1 to 55, each its own situation, with both policies and nothing else', () => {
+    expect(vectors.map(({ n }) => n)).toEqual(Array.from({ length: 55 }, (_, i) => i + 1));
+    expect(new Set(vectors.map(({ situation }) => situation)).size).toBe(55);
     for (const row of vectors) {
       expect(Object.keys(row)).toEqual(['n', 'situation', 'facts', 'expected']);
       expect(Object.keys(row.expected), row.situation).toEqual([...STREAK_POLICIES]);
@@ -72,14 +72,25 @@ describe('the vectors', () => {
 
   it.each(byPolicy)('%s: work done in a workout is activity too', (_name, policy, facts) => {
     // `activity` is the one place "was there activity" is read from, so the two have to agree, down
-    // to the counting switch of the workouts worked in.
+    // to the counting switch of the workouts worked in. The facts don't hold the own switch of a workout
+    // standing in, so its work may say `false` under a counting original; under one that is off, it must.
     const { occurrences, activity } = dayFactsSchema.parse({ ...facts, policy });
-    const worked = occurrences.filter(({ rows, replacement }) => {
+    const anySet = (rows: DayFacts['occurrences'][number]['rows']) =>
+      rows.some((row) => row.setsConfirmed.length > 0);
+    // For each piece of work, the switches its activity may carry.
+    const worked = occurrences.flatMap(({ counts, rows, replacement }) => {
       if (replacement?.kind === STAND_IN_KIND.practice)
-        return replacement.state !== STAND_IN_PRACTICE_STATE.not_logged;
-      return [...rows, ...(replacement?.rows ?? [])].some((row) => row.setsConfirmed.length > 0);
+        return replacement.state === STAND_IN_PRACTICE_STATE.not_logged ? [] : [[counts]];
+      const pieces = anySet(rows) ? [[counts]] : [];
+      if (replacement && anySet(replacement.rows)) pieces.push(counts ? [true, false] : [false]);
+      return pieces;
     });
     const switches = activity.flatMap(({ workoutCounts }) => workoutCounts ?? []);
-    expect(new Set(switches)).toEqual(new Set(worked.map(({ counts }) => counts)));
+    // One switch per piece: every way to choose them, and the activity has to match one.
+    const choices = worked.reduce<boolean[][]>(
+      (sofar, allowed) => sofar.flatMap((chosen) => allowed.map((s) => [...chosen, s])),
+      [[]],
+    );
+    expect(choices.map((chosen) => new Set(chosen))).toContainEqual(new Set(switches));
   });
 });

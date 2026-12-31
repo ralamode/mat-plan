@@ -2,6 +2,7 @@ import {
   addDays,
   localWeekday,
   MAX_DAY_EXTRAS,
+  QUANTITY_DECIMALS,
   ROW_REFUSAL,
   type DayPlan,
   type RowRefusal,
@@ -10,6 +11,8 @@ import {
 import { daySaid, keptDaySaid, onDaySaid, onDayText, weekdayName } from '@/lib/date';
 import {
   ATHLETE_SWITCHER_LABEL,
+  MISSED_WORKOUT_BUTTON,
+  MISSED_WORKOUT_NAME,
   NOT_SAVED_RELOAD,
   PROGRAMS_LABEL,
   SAVE_FAILED,
@@ -103,6 +106,14 @@ export const DAY_COPY = {
     ready: 'Move day is ready. Tap Move day.',
     /** Said there too, when it could not load: the line beside the button is not shown. */
     failedAway: 'Move day couldn’t open. Tap Move day to try again.',
+  },
+  /** Today's "Move a missed workout…" (P3), over the same sheet: the same lines, in its own words. */
+  missedMove: {
+    open: MISSED_WORKOUT_BUTTON,
+    // Not a bare "Opening…": the button is its own label, with no card heading to say what opens.
+    opening: 'Opening missed workouts…',
+    ready: `The missed workouts list is ready. Tap ${MISSED_WORKOUT_NAME}.`,
+    failedAway: `The missed workouts list couldn’t open. Tap ${MISSED_WORKOUT_NAME} to try again.`,
   },
   /** The set table (13b): its column headers, and what an empty Previous says to a screen reader. */
   set: 'Set',
@@ -275,6 +286,8 @@ export const DAY_COPY = {
     notSaved: (was: string) => `${NOT_SAVED_LEAD} ${was}.`,
     failed: (still: string) => `Couldn’t save. Still ${still}.`,
     undoFailed: (still: string) => `Couldn’t undo. Still ${still}.`,
+    /** A Change or Undo from an out-of-date screen: not saved, and this is what is stored. */
+    stale: (now: string) => `Not saved. Another device changed this to ${now}.`,
     kept: {
       missing: (kept: string) => `Kept ${kept}: enter a number to change it.`,
       not_a_number: (kept: string) => `Kept ${kept}: numbers only.`,
@@ -488,8 +501,6 @@ export const EXTRA_COPY = {
   sub: (name: string, date: string) => `${name} · today, ${date}`,
   changeItem: 'Change item',
   checkOnly: 'Checked off in one tap: there is nothing to type.',
-  /** In place of the fields, for a distance whose item has no unit. */
-  distanceLater: 'This logs a plain ✓. A distance can’t be typed here yet.',
   /** After the hint, for a lift: the sheet has no weight field. */
   weightLater: 'Weight can’t be typed here yet. This logs sets and reps only.',
   /** On the opener and said, while the items load. */
@@ -506,13 +517,17 @@ export const EXTRA_COPY = {
   doneHint: 'Fill in both, or leave both empty to log a plain ✓.',
   /** A duration's or a count's one field: no sets, so nothing to pair it with. */
   oneHint: 'Leave it empty to log a plain ✓.',
+  /** A distance: one run needs no Sets, so an empty Sets is one set. */
+  distanceHint: 'Leave Distance empty to log a plain ✓. Leave Sets empty for one set.',
   lead: (name: string) => `Logged to today for ${name}. It changes no program.`,
   submit: 'Add to today',
   sets: 'Sets',
   reps: 'Reps',
   seconds: 'Seconds',
   minutes: 'Minutes',
-  distanceIn: (unit: string) => `Distance (${unit})`,
+  distance: 'Distance',
+  unit: 'Unit',
+  chooseUnit: 'Choose…',
   howMany: 'How many',
   added: (item: string, what: string) => `${item} added to today as an extra: ${what}.`,
   remove: 'Remove',
@@ -528,6 +543,10 @@ export const EXTRA_COPY = {
     seconds: 'Seconds: a number like 22.5.',
     minutes: 'Minutes: a number like 22.5.',
     distance: 'Distance: a number like 22.5.',
+    distanceEmpty: 'Distance: type a number, or clear Sets for a plain ✓.',
+    distanceDecimals: `Distance: at most ${QUANTITY_DECIMALS} decimal places, like 3.107.`,
+    distanceMost: (most: string) => `Distance: at most ${most}. Check the number and the unit.`,
+    unit: 'Unit: choose one, like Miles or Metres.',
     howMany: (max: number) => `How many: a whole number from 1 to ${max}.`,
   },
   /** `not_scheduled` on an extra: the athlete is no longer on a program today (K9). */
