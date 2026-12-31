@@ -105,6 +105,11 @@ export async function verifyAdmissionPurge(_ctx: VerifyContext): Promise<void> {
       2,
       'K13 purge: countOverdue counts only rows due for more than the grace: the operator’s at 40 days, the invite at 17',
     );
+    assert.equal(
+      await countOverdue(exec, { now, graceDays: 10 }),
+      0,
+      'K13 purge: one more day of grace and neither is overdue',
+    );
     assert.throws(
       () => isPurgeDue({ now, extraDays: -1 }),
       RangeError,
