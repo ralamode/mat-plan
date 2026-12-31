@@ -430,6 +430,12 @@ const STATES = {
   // Another phone (a second page) logs the set whose field has focus here: the exercise's name has
   // focus and its ring (day-page.md invariant 24). Interaction-only: it needs both pages.
   'day-set-elsewhere': null,
+  // Cancel held down on a Change that could not be saved, after another phone changed the set: the message
+  // and Cancel have not moved. Interaction-only; its failed save logs an error, so pass `--allow-console`.
+  'day-cancel-held': null,
+  // A Change from numbers another phone has replaced: not saved, and the line says what is stored.
+  // Interaction-only: it needs both pages.
+  'day-change-stale': null,
   // Beta 1 L7 (chunk 3a L1-5) — "+ Add set" pressed on the first set card: the added row, and
   // "Remove set n" in the button's place. Interaction-only: an added row is never stored.
   'day-remove-set': null,
@@ -442,6 +448,9 @@ const STATES = {
   // `sheet-` state, so a viewport shot); and the first extra removed, Undo as the list's last item.
   // Interaction-only: both exist only after taps on the preview's in-memory fake.
   'sheet-add-extra': null,
+  // The same sheet for an item measured by distance: a number and its unit, and the number alone, refused.
+  'sheet-add-distance': null,
+  'sheet-add-distance-no-unit': null,
   'day-extra-undo': null,
   // The limit of 70 extras a day, on the seeded athlete's Today: a full day (the line under "+ Add an
   // extra"); an Undo refused for want of room (seeded three past the limit, so the one each width removes
@@ -520,6 +529,12 @@ const STATES = {
   'move-day': null,
   // Beta 1 P2b — the program page's bar after a move: the line, and Move back (see INTERACTIONS).
   'move-back': null,
+  // Beta 1 chunk 2w 2w6 — a day card's Move day on the real page, from a look-ahead day (`?d=`): the
+  // sheet with a day picked, then the day's line with Move back (see INTERACTIONS).
+  'sheet-day-move': null,
+  'day-move-line': null,
+  // Beta 1 P3 — "Move a missed workout…" on today's page, its sheet with both picks made.
+  'sheet-missed-workout': null,
   // Beta 1 O-8 — the starter screen after a tap when the household already has a copy, on the
   // preview route (`fixture=starter-existed`): "Open your copy" in the button's place (see INTERACTIONS).
   'starter-have-copy': null,
@@ -583,6 +598,19 @@ type StateName = keyof typeof STATES;
  * them, so the capture performs the taps.
  * Runs per viewport against a fresh page → must be idempotent from a clean load.
  */
+/** Beta 1 chunk 2w 2w6 — the first card's Move day sheet, with the first day it offers picked. */
+const pickCardMove = async (page: Page): Promise<Locator> => {
+  const moveDay = page.getByRole('button', { name: /^Move day: / }).first();
+  // An earlier width may have moved the day's last movable card: use the next day then.
+  await page.getByRole('main').waitFor();
+  if ((await moveDay.count()) === 0) await page.getByRole('link', { name: /^Next day, / }).click();
+  await moveDay.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor();
+  await dialog.getByRole('group', { name: MOVE_SHEET_COPY.to }).getByRole('radio').first().check();
+  return dialog;
+};
+
 /**
  * PROF-1 a-1d — type a name the household already holds and submit, leaving the duplicate callout on
  * screen. One helper for all three duplicate states: they differ only in the name and the kind, and
@@ -750,6 +778,85 @@ async function setLoggedElsewhere(page: Page) {
   await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 }
 
+/** Set 1 of the first set card: its number, its ✓, and set 2's ✓. */
+function firstSet(page: Page) {
+  const card = setCards(page).first();
+  return {
+    card,
+    load: card.getByRole('textbox', { name: / set 1, in (?!reps$)/ }).first(),
+    tick: card.getByRole('button', { name: /^Log .* set 1$/ }),
+    nextTick: card.getByRole('button', { name: /^Log .* set 2$/ }),
+  };
+}
+
+/** Changes the logged set 1 by `by` on a second page of the same day, as another phone would. */
+async function changeFirstSetElsewhere(page: Page, by: number) {
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  const { card, load, tick } = firstSet(other);
+  await load.fill(String(Number(await load.inputValue()) + by));
+  await tick.click();
+  await card.getByText(/^Changed /).waitFor();
+  await other.close();
+}
+
+/** A Change saved from a page that still shows the numbers from before another phone's Change. */
+async function changeFromAnOldScreen(page: Page) {
+  const { card, load, tick } = firstSet(page);
+  await saveTick(page, tick);
+  const seen = Number(await load.inputValue());
+  await changeFirstSetElsewhere(page, 5);
+  await load.fill(String(seen + 10));
+  await tick.click();
+  await card.getByText(/^Not saved\. Another device changed this to /).waitFor();
+  await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+}
+
+/**
+ * Cancel pressed and not released while the page learns of another phone's Change. The page learns of
+ * it from the refresh after its own set 2, whose save is held until Cancel is down. Fails if Cancel or
+ * the message beside it moves. Retry-safe: it starts by un-ticking set 2.
+ */
+async function holdCancelWhileChangedElsewhere(page: Page) {
+  const { card, load, tick, nextTick } = firstSet(page);
+  await saveTick(page, tick);
+  await saveTick(page, nextTick, false);
+  let changeAction: string | undefined;
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/*', async (route) => {
+    const request = route.request();
+    const action = request.method() === 'POST' ? request.headers()['next-action'] : undefined;
+    if (action === undefined) return route.continue();
+    // The first save is set 1's Change: that action never gets through.
+    changeAction ??= action;
+    if (action === changeAction) return route.abort();
+    await gate;
+    return route.continue();
+  });
+  await load.fill(String(Number(await load.inputValue()) + 10));
+  await tick.click();
+  const failed = card.getByText(/^Couldn’t save\. Still /);
+  await failed.waitFor();
+  await changeFirstSetElsewhere(page, 5);
+  await nextTick.click();
+  await failed.waitFor();
+  await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const cancel = card.getByRole('button', { name: /^Cancel / });
+  const before = await cancel.boundingBox();
+  await cancel.hover();
+  await page.mouse.down();
+  release();
+  await page.waitForFunction(
+    (el) => el?.getAttribute('aria-pressed') === 'true' && !el.getAttribute('aria-busy'),
+    await nextTick.elementHandle(),
+  );
+  const after = await cancel.boundingBox();
+  if (!(await failed.isVisible()) || !before || !after || Math.abs(before.y - after.y) > 2) {
+    throw new Error('day-cancel-held: the line under the pressed Cancel moved');
+  }
+}
+
 /**
  * The first set card with a ✓ on the page (the previous day when today has none: Sunday). Every
  * set but the last is ticked and saved; the last one's Server Action POST is then held, never sent,
@@ -803,6 +910,19 @@ async function holdLastSetTick(page: Page, state = 'day-set-saving') {
   return last;
 }
 
+/** "Add an extra", its details open on an item measured by distance, 2.5 typed and no unit picked. */
+async function openDistanceExtra(page: Page) {
+  await page.getByRole('button', { name: EXTRA_COPY.add, exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: EXTRA_COPY.title });
+  await dialog.getByRole('searchbox').fill('Sprints');
+  await dialog
+    .getByRole('button', { name: /^Sprints\b/ })
+    .first()
+    .click();
+  await dialog.getByLabel(EXTRA_COPY.distance).fill('2.5');
+  return dialog;
+}
+
 const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = {
   'items-form': async (page) => {
     await openRename(page);
@@ -842,7 +962,10 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
         : route.continue(),
     );
     await page.getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM), exact: true }).click();
-    await page.getByText(RENAME_COPY.undoLost, { exact: true }).first().waitFor();
+    await page
+      .getByText(RENAME_COPY.undoLost(OWN_ITEM_FIXED, OWN_ITEM), { exact: true })
+      .first()
+      .waitFor();
     await page
       .getByRole('button', { name: RENAME_COPY.renameFor(OWN_ITEM_FIXED), exact: true })
       .click();
@@ -1010,6 +1133,24 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await page
       .getByRole('button', { name: new RegExp(`^${MOVE_BACK_COPY.moveBack} to`) })
       .waitFor();
+  },
+  /** Beta 1 chunk 2w 2w6 — from `/p/<seed-id>?d=<a look-ahead day>`: the first card's sheet, a day picked. */
+  'sheet-day-move': async (page) => {
+    await pickCardMove(page);
+  },
+  /** The same, sent: the day's line, with Move back. Each width moves the next card left on the day. */
+  'day-move-line': async (page) => {
+    const dialog = await pickCardMove(page);
+    await dialog.getByRole('button', { name: /^Move to/ }).click();
+    await page.getByRole('button', { name: /^Move back to / }).waitFor();
+  },
+  /** Beta 1 P3 — from `/p/<seed-id>`: what was missed, the first picked, and a day. */
+  'sheet-missed-workout': async (page) => {
+    await page.getByRole('button', { name: DAY_COPY.missedMove.open, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    for (const group of [MOVE_SHEET_COPY.missedWhich, MOVE_SHEET_COPY.to])
+      await dialog.getByRole('group', { name: group }).getByRole('radio').first().check();
   },
   /** Beta 1 O-8 — from `/design/program?screen=starter&fixture=starter-existed`: tap the copy button. */
   'starter-have-copy': async (page) => {
@@ -1278,6 +1419,8 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     );
   },
   'day-set-elsewhere': setLoggedElsewhere,
+  'day-cancel-held': holdCancelWhileChangedElsewhere,
+  'day-change-stale': changeFromAnOldScreen,
   'day-remove-set': async (page) => {
     const addSet = page.getByRole('button', { name: /^Add set to / }).first();
     if ((await addSet.count()) === 0) {
@@ -1322,6 +1465,15 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await dialog.getByRole('searchbox').fill(item);
     await dialog.getByRole('button', { name: item }).first().click();
     await dialog.getByRole('heading', { level: 3, name: item }).waitFor();
+  },
+  'sheet-add-distance': async (page) => {
+    const dialog = await openDistanceExtra(page);
+    await dialog.getByLabel(EXTRA_COPY.unit, { exact: true }).selectOption('mi');
+  },
+  'sheet-add-distance-no-unit': async (page) => {
+    const dialog = await openDistanceExtra(page);
+    await dialog.getByRole('button', { name: EXTRA_COPY.submit, exact: true }).click();
+    await dialog.getByText(EXTRA_COPY.err.unit, { exact: true }).first().waitFor();
   },
   'day-extra-undo': async (page) => {
     const extras = page.getByRole('region', { name: EXTRA_COPY.heading });

@@ -11,6 +11,7 @@ import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm'
 import { schema } from '../client';
 import { clearEventOn, hiddenAtText, ownedOnDay, tokenTextOf } from '../queries/clear-events';
 import { extraOf, roomForExtras } from '../queries/day/extras';
+import { keptDaysOverSql } from '../queries/records-kept';
 import type { HouseholdScope } from '../scope';
 import {
   BODYWEIGHT_DAY_UNIQUE_INDEX,
@@ -18,7 +19,7 @@ import {
   PRACTICE_DAY_UNIQUE_INDEX,
 } from '../schema';
 import { bodyweightSlot } from './bodyweight';
-import { setLocalLockTimeout, type Executor } from './executor';
+import { rowsOf, setLocalLockTimeout, type Executor } from './executor';
 import { isLiveProfile, lockProfileExclusive } from './ownership';
 import { isUniqueViolationOn } from './unique-violation';
 
@@ -36,8 +37,8 @@ import { isUniqueViolationOn } from './unique-violation';
  * [delete-and-restore.md](../../../../docs/features/delete-and-restore.md) invariant 1.
  *
  * A hide is a tombstone, not a deletion: the row stays, keeps its `client_id` (non-partial since B0)
- * and is restorable **indefinitely** — nothing purges a hidden row, and `PRIV-3`, which owns the
- * purge, has no plan yet.
+ * and is restorable for 30 days (`queries/records-kept.ts`). Nothing erases it yet: the purge is S3's
+ * R6 and R8.
  *
  * ## The event token is TEXT, and never a `Date`
  *
@@ -289,8 +290,8 @@ export type RestoreItemResult = {
  *
  * 1. Lock the item (`FOR UPDATE`), scoped to the owned profile and the day.
  * 2. If the item is already live, answer `ok` — a replay.
- * 3. If it is not hidden under **this** token, classify it (`changed` / `not_found`) and **never
- *    touch the holder**. This ordering is the decision: touching the holder first and then
+ * 3. If its 30 days are over, or it is not hidden under **this** token, classify it (`expired` /
+ *    `changed` / `not_found`) and **never touch the holder**. This ordering is the decision: touching the holder first and then
  *    discovering the item moved would hide a live weigh-in for nothing.
  * 4. Only then, for a bodyweight item whose slot is taken: either refuse with `slot_taken`, or — if
  *    `keepInsteadOf` names that holder — hide the holder.
@@ -459,7 +460,7 @@ function isRestoreSlotConflict(error: unknown): boolean {
 /**
  * A refusal, thrown so the item's savepoint rolls back, then unwrapped by the loop.
  *
- * ⚠️ It is NOT an error condition — `slot_taken`, `changed` and `not_found` are answers the caller
+ * ⚠️ It is NOT an error condition — `slot_taken`, `changed`, `expired` and `not_found` are answers the caller
  * renders. The throw is purely the mechanism that discards the item's partial work; anything that is
  * not an `ItemRefused` is a real failure and keeps propagating.
  */
@@ -492,6 +493,7 @@ async function restoreOne(
       metricKey: schema.entries.metricKey,
       deletedAt: schema.entries.deletedAt,
       hiddenAt: hiddenAtText,
+      over: keptDaysOverSql(schema.entries.deletedAt),
     })
     .from(schema.entries)
     .innerJoin(schema.profiles, eq(schema.entries.profileId, schema.profiles.id))
@@ -499,13 +501,25 @@ async function restoreOne(
     .for('update', { of: schema.entries })
     .limit(1);
 
-  // Not an owned entry of this athlete on this day — one answer for foreign, stale and wrong-day.
-  if (!item) return answer(RESTORE_REASON.not_found);
+  // Not an owned entry of this athlete on this day — one answer for foreign, stale, wrong-day and
+  // already erased. The token's own day decides which (ADR 0008, Amendment 3, point 2), and nothing
+  // about the id does, so the answer never says whether the id exists somewhere else.
+  if (!item) {
+    const [token] = rowsOf<{ over: boolean }>(
+      await exec.execute(
+        sql`select ${keptDaysOverSql(sql`${args.hiddenAt}::timestamptz`)} as over`,
+      ),
+    );
+    return answer(token!.over ? RESTORE_REASON.expired : RESTORE_REASON.not_found);
+  }
 
   // 2 · Already live. A replay: one effect, identical response.
   if (item.deletedAt === null) return answer(RESTORE_REASON.ok);
 
-  // 3 · Hidden, but under a different event. Something happened between the read and the tap, so the
+  // 3 · Its 30 days are over, judged by the delete it is under NOW: so a newer delete that has itself
+  //     run out answers `expired`, not `changed`, and the purge cannot change an answer.
+  if (item.over) return answer(RESTORE_REASON.expired);
+  //     Hidden, but under a different event. Something happened between the read and the tap, so the
   //     holder is NOT touched.
   if (item.hiddenAt !== args.hiddenAt) return answer(RESTORE_REASON.changed);
 
@@ -557,13 +571,23 @@ async function restoreOne(
   //     `41-token-through-date.patch` mutates — the proof that the comparison is TEXT lives on it.
   //     `UNHIDE`: the reason goes with `deleted_at`, so a re-tick after a clear (11b's `retickRow`
   //     restores through here) never trips the live-row CHECK (B2-0).
+  //
+  //     🔴 **The end is tested again here, and that one IS live.** Step 1 can read the clock before its
+  //     lock waits, so a restore held past midnight would come back a day late. Nothing else can make
+  //     this statement miss, so zero rows is `expired`; the refusal rolls a swap's hide back with it.
   const restored = await exec
     .update(schema.entries)
     .set(UNHIDE)
-    .where(and(eq(schema.entries.id, item.id), hiddenUnder(args.hiddenAt)))
+    .where(
+      and(
+        eq(schema.entries.id, item.id),
+        hiddenUnder(args.hiddenAt),
+        sql`not ${keptDaysOverSql(schema.entries.deletedAt)}`,
+      ),
+    )
     .returning({ id: schema.entries.id });
 
-  if (restored.length !== 1) return answer(RESTORE_REASON.changed);
+  if (restored.length !== 1) return answer(RESTORE_REASON.expired);
   return answer(RESTORE_REASON.ok);
 }
 

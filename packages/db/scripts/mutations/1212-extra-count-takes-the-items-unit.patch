@@ -1,0 +1,21 @@
+diff --git a/packages/db/src/writers/day/extras.ts b/packages/db/src/writers/day/extras.ts
+--- a/packages/db/src/writers/day/extras.ts
++++ b/packages/db/src/writers/day/extras.ts
+@@ -126,6 +126,7 @@
+         id: schema.movements.id,
+         name: schema.movements.name,
+         trackingType: schema.movements.trackingType,
++        unit: schema.movements.unitDefault,
+       })
+       .from(schema.movements)
+       .where(and(eq(schema.movements.publicId, input.itemPublicId), movementIsAvailableTo(scope)))
+@@ -136,6 +137,9 @@
+ 
+     // 5 — the amount, by the item's type.
+     const rows = extraSetRows(trackingType, input);
++    if (trackingType === 'count' && item.unit !== null) {
++      for (const q of rows?.[0].quantities ?? []) q.unit = item.unit as typeof q.unit;
++    }
+     if (!rows) refuse(ROW_REFUSAL.bad_value);
+ 
+     // 6 — on a program that day.

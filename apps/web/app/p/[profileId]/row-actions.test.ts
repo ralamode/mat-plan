@@ -126,6 +126,7 @@ const amendInput = () => ({
   profilePublicId: PROFILE_ID,
   entryPublicId: ENTRY_ID,
   values: { reps: 6, quantities: [] },
+  seenValues: { reps: 8, quantities: [] },
 });
 
 const addExtraInput = () => ({
@@ -136,6 +137,8 @@ const addExtraInput = () => ({
   sets: 3,
   amount: 10,
 });
+const distanceInput = () => ({ ...addExtraInput(), sets: 1, amount: 2, unit: 'mi' });
+const NO_NUMBERS = { sets: undefined, amount: undefined };
 // Remove and its Undo send the same four fields (`removeExtraSchema`, `restoreExtraSchema`).
 const extraIdInput = () => ({
   ...untickInput(),
@@ -326,6 +329,10 @@ describe('the row actions (FAM-1 12b)', () => {
       'a Change with a negative number',
       () => amendRowAction({ ...amendInput(), values: { reps: -1, quantities: [] } }),
     ],
+    [
+      'a Change whose shown numbers are not a row’s',
+      () => amendRowAction({ ...amendInput(), seenValues: { reps: -1, quantities: [] } }),
+    ],
     ['a Change with no values', () => amendRowAction({ ...amendInput(), values: undefined })],
     ['not an object at all', () => logRowAction('a string')],
   ])('%s is bad_value, and nothing is read or written', async (_label, call) => {
@@ -486,6 +493,7 @@ describe('the row actions (FAM-1 12b)', () => {
 describe('the extras actions (Beta 1 K9)', () => {
   const EXTRAS = [
     ['add', addExtraAction, addDayExtra, addExtraInput, EXTRA],
+    ['add a distance', addExtraAction, addDayExtra, distanceInput, { ...EXTRA, unit: 'mi' }],
     ['remove', removeExtraAction, removeDayExtra, extraIdInput, { ...EXTRA, hiddenAt: HIDDEN_AT }],
     ['restore', restoreExtraAction, restoreDayExtra, extraIdInput, EXTRA],
   ] as const;
@@ -494,6 +502,9 @@ describe('the extras actions (Beta 1 K9)', () => {
     ['sets with no amount', () => addExtraAction({ ...addExtraInput(), amount: undefined })],
     ['an amount with no sets', () => addExtraAction({ ...addExtraInput(), sets: undefined })],
     ['an amount of 0', () => addExtraAction({ ...addExtraInput(), amount: 0 })],
+    ['a unit with no amount', () => addExtraAction({ ...distanceInput(), ...NO_NUMBERS })],
+    ['a weight unit', () => addExtraAction({ ...distanceInput(), unit: 'lb' })],
+    ['a unit the app does not have', () => addExtraAction({ ...distanceInput(), unit: 'km' })],
     ['no client id', () => addExtraAction({ ...addExtraInput(), clientId: undefined })],
     ['a day that is not a day', () => addExtraAction({ ...addExtraInput(), day: '2031-13-40' })],
     ['a remove with no client id', () => removeExtraAction(untickInput())],

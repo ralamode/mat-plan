@@ -165,8 +165,10 @@ import {
   rivalBeforeUpdate,
   asOwner,
   rolledBack,
+  tokenDaysAgo,
   type VerifyContext,
 } from './verify/harness';
+import { finishLastDeploy } from './verify/last-deploy';
 import { legacyStrengthFixture } from './verify/legacy-strength-fixture';
 
 /**
@@ -185,9 +187,12 @@ function isFixtureLibraryRow(m: {
 import { ADVISORY_LOCK } from '../src/writers/locks';
 import { migratePglite } from './verify/pglite';
 import { verifyExtrasOnAClearedDay } from './verify/extras';
+import { verifyRecordsKept } from './verify/records-kept';
 import { verifyHouseholdRename } from './verify/household';
 import { verifyMovementRename } from './verify/movement-rename';
+import { verifyMoveWorkout } from './verify/move-workout';
 import { verifyStarter } from './verify/starter';
+import { verifyProgress } from './verify/progress';
 import { verifyProgram } from './verify/program';
 import { verifySchema } from './verify/schema';
 import { verifySetup } from './verify/setup';
@@ -8628,9 +8633,10 @@ console.log(
   // mapped through a JS `Date` loses nothing and mutation 41 stayed green. `db:verify` runs on
   // PGlite, so the trap this guards cannot be reproduced from the clock at all — the plan's own test
   // plan says to set the fixture's `deleted_at` to six fractional digits, and this is why.
+  const plantedToken = tokenDaysAgo(1, '12:00:00.123456');
   await db
     .update(schema.entries)
-    .set({ deletedAt: sql`timestamptz '2026-08-05 12:00:00.123456+00'` })
+    .set({ deletedAt: sql`${plantedToken}::timestamptz` })
     .where(sql`${schema.entries.publicId} = any(${uuidArrayOf([M1, M2, M3])})`);
   const [microToken] = await db
     .select({
@@ -8640,7 +8646,7 @@ console.log(
     .where(eq(schema.entries.publicId, M1));
   assert.equal(
     microToken.t,
-    '2026-08-05T12:00:00.123456Z',
+    plantedToken,
     'V1-9b B1-1b: the read emits all six fractional digits (a truncating format would pass every ' +
       'other assertion here)',
   );
@@ -9281,6 +9287,8 @@ await verifyAdmissionPurge(verifyContext);
 await verifyAdmitCorrection(verifyContext);
 // Beta 1 G1b chunk 8 (8.5, MOV-1): renaming an item a group made. LAST.
 await verifyMovementRename();
+// Beta 1 G1 chunk 2w (2w6): moving a workout, the ✓ that follows it, the 48-hour purge.
+await verifyMoveWorkout();
 // Beta 1 G1 chunk 2w (2w10, K11): copying the starter.
 await verifyStarter();
 
@@ -9316,4 +9324,12 @@ await verifyHouseholdRename();
 // Beta 1 G1 chunk 2w (2w8): extras and Clear this day, after Restore all's own proofs (B2-0). LAST.
 await verifyExtrasOnAClearedDay();
 
+// Beta 1 G2, S3 R2: "30 days" and `expired`, after every restore proof above.
+await verifyRecordsKept();
+
+// Beta 1 gate 2, S4: what the Progress page reads, after every proof that writes entries.
+await verifyProgress();
+
+// Only under `--last-deploy` can this fail: a declared key that is gone, or an entry that matched nothing.
+await finishLastDeploy(db);
 console.log('✓ verify passed');

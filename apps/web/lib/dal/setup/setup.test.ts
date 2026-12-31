@@ -165,6 +165,30 @@ describe('getSetupEligibility — Clerk not answering', () => {
     }
   });
 
+  it.each([
+    [5_000, 0],
+    [4_999, 1],
+  ])('a client that is ready at %i ms leads to %i reads of the user', async (ms, reads) => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      let ready: () => void = () => {};
+      const late = new Promise<{ users: { getUser: typeof clerk.getUser } }>(
+        (resolve) => (ready = () => resolve({ users: { getUser: clerk.getUser } })),
+      );
+      clerk.clerkClient.mockReturnValueOnce(late);
+      const asked = ask();
+      await vi.advanceTimersByTimeAsync(ms);
+      ready();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(clerk.getUser).toHaveBeenCalledTimes(reads);
+      expect(asked.answer).toEqual({ eligible: reads === 1 });
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
   it('an answer in time leaves no timer running', async () => {
     expect(await getSetupEligibility()).toEqual({ eligible: true });
     expect(vi.getTimerCount()).toBe(0);

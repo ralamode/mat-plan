@@ -7,38 +7,22 @@ import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
 
 import { PROGRAM_COPY } from './day-copy';
+import { loadOnce, whenIdle } from './load-on-demand';
 import { PROGRAM_ORDER_SHEET_ID } from './program-order-id';
 
 type OrderDialog = (typeof import('./program-order-dialog'))['ProgramOrderDialog'];
 type Reorder = NonNullable<DayActions['reorderPrograms']>;
 
-/** Where `requestIdleCallback` is missing (Safari), the prefetch waits this long after mount. */
-const IDLE_FALLBACK_MS = 1000;
-
-/** One load per document, shared by the prefetch and the tap. A failure clears it, so a tap retries. */
-let loading: Promise<OrderDialog> | null = null;
-/** The loaded dialog, read synchronously so a tap after a prefetch opens in the same frame. */
-let loaded: OrderDialog | null = null;
-
+/** The dialog's chunk (15c follow-up). */
+const orderDialog = loadOnce<OrderDialog>(() =>
+  import('./program-order-dialog').then((module) => module.ProgramOrderDialog),
+);
 /**
- * Loads the dialog's chunk (15c follow-up). Exported for the tests, which load it up front so a
- * tap opens synchronously, as it does in the browser once the idle prefetch has run.
+ * Exported for the tests, which load it up front so a tap opens synchronously, as it does in the
+ * browser once the idle prefetch has run.
  */
-export function loadProgramOrderDialog(): Promise<OrderDialog> {
-  loading ??= import('./program-order-dialog').then(
-    (module) => (loaded = module.ProgramOrderDialog),
-    (error: unknown) => {
-      loading = null;
-      throw error;
-    },
-  );
-  return loading;
-}
-
-/** A prefetch that fails says nothing: the tap that needs the dialog tries again and reports. */
-function prefetch() {
-  loadProgramOrderDialog().catch(() => {});
-}
+export const loadProgramOrderDialog = orderDialog.get;
+const { prefetch } = orderDialog;
 
 /**
  * The Program order button (FAM-1 step 13d), the client half of `ProgramLine`: the line renders on
@@ -100,12 +84,7 @@ export function ProgramOrderButton({
 
   useEffect(() => {
     if (!canOrder) return;
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(prefetch);
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = window.setTimeout(prefetch, IDLE_FALLBACK_MS);
-    return () => window.clearTimeout(id);
+    return whenIdle(prefetch);
   }, [canOrder]);
 
   function show(dialog: OrderDialog) {
@@ -116,6 +95,7 @@ export function ProgramOrderButton({
 
   async function openDialog() {
     if (Dialog) return setOpen(true);
+    const loaded = orderDialog.now();
     if (loaded) return show(loaded);
     setLoadingChunk(true);
     try {

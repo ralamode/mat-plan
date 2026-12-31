@@ -5,6 +5,7 @@ import {
   SEED_PROFILE_2_NAME,
   SEED_PROFILE_NAME,
   SURE_GRACE_MS,
+  SLOT_LABEL_MAX,
 } from '@mat-plan/shared';
 import { familyProgram } from '@mat-plan/shared/program/fixtures';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -344,8 +345,7 @@ test('the Put-on dialog asking for days meets the a11y bar at 360px (Beta 1 spec
 test('Move a day meets the a11y bar at 360px: its rows and its sheet (Beta 1 spec P2)', async ({
   page,
 }) => {
-  // The preview route: its fake carries moveWorkout, so "Move a day" shows there and not yet on a
-  // real page. An open sheet is a state no fixture loads, so the preview walk does not see it.
+  // The preview route: a fixture's days are fixed, a real page's are not. An open sheet is a state no fixture loads, so the preview walk does not see it.
   const fixture = 'occurrences-two-programs';
   const view = PREVIEW_PROGRAM_VIEWS[fixture];
   const [athlete] = view.athletes;
@@ -1097,32 +1097,37 @@ test('when two start together, the shared-targets line is in view with Start at 
   await expect(dialog.getByText(sameTargetsText(name))).toBeInViewport();
 });
 
-test('opening a label in the week keeps its workout under the thumb when the one above closes', async ({
-  page,
-}) => {
-  const fixture = 'athlete-weekdays';
-  await page.setViewportSize(NARROW_VIEWPORT);
-  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
-  // An iPhone's Safari has no scroll anchoring to hide the jump, so neither does this.
-  await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' });
-  const week = page.getByRole('region', { name: BUILDER_COPY.week, exact: true });
-  const texts = week.getByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) });
-  const above = texts.first();
-  const tapped = texts.nth(5);
-  const fieldUnder = (text: Locator) => text.locator('xpath=ancestor::li').getByRole('textbox');
-  await expect(async () => {
-    await above.click();
-    await expect(fieldUnder(above)).toBeVisible({ timeout: 500 });
-  }).toPass({ timeout: 10_000 });
+for (const typed of [false, true])
+  test(`opening a label in the week keeps its workout under the thumb when the one above ${typed ? 'is saved' : 'closes'}`, async ({
+    page,
+  }) => {
+    const fixture = 'athlete-weekdays';
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+    // An iPhone's Safari has no scroll anchoring to hide the jump, so neither does this.
+    await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' });
+    const week = page.getByRole('region', { name: BUILDER_COPY.week, exact: true });
+    const texts = week.getByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) });
+    const above = texts.first();
+    const tapped = texts.nth(5);
+    const fieldUnder = (text: Locator) => text.locator('xpath=ancestor::li').getByRole('textbox');
+    await expect(async () => {
+      await above.click();
+      await expect(fieldUnder(above)).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 10_000 });
+    // At the cap, so the label it leaves behind wraps and changes the height of the row above.
+    const label = 'long label '.repeat(SLOT_LABEL_MAX).slice(0, SLOT_LABEL_MAX).trim();
+    if (typed) await fieldUnder(above).fill(label);
 
-  // Past the double-tap guard: this is a separate tap.
-  await page.waitForTimeout(DOUBLE_TAP_MS);
-  // High on the screen, so focusing the field under it needs no scroll of the browser's own.
-  await tapped.evaluate((node) => window.scrollBy(0, node.getBoundingClientRect().top - 150));
-  const before = (await tapped.boundingBox())!;
-  const point = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
-  await page.mouse.click(point.x, point.y);
-  await expect(fieldUnder(above)).toHaveCount(0);
-  await expect(fieldUnder(tapped)).toBeVisible();
-  expect((await tapped.boundingBox())!.y, 'the tapped text stays put').toBeCloseTo(before.y, 0);
-});
+    // Past the double-tap guard: this is a separate tap.
+    await page.waitForTimeout(DOUBLE_TAP_MS);
+    // High on the screen, so focusing the field under it needs no scroll of the browser's own.
+    await tapped.evaluate((node) => window.scrollBy(0, node.getBoundingClientRect().top - 150));
+    const before = (await tapped.boundingBox())!;
+    const point = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+    await page.mouse.click(point.x, point.y);
+    await expect(fieldUnder(above)).toHaveCount(0);
+    await expect(fieldUnder(tapped)).toBeVisible();
+    if (typed) await expect(above).toContainText(label);
+    expect((await tapped.boundingBox())!.y, 'the tapped text stays put').toBeCloseTo(before.y, 0);
+  });

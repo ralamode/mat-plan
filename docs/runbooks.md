@@ -384,6 +384,28 @@ starts, so no gate can watch pooled traffic pick it up ([plan](./plans/scale-3-s
       pooled string uses the same role as the migrator, so the default reaches the app.
 - [x] Step 2: `0` backends started before 22:59:40Z, so every live backend is bounded.
 
+## Before a migration merges
+
+**When:** every PR that adds a file under `packages/db/migrations/`. Its `migrate-upgrade` check ran the base's code on the new
+schema ([plan](./plans/beta1-g2-cd5-last-deploy-run.md)), which says something about production only if production runs that code.
+
+1. The commit CI tested: in the PR's last `migrate-upgrade` run, the line `last-deploy: code of <sha> on <migration>`.
+2. The commit production serves: Vercel → the project → **Production Deployment** → its source commit.
+3. **The same:** merge. **Production is behind:** promote `main`'s latest deployment first. **Production is ahead:** merge `main` into the
+   PR and wait for a new run.
+
+**`main` can't be promoted, because it is the broken build, and this migration is part of the fix:** test the commit production
+serves by hand, from the PR's checkout, then put the result on the PR:
+
+```bash
+git worktree add --detach .claude/worktrees/served <served-sha> && (cd .claude/worktrees/served && pnpm install --frozen-lockfile)
+# starts and deletes its own Postgres; an exported Neon string is not used
+pnpm --filter web db:concurrency:local --last-deploy "$PWD/.claude/worktrees/served"
+git worktree remove .claude/worktrees/served
+```
+
+It needs a served commit that has `packages/db/scripts/verify/last-deploy.ts`.
+
 ## A pending migration wedges prod and the seed with it
 
 **When:** a `migrate.yml` run failed and left a migration **pending**. Promoted to its own heading at
@@ -1282,8 +1304,8 @@ a legacy seed `public_id`, never by slug, with their equipment and muscle rows. 
 already seeded stay. The dry run always exits 0 and prints every count: the three to delete, the
 references from each table that points at `movements` (read from the catalog, hidden rows included),
 and a `would refuse --apply: …` line when `--apply` would refuse. `--apply` refuses while any reference
-is non-zero, on a foreign key into `movements` it cannot count or that does not abort a delete, and
-when `M`, `E` or `U` differs from what it finds under its lock: each rolls back and deletes nothing.
+is non-zero, on a foreign key into `movements` it cannot count or that does not abort a delete (but for the one from a kept copy of a day,
+`KEPT_DAY_KEY`, whose rows it counts), and when `M`, `E` or `U` differs from what it finds under its lock: each rolls back and deletes nothing.
 **First read the report's "NOT curated" count** (`movements-ownership-2026-10-11`, the `global rows:`
 line): those rows go too when nothing references them, and one may hold a name a household typed
 before `TEN-2b` (`data-inventory.md` §5). The three numbers are a restatement of the current counts,
@@ -1691,14 +1713,27 @@ production's was at the cut, and nothing has migrated since. Check it after the 
 
 🔴 **Before re-enabling the app, re-apply every removal made after the cut.** A restore brings back
 any household, athlete, program or item removed after the branch was cut, which a family was told
-had gone. List the ledger entries whose apply date is after the cut, and read each one's target line
+had gone, and gives an adult removed from a group their access again. List the ledger entries whose apply date, or any `cleared:` date, is **on or after the cut's date**, because a date alone cannot
+order a same-day entry (compare both in UTC; where an entry's timezone is not clear, take the day before the
+cut too), **and every `member` entry still `pending`, dated or not**. Read each one's target line
 (§ "The deletion ledger" → "How an entry is written"): a `removed`, `renamed` or `reversing` target
 is run again from its dry run (a `reversing` one fails closed: a restore never read back is undone,
 and can be restored again); a `reversed` one is skipped; a `pending` one with an apply date (an
 `unknown` outcome) is decided with the maintainer. `erase-household` re-applies a household,
 `erase-athlete` an athlete and `remove-programs` a program; a workout or a typed item is re-applied
-by its hand procedure ("Remove one program, workout or typed item on request"). A fresh-start erasure's entry predates the target line; its retention has passed, so it is deleted, not backfilled. If any entry after the cut cannot be
+by its hand procedure ("Remove one program, workout or typed item on request"). **A `member` line is
+re-applied by `remove-member --replay`** (`MEMBER-1` PR 2, not built yet: until it is, no such line is
+written). One still `pending` is an `unknown` outcome whether or not it has an apply date, because it is
+written just before the apply. **Always run a `removed` `member` line through
+`--replay`**, even when its dry run shows the membership hidden or not there: an invite that adult used may
+be open again. Any other entry needs nothing more only when its dry run, with the ids checked against the
+ledger, says `NOT FOUND` (for an athlete, with `elsewhere: no`; `elsewhere: yes` goes to the maintainer) and
+it has no `cleared:` date on or after the cut's date. A fresh-start erasure's entry predates the target line; its retention has passed, so it is deleted, not backfilled. If any entry after the cut cannot be
 re-applied, **stop**: leave the app disabled and decide with the maintainer.
+
+⚠️ **A restore also brings back the reason of a workout move put back after the cut** (Move back erases
+it, and no ledger entry records that). Nothing re-applies it: tell the households that moving the workout
+back again erases the reason again.
 
 🔴 **After the fresh start's step 7, never restore to a point before its step 3** (§ "The fresh start").
 
@@ -1738,7 +1773,9 @@ when the held branch is deleted, so a restore, and its bind, are finished inside
 `target:` line must be `reversing`, its entry must carry a `source:` line naming the branch read,
 and no other `target:` line may name anything the household holds (a `removed`, `renamed` or
 `pending` athlete, program, workout or item refuses: that request is finished or withdrawn by its
-own procedure first, or the household is not restored).
+own procedure first, or the household is not restored). A `member` line naming a membership never
+stops it, because this restore copies none; one naming anything it does bring back refuses ("How an
+entry is written").
 
 ### The sitting
 
@@ -2242,7 +2279,8 @@ an export, since 2026-11-19). An adult who is not an owner may ask for the full 
 data, at the address their sign-in account uses; an under-18 athlete's copy goes only to an owner's channel.
 
 ⚠️ **That export is a partial copy** — no readiness colours, no "how it felt" notes (check-ins are in
-it since FAM-1 14b), no per-athlete prescribed targets
+it since FAM-1 14b), no per-athlete prescribed targets, no workout moves (`workout_moves` has no
+`deleted_at`: copy every row, superseded ones included)
 ([data-inventory.md](./privacy/data-inventory.md) §6). The notice promises a full copy on request, so
 **ask whether they want one**, and if they do, produce it by hand **before step 4**, **including
 hidden rows** (`deleted_at IS NOT NULL`: a cleared weigh-in is one, and it is in no export). An
@@ -2852,8 +2890,8 @@ household, and this repo is public and permanent.
 | Request date                     | The clock for the 7-day window                                                                             |
 | Household `public_id`            | The target, never a name                                                                                   |
 | **Requester's address (step 0)** | The owner's sign-in address that confirmed it: the only channel a restore uses; removed as Retention says. |
-| Requester (step 0)               | `owner` or `maintainer`; never a name: only that requester may ask for it back                             |
-| Grain                            | `household`; the athlete and item sections write their own                                                 |
+| Requester (step 0)               | `owner` or `maintainer`; never a name: only that requester may ask for it back. A `member` entry: below    |
+| Grain                            | `household`; the athlete and item sections write their own, and `member` is below                          |
 | Sign-in accounts (step 0b)       | The last dry run's `PERSONAL` block, ids with both marks: step 6's list                                    |
 | Apply date                       | What `OPS-3` replays against                                                                               |
 | Outcome (step 4)                 | `committed`; `unknown`, then 4b; or `cancelled after the (d) repoint`                                      |
@@ -2891,8 +2929,8 @@ item's) is written this way:
 - **Fields are `Name: value` lines**, one per line, named as the grain's table names them.
 - **Exactly one target line per entry, at the start of its line:**
   `target: <grain> <public_id> <state>`, nothing before it and nothing after the state. `<grain>` is
-  `household`, `athlete`, `program`, `workout` or `item` (a household-typed movement). The
-  `public_id` is the one the entry is about, as the dry run printed it: **canonical**, lower case and
+  `household`, `athlete`, `program`, `workout`, `item` (a household-typed movement) or `member` (an
+  adult's membership of a group). The `public_id` is the one the entry is about, as the dry run printed it: **canonical**, lower case and
   dashed. The reader refuses any UUID-shaped token that is not, wherever it is in the file. The
   requesting household, kept copies and program answers are ordinary fields, never a second target.
 - **No other line starts with the word `target` or `source`**, except the `Target host` field and
@@ -2910,11 +2948,23 @@ item's) is written this way:
 
 A cancelled or withdrawn request's entry is deleted when its grain says so; one that is kept for
 its restore branch (`cancelled after the (d) repoint`) stays `pending`, since nothing it names was
-removed. A `pending` or `renamed` line naming something in the household refuses the restore, for
+removed. A `pending` or `renamed` line naming something in the household (a membership apart) refuses the restore, for
 as long as it lasts. No edit to that line may clear it (the reader also refuses `reversed` on a non-household line): the request is finished or withdrawn by its own
 procedure first, or the household is not restored. `reversing` and `reversed` are never written on
-an athlete, program, workout or item line.
+an athlete, program, workout, item or member line.
 
+- **A `member` entry** records that an adult was removed from a group, so that a restore of the whole
+  database can take their access away again ([plan](./plans/member-1-remove-an-adult.md) → D6). ⚠️ **None
+  is written until `remove-member` exists** (`MEMBER-1` PR 2). It holds the request date, the
+  household's `public_id`, `Requester:` (`owner` for another admin of the group, `self` for the adult
+  who is leaving, or `maintainer`), the apply date (UTC), and `target: member <public_id> <state>`, the
+  membership's own id. From `MEMBER-1` PR 4 it also lists the deletion requests the removal cancelled,
+  each deleted from the entry once everyone is told. **Never an address, an account id or a name.** Its state is
+  `pending`, written with the apply date just before the apply, then `removed` once a dry run shows the
+  adult is out; never `renamed`, which the reader does not refuse here. It does not stop the
+  restore of one household, which copies no membership. A `member` line holding the id of something that
+  restore does bring back (the household, an athlete, a program) was written at the wrong grain, and
+  refuses.
 - **`source:` lines** are written only at a restore sitting (`OPS-3`), on the household's own entry:
   `source: <endpoint label>`, the `ep-…` endpoint id alone (the held branch's host name is written nowhere), read from the held branch's own console page once compute is
   attached, never with `-pooler`, one line per branch the restore reads (a child cut for
@@ -2976,9 +3026,16 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
   2026-12-11)_. **A household request cancelled before anything was
   written** (in the 7-day pause, before the (d) repoint) has its entry deleted then; a `cancelled
 after the (d) repoint` entry is deleted 6 hours after its restore branch's recorded expiry (7 days after the last repoint pair's `COMMIT`).
+  **A `member` entry** is deleted 7 days and 6 hours after its apply like the rest, and at once if the
+  removal is undone (a replay would otherwise remove that adult again), or if the apply refused or never
+  ran and a dry run shows the adult is still in (never on a database restored since the entry was written, or
+  while the outcome is `unknown`: that goes to the maintainer). **Delete the emails about the removal by hand**, sent,
+  received and in the trash: with the entry, or at once if the request is refused or withdrawn. ⚠️ By
+  hand: nothing enforces it.
   Keep only a dateless count if you want to know how many deletions have been run.
 - Disclosed in [notice.md](./privacy/notice.md) → "Deleting your data" and listed in
-  [data-inventory.md](./privacy/data-inventory.md) §8. It is not a secret kept from the household; it
+  [data-inventory.md](./privacy/data-inventory.md) §8 (a `member` entry
+  has its own row in the notice's "How long we keep it"). It is not a secret kept from the household; it
   is a record held briefly on their behalf.
 
 ---

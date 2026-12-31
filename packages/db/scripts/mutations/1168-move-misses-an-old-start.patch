@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/program/schedule-facts.ts b/packages/db/src/queries/program/schedule-facts.ts
+--- a/packages/db/src/queries/program/schedule-facts.ts
++++ b/packages/db/src/queries/program/schedule-facts.ts
+@@ -194,7 +194,7 @@
+         programRow(),
+         isNotNull(e.movementId),
+         or(isNull(e.deletedAt), and(isNull(e.hideReason), isNull(s.deletedAt))),
+-        or(inReach, ofTheMoved),
++        inReach,
+       ),
+     );
+ 

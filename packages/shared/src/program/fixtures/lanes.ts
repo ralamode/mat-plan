@@ -47,7 +47,15 @@ export const LANE_BLOCKS = {
   'contract-runner': { mutations: [[720, 729]], ordinals: [[19000, 19999]], athletes: [[15, 19]] },
   /** Lane L (the day page) runs two seats, each with its own block. */
   'lane-l-seat-2': { mutations: [[730, 734]], ordinals: [[20500, 20999]], athletes: [[25, 29]] },
-  'lane-l-seat-1': { mutations: [[735, 739]], ordinals: [[20000, 20499]], athletes: [[20, 24]] },
+  'lane-l-seat-1': {
+    mutations: [
+      [735, 739],
+      // 1220–1229: board, 2026-12-29
+      [1220, 1229],
+    ],
+    ordinals: [[20000, 20499]],
+    athletes: [[20, 24]],
+  },
   /** Lane P (the program pages). */
   'lane-p': { mutations: [[740, 749]], ordinals: [[21000, 21999]], athletes: [[30, 39]] },
   /** Lane O (onboarding). */
@@ -88,16 +96,25 @@ export const LANE_BLOCKS = {
   'tech-debt': { mutations: [[670, 679]] },
   'tech-debt-2': { mutations: [[680, 689]] },
   'tech-debt-3': { mutations: [[690, 699]] },
-  /** Extras are saved (Beta 1 G1 chunk 2w, 2w8). 1070–1079 and 1120–1129: board, 2026-12-27. */
+  /** Extras are saved (Beta 1 G1 chunk 2w, 2w8). 1070–1079 and 1120–1129: board, 2026-12-27.
+   *  1210–1219: board, 2026-12-29. */
   'feat-2w8-extras': {
     mutations: [
       [1070, 1079],
       [1120, 1129],
+      [1210, 1219],
     ],
   },
   /** Chunk 2w 2w10, copying the starter. */
   // 1080–1089: board, 2026-12-27
   'feat-2w10-starter': { mutations: [[1080, 1089]] },
+  /** The Progress page's reads (Beta 1 gate 2, S4). 1280–1289 and 1440–1449: board, 2026-12-30. */
+  'g2-progress': {
+    mutations: [
+      [1280, 1289],
+      [1440, 1449],
+    ],
+  },
   /** The operator Admit screen's admit core (`docs/plans/beta1-admit-screen.md`, PR 1). */
   'feat-admit-core': {
     mutations: [
@@ -118,6 +135,16 @@ export const LANE_BLOCKS = {
   'feat-2w7-amended': { mutations: [[1130, 1139]] },
   /** JOIN-1 (a second adult joins a group). 1230–1239: board, 2026-12-30. */
   'join-plan': { mutations: [[1230, 1239]] },
+  /** Beta 1 chunk 2w 2w6 (Move day). */
+  'feat-2w6-move-day': {
+    mutations: [
+      // 1160–1169: board, 2026-12-28
+      [1160, 1169],
+    ],
+  },
+  // 1290–1299: board, 2026-12-30
+  /** Beta 1 G2, S3: History, corrections, delete and restore. */
+  'g2-history': { mutations: [[1290, 1299]] },
 } as const satisfies Record<string, LaneBlock>;
 
 export type Lane = keyof typeof LANE_BLOCKS;

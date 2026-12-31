@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/progress/movements-logged.ts b/packages/db/src/queries/progress/movements-logged.ts
+--- a/packages/db/src/queries/progress/movements-logged.ts
++++ b/packages/db/src/queries/progress/movements-logged.ts
+@@ -79,7 +79,7 @@ export async function movementsLogged(
+     })
+     .from(e)
+     .innerJoin(es, isShownSet())
+-    .innerJoin(m, and(eq(m.id, e.movementId), movementIsReadableBy(args.scope)))
++    .innerJoin(m, eq(m.id, e.movementId))
+     .where(isShownEntry(athlete.id))
+     .groupBy(m.id);
+ 

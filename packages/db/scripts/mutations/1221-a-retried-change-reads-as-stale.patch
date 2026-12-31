@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/day/amend-row.ts b/packages/db/src/writers/day/amend-row.ts
+index e686d29c2..2d096d7cf 100644
+--- a/packages/db/src/writers/day/amend-row.ts
++++ b/packages/db/src/writers/day/amend-row.ts
+@@ -111,7 +111,7 @@ export async function amendRow(
+     //      two Changes in flight the second reads the first's numbers here. Numbers already stored are
+     //      a retry whose answer was lost, and are accepted as ever.
+     const { seenValues } = input;
+-    if (seenValues && !sameRowValues(seenValues, logged) && !sameRowValues(values, logged)) {
++    if (seenValues && !sameRowValues(seenValues, logged)) {
+       return { ok: true, entryPublicId: input.entryPublicId, values: logged, applied: false };
+     }
+ 
