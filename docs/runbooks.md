@@ -4699,14 +4699,15 @@ no longer takes an address (load it, never submit). Record both, dated, here.
 ## Purge expired admissions (BETA1-G1 K13)
 
 The rule: an unused admission is deleted at a weekly clean-up, by hand, once 30 days have passed
-since it expired (notice, inventory §8). It is the `admit` correction's `--purge`, with § "Admit a
+since it expired (notice, inventory §8), or 7 days for an invite to join a group (`JOIN-1`). It is the `admit` correction's `--purge`, with § "Admit a
 family"'s prerequisites (no address). A used admission is never due: it goes with its household.
 
 ```bash
 DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit --purge --show-due-addresses
-#   → "N unused admission(s) are due (expired more than 30 days); …"
+#   → "N unused admission(s) are due: A admitted by the operator (expired more than 30 days) and
+#      I group invite(s) (more than 7 days); …"
 #   → "as of 2026-12-21T15:04:05.123Z: set PURGE_AS_OF to this instant for --apply"
-#   → the due addresses, between "----- due addresses: begin -----" and "… end -----"
+#   → the operator's due addresses, never an invite's, between "----- due addresses: begin -----" and "… end -----"
 ```
 
 `--show-due-addresses` prints only to an interactive terminal outside CI (a pipe or CI refuses), and

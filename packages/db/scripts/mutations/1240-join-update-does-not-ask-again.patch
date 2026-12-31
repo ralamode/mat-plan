@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/setup/join-household.ts b/packages/db/src/writers/setup/join-household.ts
+index a7197b8..23f24ba 100644
+--- a/packages/db/src/writers/setup/join-household.ts
++++ b/packages/db/src/writers/setup/join-household.ts
+@@ -232,7 +232,6 @@ async function consumeInvite(
+       and(
+         eq(schema.admissions.publicId, caller.inviteId),
+         eq(schema.admissions.householdId, householdId),
+-        isUsableJoinAdmission(email),
+       ),
+     )
+     .returning({ householdId: schema.admissions.householdId });

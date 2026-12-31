@@ -36,30 +36,30 @@ import { inFlight, type RaceCase, type Session, waitUntilBlocked } from './harne
 
 const NAME = 'The Race Family';
 
-type Adult = { readonly clerkUserId: string; readonly email: string };
+export type Adult = { readonly clerkUserId: string; readonly email: string };
 type Submit = { readonly adult: Adult; readonly clientId: string };
 
 /** A fresh adult: a Clerk-shaped id and a lower-case address the email CHECK accepts. */
-function newAdult(): Adult {
+export function newAdult(): Adult {
   const tag = randomBytes(6).toString('hex');
   return { clerkUserId: `user_race${tag}`, email: `race-${tag}@example.test` };
 }
 
 /** A live create admission for `adult`, committed before the race starts. */
-async function admit(on: Session, adult: Adult): Promise<void> {
+export async function admit(on: Session, adult: Adult): Promise<void> {
   await on.db
     .insert(schema.admissions)
     .values({ email: adult.email, expiresAt: sql`now() + interval '7 days'` });
 }
 
-async function householdCount(on: Session): Promise<number> {
+export async function householdCount(on: Session): Promise<number> {
   const { rows } = await on.client.query<{ n: number }>(
     'SELECT count(*)::int AS n FROM households',
   );
   return rows[0]!.n;
 }
 
-async function membershipCount(on: Session, adult: Adult): Promise<number> {
+export async function membershipCount(on: Session, adult: Adult): Promise<number> {
   const rows = await on.db
     .select({ id: schema.householdMembers.id })
     .from(schema.householdMembers)

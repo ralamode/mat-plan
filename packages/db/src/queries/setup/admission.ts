@@ -1,7 +1,10 @@
-import { and, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
+
+import { HOUSEHOLD_ROLE } from '@mat-plan/shared';
 
 import { schema } from '../../client';
 import type { Executor } from '../../writers/executor';
+import { isLiveMembership } from '../household-membership';
 
 /**
  * **Who may set up a household: the one eligibility predicate** (Beta 1 G1, chunk 2w plan D8; spec
@@ -17,6 +20,9 @@ import type { Executor } from '../../writers/executor';
  * `UPDATE` (`writers/setup/setup-household.ts`, 2w1) and the admit correction's standing check (2w2)
  * all reach it through this module, so a screen can never offer setup to someone the writer then
  * refuses, or the reverse.
+ *
+ * A join admission, an invite, has its own predicate, {@link isUsableJoinAdmission} (`JOIN-1`), written
+ * once for the same reason.
  *
  * **Every email is compared through {@link normalizeAdmissionEmail}**, which every exported function
  * here applies itself, so no caller can compare a raw address by mistake.
@@ -116,4 +122,78 @@ export async function createAdmissionStandingAndEnd(
   return row.eligible
     ? { standing: 'eligible', expiresAt: row.expiresAt }
     : { standing: 'expired' };
+}
+
+/** An unused invite (a JOIN admission) for `email`, live or ended. A used row holds no email. */
+export function unusedJoinAdmissionFor(email: string): SQL {
+  return and(
+    eq(schema.admissions.email, normalizeAdmissionEmail(email)),
+    isNull(schema.admissions.usedAt),
+    sql`${schema.admissions.householdId} IS NOT NULL`,
+  )!;
+}
+
+/**
+ * **THE predicate for an invite: `email` may use it now** (`JOIN-1`, `docs/plans/beta1-join.md` J2).
+ * Unused, for this address, not yet ended, and sent by an adult who is still a live owner of a live
+ * household, the one the invite is for. So removing an admin, or deleting the group, ends the invites
+ * they sent. A `WHERE` fragment over `admissions`, for the list a screen shows
+ * ({@link usableInvitesFor}) and for the join's conditional `UPDATE`
+ * (`writers/setup/join-household.ts`).
+ *
+ * 🔴 **`clock_timestamp()`, never `now()`.** `now()` is when the transaction began, so a join that
+ * began before the invite ended, and reads it after, would still succeed (mutation 1241).
+ */
+export function isUsableJoinAdmission(email: string): SQL {
+  return and(
+    unusedJoinAdmissionFor(email),
+    gt(schema.admissions.expiresAt, sql`clock_timestamp()`),
+    sql`EXISTS (SELECT 1 FROM ${schema.householdMembers}
+      JOIN ${schema.households} ON ${schema.households.id} = ${schema.householdMembers.householdId}
+      WHERE ${and(
+        eq(schema.householdMembers.id, schema.admissions.invitedByMemberId),
+        eq(schema.householdMembers.householdId, schema.admissions.householdId),
+        eq(schema.householdMembers.role, HOUSEHOLD_ROLE.owner),
+        isLiveMembership(),
+      )})`,
+  )!;
+}
+
+/** An invite its addressee may use now. `senderClerkUserId` is for reading the sender's address. */
+export type UsableInvite = {
+  readonly publicId: string;
+  readonly groupName: string;
+  readonly senderClerkUserId: string;
+  readonly expiresAt: Date;
+};
+
+/**
+ * The invites this verified primary email may use now, soonest to end first (J6). `null` (no verified
+ * primary) reads nothing.
+ *
+ * ⚠️ `senderClerkUserId` stays on the server: the DAL reads the sender's verified primary address from
+ * Clerk with it, and only that address reaches the invited adult (J1).
+ */
+export async function usableInvitesFor(
+  exec: Executor,
+  verifiedPrimaryEmail: string | null,
+): Promise<UsableInvite[]> {
+  if (verifiedPrimaryEmail === null) return [];
+  const rows = await exec
+    .select({
+      publicId: schema.admissions.publicId,
+      groupName: schema.households.name,
+      senderClerkUserId: schema.householdMembers.clerkUserId,
+      expiresAt: schema.admissions.expiresAt,
+    })
+    .from(schema.admissions)
+    .innerJoin(schema.households, eq(schema.households.id, schema.admissions.householdId))
+    .innerJoin(
+      schema.householdMembers,
+      eq(schema.householdMembers.id, schema.admissions.invitedByMemberId),
+    )
+    .where(isUsableJoinAdmission(verifiedPrimaryEmail))
+    .orderBy(asc(schema.admissions.expiresAt), asc(schema.admissions.id));
+  // An invite is made with its public id (J1); the database holds it to that from JOIN-1 PR 1b.
+  return rows.map((row) => ({ ...row, publicId: row.publicId! }));
 }

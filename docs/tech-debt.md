@@ -15,6 +15,29 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### Three things a join does under a race have no test of their own (added 2026-12-30, `JOIN-1` PR 2's review)
+
+- **What & why it's debt:** `scripts/concurrency/join.ts` cancels an invite with SQL of its own, so no
+  race runs the real `declineInvite` against `joinHousehold`. No case makes two joins on different
+  invites collide on one `clientId`, so dropping `ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX` from
+  `LOST_RACE_INDEXES` in `join-household.ts` would pass every gate. And an invite that runs out while
+  another transaction holds its row, then lets go without changing it, can still be used, up to
+  `LOCK_TIMEOUT` (5 seconds) late.
+- **Impact:** none today: nothing calls either write. `JOIN-1`'s PR 3 rewrites the decline, and a version
+  that read first and updated second would give a used invite a new id, so its replay would be lost.
+- **Proposed fix:** in PR 3, race a decline against a join both ways, race two joins with one `clientId`
+  (with a mutation patch), and lock the admission row before the conditional update.
+- **Severity:** medium until PR 3, then nil.
+
+### Setting up a group throws for an adult whose only group is in its deletion pause (added 2026-12-30, `JOIN-1` PR 2's review)
+
+- **What & why it's debt:** `setupHousehold` asks for a membership in a live group, but the unique index
+  counts one in a soft-deleted group too. An adult with such a membership and a create admission hits the
+  index, and no answer fits, so the error is thrown. A join answers `in_another_group` in that case.
+- **Impact:** none today: nothing soft-deletes a group. `DEL-1` will.
+- **Proposed fix:** give setup an answer for it in `DEL-1`, with a proof in `scripts/verify/setup.ts`.
+- **Severity:** low.
+
 ### A migration that drops a foreign key can't pass the check on the code in production (added 2026-12-29, that check's review)
 
 - **What & why it's debt:** the check is red when a foreign key the old code declares is gone

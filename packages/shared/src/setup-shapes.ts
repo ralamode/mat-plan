@@ -62,12 +62,16 @@ export function isSetupRefusal(reason: string): reason is SetupRefusal {
  * the new one. The writer answers it directly, before it reads any admission, so it is a word about
  * the page and says nothing about the caller. It is therefore public and never a `SETUP_REFUSALS`
  * word. A missing or unlisted version never gets this far: the schema refuses it (`invalid`).
+ * **`in_another_group`: only a join answers it** (`joinHouseholdSchema`; `docs/plans/beta1-join.md` J2),
+ * to an adult whose login still belongs to a group other than the invite's, a deleted one included. It
+ * is about the caller's own login and says nothing about the invite. Setup never sends it.
  */
 export const SETUP_PUBLIC_REFUSALS = [
   'not_linked',
   'invalid',
   'not_found',
   'statement_outdated',
+  'in_another_group',
   'retry',
 ] as const;
 export type SetupPublicRefusal = (typeof SETUP_PUBLIC_REFUSALS)[number];

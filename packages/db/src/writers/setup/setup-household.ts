@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 
 import {
   type AudienceStatementVersion,
@@ -57,7 +57,8 @@ type Caller = { clerkUserId: string; clientId: string };
  * 1. **The replay** (spec § Replay contract, RG10): a CONSUMED admission (`used_at` set) recorded
  *    under this `clientId` whose household is **among** the caller's live memberships (`ID-1` keeps a
  *    second membership open) → `{ ok: true, existed: false }`, the identical first answer. Another
- *    household's use of the id is not a replay (mutation 939).
+ *    household's use of the id is not a replay (mutation 939), and neither is a join's: a used invite
+ *    keeps its `public_id`, and only `join-household.ts` answers for it (mutation 1247).
  * 2. **A member** (any live membership) → `{ ok: true, existed: true }`.
  *
  * Otherwise `null`: the caller may be an adult setup is for, and the DAL reads Clerk next.
@@ -290,6 +291,7 @@ function replayOf(clerkUserId: string, clientId: string): SQL {
     where ${and(
       eq(schema.admissions.usedClientId, clientId),
       isNotNull(schema.admissions.usedAt),
+      isNull(schema.admissions.publicId),
       eq(schema.householdMembers.clerkUserId, clerkUserId),
       isLiveMembership(),
     )}`;
@@ -305,8 +307,11 @@ function membershipOf(clerkUserId: string): SQL {
     where ${and(eq(schema.householdMembers.clerkUserId, clerkUserId), isLiveMembership())}`;
 }
 
-/** Whether any admission recorded this `clientId` (the replay, checked first, was not the caller's). */
-async function clientIdSpent(exec: Executor, clientId: string): Promise<boolean> {
+/**
+ * Whether any admission recorded this `clientId` (the replay, checked first, was not the caller's). For
+ * this writer and the join's.
+ */
+export async function clientIdSpent(exec: Executor, clientId: string): Promise<boolean> {
   const rows = await exec
     .select({ id: schema.admissions.id })
     .from(schema.admissions)

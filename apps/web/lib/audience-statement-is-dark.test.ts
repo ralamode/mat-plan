@@ -103,7 +103,8 @@ describe("the adult's 13+ statement has one writer and no reader", () => {
     expect(declared).toHaveLength(1);
   });
 
-  it("only setup records a tick (`kind: 'ticked'`)", () => {
+  // JOIN-1 PR 2: a join records the tick its adult made, as setup does.
+  it("only setup and a join record a tick (`kind: 'ticked'`)", () => {
     const TICKED = /\bkind:\s*'ticked'/;
     const namers = sources.filter((f) => codeMentions(join(REPO, f), TICKED)).sort();
     expect(
@@ -112,6 +113,7 @@ describe("the adult's 13+ statement has one writer and no reader", () => {
     ).toEqual([
       'packages/db/scripts/verify/setup.ts',
       WRITER,
+      'packages/db/src/writers/setup/join-household.ts',
       'packages/db/src/writers/setup/setup-household.ts',
     ]);
   });

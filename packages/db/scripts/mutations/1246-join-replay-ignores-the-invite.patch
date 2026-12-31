@@ -1,0 +1,18 @@
+diff --git a/packages/db/src/writers/setup/join-household.ts b/packages/db/src/writers/setup/join-household.ts
+index a7197b8..04b27df 100644
+--- a/packages/db/src/writers/setup/join-household.ts
++++ b/packages/db/src/writers/setup/join-household.ts
+@@ -83,8 +83,11 @@ export async function joinAnswerWithoutClerk(
+     where ${mine}`;
+   const [known] = (
+     (await exec.execute(sql`
+-      select exists(${invitesHousehold}
+-               and ${eq(schema.admissions.usedClientId, caller.clientId)}) as replay,
++      select exists(select 1 from ${schema.admissions}
++               where ${eq(schema.admissions.usedClientId, caller.clientId)}
++                 and exists(select 1 from ${schema.householdMembers}
++                   where ${schema.householdMembers.householdId} = ${schema.admissions.householdId}
++                     and ${eq(schema.householdMembers.clerkUserId, caller.clerkUserId)})) as replay,
+              exists(${invitesHousehold}) as here,
+              exists(select 1 from ${schema.householdMembers}
+                where ${eq(schema.householdMembers.clerkUserId, caller.clerkUserId)}

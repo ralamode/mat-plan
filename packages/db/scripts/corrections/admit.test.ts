@@ -660,7 +660,9 @@ describe('--purge (K13’s weekly run)', () => {
     const dry = await runAdmit(
       deps({ apply: false, port: throwingPort, flags: [ADMIT_FLAG.purge] }),
     );
-    expect(dry.filter(isNote)[0]!.note).toMatch(/^2 unused admission/);
+    expect(dry.filter(isNote)[0]!.note).toMatch(
+      /^2 unused admission\(s\) are due: 1 admitted by the operator .* and 1 group invite/,
+    );
     expect(printed).toEqual([]);
 
     const show = {
@@ -674,10 +676,13 @@ describe('--purge (K13’s weekly run)', () => {
     ).toContain('interactive terminal');
     expect(printed).toEqual([]);
 
+    const DUE_TOO = 'due-too@example.test';
+    await admission(DUE_TOO, -33);
     await runAdmit(deps({ ...show, isTTY: true, env: { targetUrl: LOCAL_URL } }));
     expect(printed[0]).toBe(DUE_ADDRESSES_BEGIN);
     expect(printed.at(-1)).toBe(DUE_ADDRESSES_END);
-    expect(printed.slice(1, -1).sort()).toEqual([BESIDE, DUE]);
+    // BESIDE is a due invite: counted above, its address never printed (JOIN-1, J4).
+    expect(printed.slice(1, -1).sort()).toEqual([DUE_TOO, DUE]);
   });
 
   it('V3: the dry run prints its instant, and --apply deletes only what was due then', async () => {

@@ -201,7 +201,7 @@ export type SetupHousehold = z.infer<typeof setupHouseholdSchema>;
  * | The caller holds only a join admission         | `{ ok: false, reason: 'not_linked' }`; nothing is written (RG48)    |
  * | A `clientId` another household's setup used    | By the caller's own state: a member `existed: true`; no usable admission `not_linked`; a valid create admission `not_found`. Nothing is written. _(Chunk 0 plan § Amendment, 2026-12-03; K13 carries it since the spec's § Delta 6)_ |
  * | A listed 13+ statement that is not the current one, and neither a retry nor a member | `{ ok: false, reason: 'statement_outdated' }`, whatever the caller's admission; nothing is written |
- * | Reserved, not built at G1: a join admission is used | `{ ok: true, existed: false, joined: true }`                   |
+ * | An invite is used, by `joinHouseholdSchema`'s write and never by setup | `{ ok: true, existed: false, joined: true }` |
  *
  * **At G1, `existed: true` means only one thing: a member called again with another `clientId`,**
  * and nothing was made. `existed: false` is the first setup that made the household, and a retry
@@ -209,12 +209,10 @@ export type SetupHousehold = z.infer<typeof setupHouseholdSchema>;
  * retry never turns into `existed: true`; a schema cannot hold that order, the writer does
  * (`./owed.test.ts`).
  *
- * **`joined` is reserved** (§ Delta 4): an optional boolean that no G1 writer sets, so a later join
- * parses without a break; a client that does not know it ignores it (ADR 0010 §2). ⚠️ The spec's
- * reserved row answers a join `existed: false`, so **a client that routes on `existed` alone would
- * treat a joiner as a new household** (lane O's setup screen does, by design, at G1). Whichever PR
- * builds the join (`INVITE-1`, G2) changes that routing or that row; it is recorded in the chunk 0
- * plan's § Amendment (2026-12-03). A failure's
+ * **`joined` is the join's alone** (§ Delta 4; `JOIN-1`): `joinHousehold` answers it, and setup never
+ * does. ⚠️ A join answers `existed: false` too, so **a client that routes on `existed` alone would
+ * treat a joiner as a new household.** The setup screen may, because it never sends a join; the join
+ * screen (`docs/plans/beta1-join.md` PR 4) reads `joined`. A failure's
  * word is a public one (`SETUP_PUBLIC_REFUSALS`); the writer's own is mapped by `publicSetupRefusal`.
  */
 export const setupResultSchema = z.discriminatedUnion('ok', [
@@ -222,6 +220,30 @@ export const setupResultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(false), reason: z.enum(SETUP_PUBLIC_REFUSALS) }),
 ]);
 export type SetupResult = z.infer<typeof setupResultSchema>;
+
+/**
+ * **Join the group an invite is for** (`JOIN-1`; plan `docs/plans/beta1-join.md` J2). Answered in
+ * setup's words, `setupResultSchema`. `inviteId` is the invite's public id, which alone opens nothing:
+ * the server also matches the adult's verified primary email. `clientId` is one attempt, recorded as
+ * the invite's `used_client_id`, so a retry with both ids answers the identical first result.
+ * `audienceStatement` is the ticked version, as at setup.
+ *
+ * **Strict: an extra key is refused, never dropped.** The group comes from the invite and the address
+ * from Clerk, so a request that names either is not one this app's page sent.
+ */
+export const joinHouseholdSchema = z.strictObject({
+  clientId: lowerCaseUuidSchema,
+  inviteId: lowerCaseUuidSchema,
+  audienceStatement: z.enum(AUDIENCE_STATEMENT_VERSIONS),
+});
+export type JoinHousehold = z.infer<typeof joinHouseholdSchema>;
+
+/**
+ * **Decline an invite** (`JOIN-1`, J2). No `clientId`: declining again finds nothing to end and answers
+ * the same success (ADR 0010 §5, recognised by state). Strict, as {@link joinHouseholdSchema}.
+ */
+export const declineInviteSchema = z.strictObject({ inviteId: lowerCaseUuidSchema });
+export type DeclineInvite = z.infer<typeof declineInviteSchema>;
 
 /**
  * **Rename the caller's own group** (`GROUP-1` PR 1; plan `docs/plans/beta1-group-rename.md`

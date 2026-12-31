@@ -69,6 +69,28 @@ lane-o-onboarding-and-ops:
 > (the setup screen binds a login, as AUTH-1 does). `IMPORT-1` and `MCP-1` come after Beta 1.
 > Streaks (`MOT-1`) are gate 2, and read this spec's move facts._
 
+## Delta 2026-12-30 (12) — an invited adult joins a group
+
+**Source.** [`JOIN-1`'s plan](../plans/beta1-join.md) (J2, J4, J6), whose PR 2 builds the write § Delta 4
+reserved. "§ Delta 12" is this block; each changed body line is marked ⚠️ _Changed 2026-12-30, see § Delta 12._
+
+_Roadmap alignment (2026-12-30): advances `JOIN-1`. A second membership for one login stays `ID-1`'s
+(keep-open item 3): the join refuses it._
+
+- **K13's reserved row is built,** by a write of its own, `joinHousehold`, never by setup. It answers in
+  setup's result, with `joined: true`. RG48 stands: setup still answers `not_linked` to an adult who
+  holds only a join admission.
+- **A replay is found by both ids:** the invite's own and the `clientId`. A used row that has an invite's
+  id was a join, so setup's replay skips it, and neither write answers for the other.
+- **One new public word, `in_another_group`:** the caller's login belongs to a group other than the
+  invite's, a deleted one included. Every other invite that can't be used answers `not_linked`, whatever
+  the reason. Setup never sends the new word.
+- **What a join-only adult may be shown (changes § Delta 4):** the group's name and the sender's address,
+  to the invite's own verified address only, and no athlete, count or other member. No screen shows them yet.
+- **An unused join admission is purged 7 days after it expires,** not 30. A create's 30 days are unchanged.
+
+**Unchanged:** the admission is the gate, one household per person, and every other row of K13's table.
+
 ## Delta 2026-12-24 (11) — G1b's weight rules: what an untouched weight stores, the far-weight mark, and Remove with its Undo
 
 **Source.** § Delta 7 left these rules to "G1b's Delta" (its decisions 1 and 3), and the plans for
@@ -1534,7 +1556,7 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
   | Two concurrent submits                                                                 | One household. Each answers by the rows above once the first has committed, so the same `clientId` gets the identical result and another gets `existed: true`                       |
   | The caller holds only a join admission (§ Delta 4)                                     | "Not linked yet" (`not_linked`), and nothing is written (RG48)                                                                                                                      |
   | A `clientId` another household's setup used, from a non-member with a create admission | `not_found`; nothing written, the admission still unused (ADR 0010 §6). The screen never resends that `clientId` ⚠️ _Changed 2026-12-09, see § Delta 6._                            |
-  | **Reserved, not built at G1:** a join admission is used, once in-app invites exist     | `{ ok: true, existed: false, joined: true }`: one membership, as a member (⚠️ _Changed 2026-12-16, see § Delta 9:_ as an owner), in the admission's household. No household is made |
+  | A join admission is used, by `joinHousehold` (⚠️ _Changed 2026-12-30, see § Delta 12_) | `{ ok: true, existed: false, joined: true }`: one membership, as a member (⚠️ _Changed 2026-12-16, see § Delta 9:_ as an owner), in the admission's household. No household is made |
 
   The same-id check runs first, so a retry never turns into `existed: true`. That, and "one household per person", are G1
   rules and not the model: `ID-1` keeps a second membership open (keep-open item 3), which is why a
@@ -1561,9 +1583,10 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
   - **One eligibility predicate, shared.** The resolver that picks a signed-in adult's screen and
     the transactional writer call the same predicate, so they can't disagree. An adult who holds
     only a join admission lands on "not linked yet" at their first sign-in, and nothing about the
-    target household reaches them: no name, no id and no membership information (RG48). Finding an
+    target household reaches them: no name, no id and no membership information (RG48;
+    ⚠️ _Changed 2026-12-30, see § Delta 12:_ the join screen will show the group's name and the sender). Finding an
     admission never sets a household scope. Only a membership does.
-  - **`joined` is reserved.** `setupResultSchema`'s success carries `joined` as an optional boolean
+  - **`joined` is reserved** (⚠️ _Changed 2026-12-30, see § Delta 12:_ the join sets it)**.** `setupResultSchema`'s success carries `joined` as an optional boolean
     that no G1 writer sets. A client that doesn't know it ignores it (ADR 0010 §2).
   - **The membership index keeps its meaning.** A join for a login with no membership inserts one
     row, which `uq_household_members_clerk_user` allows. A second membership for one login is
@@ -2381,7 +2404,7 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
   An adult with no admission **shall** land on the "not linked yet" outcome: the screen says "Nothing
   is linked to this account.", and its last line points at the privacy notice's address. ⚠️ _Changed 2026-12-09, see § Delta 6._ That copy **shall** also be true of an
   adult who holds only a join admission: it **shall** not say that nobody has invited them, and
-  it **shall** show nothing about the household that admission names (RG48).
+  it **shall** show nothing about the household that admission names (RG48; ⚠️ _Changed 2026-12-30, see § Delta 12_).
 
 - **O2** ⚠️ _Changed 2026-11-30, see § Delta 2._ "Try the starter" **shall** show The Daily Five
   read-only with two copy-deck strings: "Drafted with AI help; every rep checked by a person." and

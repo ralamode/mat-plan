@@ -4,6 +4,7 @@ import { ADMIT_RACE_CASES } from './admit';
 import { AMENDED_REPLAY_RACE_CASES } from './amended-replay';
 import { EXTRA_RACE_CASES } from './extras';
 import { HOUSEHOLD_RACE_CASES } from './household';
+import { JOIN_RACE_CASES } from './join';
 import { MOVEMENT_RENAME_RACE_CASES } from './movement-rename';
 import { MOVE_RACE_CASES } from './moves';
 import { SETUP_RACE_CASES } from './setup';
@@ -16,7 +17,7 @@ import { STARTER_RACE_CASES } from './starter';
  * workout moved twice and the ✓ against a move home (2w6, `./moves.ts`). Renaming a group's items (`MOV-1`, `./movement-rename.ts`) is chunk 8's. A ✓
  * retried during a Change (2w7) is `./amended-replay.ts`; two copies of the starter (2w10) are
  * `./starter.ts`; renaming the group while it is erased (`GROUP-1`, `./household.ts`) is the group
- * rename's.
+ * rename's. Joining a group from an invite (`JOIN-1`) is `./join.ts`.
  */
 export const RACE_CASES: readonly RaceCase[] = [
   harnessProof,
@@ -29,4 +30,5 @@ export const RACE_CASES: readonly RaceCase[] = [
   ...STARTER_RACE_CASES,
   ...HOUSEHOLD_RACE_CASES,
   ...AMENDED_REPLAY_RACE_CASES,
+  ...JOIN_RACE_CASES,
 ];

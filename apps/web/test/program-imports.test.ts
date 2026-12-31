@@ -182,6 +182,11 @@ const OVERRIDES: Record<string, readonly string[]> = {
   // use of the predicate (`isEligibleCreateAdmission`) is not published, so it stays in the package.
   setupAnswerWithoutClerk: [SETUP_DAL],
   setupHousehold: [SETUP_DAL],
+  // JOIN-1 PR 2: the join and the decline, for the join screen's DAL (PR 4). Nothing imports them yet.
+  // A decline has no importer until PR 3 also deletes the admission and Clerk's invitation.
+  joinHousehold: [],
+  joinAnswerWithoutClerk: [],
+  declineInvite: [],
   holdsEligibleCreateAdmission: [SETUP_DAL],
   // The operator Admit screen, PR 1: the admit core is published for PR 3's DAL, and nothing imports
   // it until then. PR 3 names its one importer here.
@@ -676,6 +681,10 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
   [`${LP_W}seed-fixtures.ts`]: { 'packages/db/src/seed.ts': 'static' }, // seedProgramFixtures
   // Chunk 2w 2w1: the setup writer through its barrel, and D8's point read, by name, to the entry.
   'packages/db/src/writers/setup/setup-household.ts': {
+    'packages/db/src/writers/setup/index.ts': 're-export',
+  },
+  // JOIN-1 PR 2: the join and the decline, through the same barrel.
+  'packages/db/src/writers/setup/join-household.ts': {
     'packages/db/src/writers/setup/index.ts': 're-export',
   },
   'packages/db/src/writers/setup/index.ts': { [DB_INDEX]: 'star' },

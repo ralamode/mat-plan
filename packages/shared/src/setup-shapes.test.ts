@@ -4,7 +4,9 @@ import { CURRENT_AUDIENCE_STATEMENT_VERSION } from './audience-statement';
 import { TRANSPORT_REFUSALS, type TransportRefusal } from './program/actions';
 import { STARTER_SLUG, STARTER_SLUGS } from './program/program-shapes';
 import {
+  declineInviteSchema,
   householdNameSchema,
+  joinHouseholdSchema,
   renameHouseholdResultSchema,
   renameHouseholdSchema,
   setupHouseholdSchema,
@@ -75,6 +77,44 @@ describe('the household name (K13)', () => {
   });
 });
 
+describe('joinHouseholdSchema and declineInviteSchema (JOIN-1)', () => {
+  const invite = { inviteId: '019b0000-0000-7000-8000-00000000000a' };
+  const join = {
+    ...invite,
+    clientId: '019b0000-0000-7000-8000-00000000000b',
+    audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+  };
+
+  it('take the invite, the attempt and the ticked statement, and each is required', () => {
+    expect(joinHouseholdSchema.parse(join)).toEqual(join);
+    expect(declineInviteSchema.parse(invite)).toEqual(invite);
+    for (const key of ['inviteId', 'clientId', 'audienceStatement'] as const) {
+      const { [key]: _dropped, ...rest } = join;
+      expect(joinHouseholdSchema.safeParse(rest).success, key).toBe(false);
+    }
+    expect(joinHouseholdSchema.safeParse({ ...join, audienceStatement: 'v0' }).success).toBe(false);
+    expect(declineInviteSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('refuse an extra key, a group or an address above all: neither ever comes from the request', () => {
+    for (const extra of [
+      { householdId: 1 },
+      { email: 'someone@example.test' },
+      { role: 'owner' },
+    ]) {
+      expect(joinHouseholdSchema.safeParse({ ...join, ...extra }).success).toBe(false);
+      expect(declineInviteSchema.safeParse({ ...invite, ...extra }).success).toBe(false);
+    }
+  });
+
+  it('answer in setup’s result: a join is `joined`, with a group it did not make', () => {
+    const joined = { ok: true, existed: false, joined: true };
+    expect(setupResultSchema.parse(joined)).toEqual(joined);
+    const refused = { ok: false, reason: SETUP_PUBLIC_REFUSAL.in_another_group };
+    expect(setupResultSchema.parse(refused)).toEqual(refused);
+  });
+});
+
 describe('setupHouseholdSchema (K13)', () => {
   /** The valid body; each refusal below changes ONE key of it, so it can fail for no other reason. */
   const valid = {
@@ -125,6 +165,7 @@ describe('setup’s refusals (K12, O1)', () => {
       'invalid',
       'not_found',
       'statement_outdated',
+      'in_another_group',
       'retry',
     ]);
   });

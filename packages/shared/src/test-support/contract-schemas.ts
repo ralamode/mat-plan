@@ -193,6 +193,8 @@ import {
   restoreAthleteSchema,
   restoreExtraSchema,
   saveWorkoutResultSchema,
+  declineInviteSchema,
+  joinHouseholdSchema,
   setupHouseholdSchema,
   setupResultSchema,
   starterSlugSchema,
@@ -554,6 +556,23 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     schema: movementRenameSchema,
     class: 'input',
     example: { movementPublicId: AN_ITEM, name: 'Grip', seenName: 'Gripp' },
+  },
+  // An invite (JOIN-1). No action takes either yet.
+  {
+    name: 'joinHouseholdSchema',
+    schema: joinHouseholdSchema,
+    class: 'input',
+    example: {
+      clientId: A_CLIENT_ID,
+      inviteId: fixtureIds.entry(7002),
+      audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+    },
+  },
+  {
+    name: 'declineInviteSchema',
+    schema: declineInviteSchema,
+    class: 'input',
+    example: { inviteId: fixtureIds.entry(7002) },
   },
   {
     name: 'renameHouseholdSchema',

@@ -23,3 +23,18 @@ import { type HouseholdScope, makeHouseholdScope } from '../../scope';
 export function setupScope(householdId: number): HouseholdScope {
   return makeHouseholdScope(householdId, HOUSEHOLD_ROLE.owner, 'setupScope');
 }
+
+/**
+ * **The scope of the household an invite is for** (`JOIN-1`, `docs/plans/beta1-join.md` J2). The fourth
+ * named constructor, as private as {@link setupScope} and for the same reason: the joiner has no
+ * household yet, so there is no request scope to derive.
+ *
+ * 🔴 **Its one legitimate argument is the `household_id` the join's own `UPDATE admissions …
+ * RETURNING` gave**, the household the consumed invite names, and its one caller is
+ * `join-household.ts` (pinned by `src/scope.test.ts`).
+ *
+ * The role is `owner`: every adult is one until gate 2's roles (D17), whose slice changes this line.
+ */
+export function joinScope(householdId: number): HouseholdScope {
+  return makeHouseholdScope(householdId, HOUSEHOLD_ROLE.owner, 'joinScope');
+}

@@ -314,7 +314,9 @@ docblock in `actions.ts`**, the one home; this table does not restate it.
 The extras', the move's, Change days', the starter's and setup's members are optional on
 `DayActions` and `ProgramActions` (chunk 0, PR 8b), each with its fake; `SetupActions` is the setup
 screen's own object, its one member required. Their inputs and results are here from PRs 2, 3 and 5. `setupResultSchema` reserves
-an optional `joined` that no G1 writer sets (spec § Delta 4).
+an optional `joined` that only a join sets (spec § Delta 12). `joinHouseholdSchema` and
+`declineInviteSchema` (`JOIN-1`) are strict objects beside `setupHouseholdSchema`; a join answers in
+`setupResultSchema`, and alone sends `in_another_group`. No action takes either yet.
 
 ## Invariants
 
