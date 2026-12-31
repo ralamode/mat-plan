@@ -315,11 +315,12 @@ No P0. Every finding was checked against the code first.
 
 The first and the last are fixed in a PR of their own. The other two are tech-debt rows.
 
-| Finding                                                                                 | Verdict    | What changed                                                    |
-| --------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------- |
-| P1: on a folder that isn't a git checkout, the run by hand lost the folder's migrations | held at P2 | § 1: refused before anything changes; a test for each such case |
-| P2: a new table's key can stand in for a renamed one                                    | holds, P2  | A tech-debt row                                                 |
-| P2: a new key between two old tables can pass without an entry                          | holds, P2  | A tech-debt row                                                 |
-| P2: a wholly skipped test file counted as run                                           | holds, P2  | § 1: each file needs a test that passed                         |
+| Finding                                                                                 | Verdict    | What changed                                                                         |
+| --------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------ |
+| P1: on a folder that isn't a git checkout, the run by hand lost the folder's migrations | held at P2 | § 1: refused before anything changes; a test for each such case                      |
+| P2: a new table's key can stand in for a renamed one                                    | holds, P2  | A tech-debt row                                                                      |
+| P2: a new key between two old tables can pass without an entry                          | holds, P2  | A tech-debt row                                                                      |
+| P2: a wholly skipped test file counted as run                                           | holds, P2  | § 1: each file needs a test that passed                                              |
+| P2, on the fix itself: an ignored file saved there during a run was deleted at the end  | holds, P2  | Ignored files that came with the copy go right after it; the restore leaves the rest |
 
 > Models: high-stakes no · correctness: opus, architecture: opus · external: not run (no row owes one) · second pass: opus · diff: both opus

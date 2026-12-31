@@ -30,12 +30,11 @@ fail() {
   echo "::error::last-deploy: $1"
   exit 1
 }
-# `-x`: an ignored file there came with the swap, because edit_in_place refuses a checkout that has one.
 restore() {
   local dir
   for dir in ${EDITED[@]+"${EDITED[@]}"}; do
     git -C "$dir" checkout -q -- "$MIGRATIONS"
-    git -C "$dir" clean -fdxq -- "$MIGRATIONS"
+    git -C "$dir" clean -fdq -- "$MIGRATIONS"
   done
   rm -rf "$WORK"
 }
@@ -80,6 +79,9 @@ swap() {
   rm -rf "${base:?}/$MIGRATIONS"
   cp -R "$from" "$base/$MIGRATIONS"
   diff -r "$from" "$base/$MIGRATIONS" >/dev/null || fail "the base's migrations are not the new ones after the swap"
+  # Ignored files copied in with them go now, while every file there is a copy: `restore` leaves ignored
+  # files alone, because by then one could be somebody's own.
+  git -C "$base" clean -fdXq -- "$MIGRATIONS"
 }
 
 # add_migration <migrations dir> <tag> <sql>: a file and its journal entry, newer than every other.
@@ -195,7 +197,7 @@ selftest() {
     { tail -n 40 "$log"; fail "self-test: the old proofs failed, but not on an insert into profiles"; }
   # Back to the base's own migrations, for the real run.
   git -C "$base" checkout -q -- "$MIGRATIONS"
-  git -C "$base" clean -fdxq -- "$MIGRATIONS"
+  git -C "$base" clean -fdq -- "$MIGRATIONS"
   EDITED=()
   echo "✓ last-deploy: a migration that breaks the old code turns this red"
 }

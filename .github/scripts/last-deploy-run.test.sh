@@ -22,6 +22,7 @@ case "$*" in
   *probe-table.ts*) echo 'CREATE TABLE "last_deploy_probe" ();' ;;
   *db:verify*)
     ls packages/db/migrations/*.sql >>"$STUB_LOG"
+    [ "${STUB:-}" != draft ] || echo mine >packages/db/migrations/9000_mine.local.sql
     [ "${STUB:-}" != keep-file ] || echo "file: $(cat "${*: -1}")" >>"$STUB_LOG"
     if [ -e packages/db/migrations/9999_last_deploy_selftest.sql ]; then
       case "${STUB:-}" in
@@ -178,6 +179,17 @@ echo x >"$tmp/head/$M/.DS_Store"
 go '' run "$tmp/base" && first=$code
 go '' run "$tmp/base"
 [ "$first$code" = 00 ] && [ ! -e "$tmp/base/$M/.DS_Store" ] && ok "a second run on the same base works" || bad "second run: $first, $code" "$out"
+
+# An ignored file somebody saves there while a run is going stays, whichever command is running.
+for mode in run selftest probe-table; do
+  setup
+  dir="$tmp/base"
+  [ "$mode" != probe-table ] || dir="$tmp/head"
+  echo '*.local.sql' >>"$dir/.git/info/exclude"
+  if [ "$mode" = probe-table ]; then go draft "$mode"; else go draft "$mode" "$dir"; fi
+  [ "$code" -eq 0 ] && [ -e "$dir/$M/9000_mine.local.sql" ] && ok "an ignored file saved during $mode is left alone" ||
+    bad "an ignored file saved during $mode: exit $code" "$out"
+done
 
 setup
 CI_FLAG='' go '' run "$tmp/base"
