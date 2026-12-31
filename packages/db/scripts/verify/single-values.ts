@@ -1451,13 +1451,14 @@ async function verifyClearDay(): Promise<void> {
         r11.items.every((i) => i.reason === RESTORE_REASON.ok),
       "B1-2 proof 11: Restore all by the read's token restores that event's entries",
     );
+    const left11 = [
+      { hiddenAt: NEWER, count: 1 },
+      { hiddenAt: SAME_DATE, count: 1 },
+      { hiddenAt: OLDEST, count: 1 },
+    ];
     assert.deepEqual(
       await events(D11),
-      [
-        { hiddenAt: NEWER, count: 1 },
-        { hiddenAt: SAME_DATE, count: 1 },
-        { hiddenAt: OLDEST, count: 1 },
-      ],
+      left11,
       'B1-2 proof 11: once restored, only the other events are left',
     );
 
@@ -1468,9 +1469,9 @@ async function verifyClearDay(): Promise<void> {
       { notFound: true },
       "B1-2 proof 12: Restore all on another day with this day's token answers notFound",
     );
-    assert.equal(
-      (await events(D11))[0]?.count,
-      1,
+    assert.deepEqual(
+      await events(D11),
+      left11,
       "B1-2 proof 12: the other day's clear is untouched by a restore on the wrong day",
     );
 
