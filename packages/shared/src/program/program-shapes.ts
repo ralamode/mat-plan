@@ -11,6 +11,7 @@ import { MAX_SETS_PER_MOVEMENT } from '../strength-session';
 import { hasControlChar } from '../text';
 import { MASS_UNITS } from '../units';
 import {
+  MAX_DAY_EXTRAS,
   MAX_DAY_SLOTS,
   MAX_HOUSEHOLD_ITEMS,
   MAX_KEPT_PROGRAM_PAIRS,
@@ -270,7 +271,7 @@ export type SaveWorkout = z.infer<typeof saveWorkoutSchema>;
 
 // How much one household may make: defined zod-free in `./limits`, with why; re-exported here, where
 // its importers find it.
-export { MAX_DAY_SLOTS, MAX_HOUSEHOLD_ITEMS, MAX_PROGRAM_WORKOUTS };
+export { MAX_DAY_EXTRAS, MAX_DAY_SLOTS, MAX_HOUSEHOLD_ITEMS, MAX_PROGRAM_WORKOUTS };
 
 /**
  * **The longest list a reorder may send** (maintainer, 2026-11-19: "cap at 50"). A structural
@@ -765,8 +766,8 @@ export type CopyDraft = z.infer<typeof copyDraftSchema>;
 
 /**
  * **The starter programs a household may copy, by slug** (Beta 1 spec K11, D6). G1 has one, the
- * Daily Five. A slug is only the starter's name: what the Daily Five holds is a `World` constant
- * that waits for the maintainer's confirmation in chunk 2w, and `copyStarterSchema` names no slug
+ * Daily Five. A slug is only the starter's name: what the Daily Five holds is `DAILY_FIVE`
+ * (`./starters`), the maintainer's confirmed record, and `copyStarterSchema` names no slug
  * at G1 (`./writes`, where `starterSlugSchema` waits for that optional key: a write's parser, so
  * not in the barrel).
  *

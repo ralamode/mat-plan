@@ -492,18 +492,20 @@ sequenceDiagram
   D->>DB: membership → scope · athlete in scope (isLiveProfile), before the transaction
   Note over D: no scope or no athlete → not_found, resolve_profile reported, no writer call
   D->>W: scope, today, workout_item id, RowWrite
-  W->>DB: profile in scope (isLiveProfile), archived?
+  W->>DB: lock_timeout · profile in scope (isLiveProfile) FOR SHARE, archived?
+  Note over W: the athlete's lock domain: a schedule write for them waits, or this waits on it
   Note over W: outside the window (today, yesterday) → closed_day
   W->>DB: who holds clientId? (unguarded, pinned)
   alt held by this write
-    DB-->>W: live → ok with stored values · hidden → own_hidden
+    DB-->>W: entry FOR SHARE · hidden → own_hidden · another ✓ took it over → slot_taken · changed since → ok, applied false · else ok with stored values
   else held by anything else
     DB-->>W: not_found
   end
   W->>DB: workout: templateBlockIn(scope) ∧ programBlockOfProfile
   W->>DB: prescription IN that workout + live quantities
   W->>DB: movement available to the household, FOR KEY SHARE (its name is copied)
-  W->>DB: scheduledOn(block, workout, weekday of the day)
+  W->>DB: due that day (scheduleFacts, then workoutDueOn): its own weekday and not moved away, or moved here
+  Note over W: not due → not_scheduled, or program_changed when off the program that day
   opt reps left empty, past set 1
     W->>DB: the item's logged earlier sets that day (rowCopy picks the nearest)
   end
@@ -525,8 +527,11 @@ sequenceDiagram
 changed answers as the first call did. A refusal is thrown as `RowRefused` and caught at the
 transaction's edge, so a session the call created is never left behind. Un-tick and re-tick are the
 same profile and window steps, then `hideEntries` / `restoreHidden` (§2h) on a program row of that
-athlete and day only. Step 8, "on the program that day", is `isOnProgramThatDay`, on the same
-`onProgramOn` conjunct the day resolver reads (§2d), so the page and the ✓ agree.
+athlete and day only. "Due that day" (Beta 1 P1, P2) is `isDueThatDay`: the contract's `workoutDueOn` over
+`scheduleFacts`, which the day resolver reads too (§2d), so the page and the ✓ agree. A set of a
+workout moved to the day saves; one on the day it left does not. Every row write (✓, un-tick, re-tick, Change) takes the athlete's profile `FOR SHARE`
+first, under `lock_timeout`, so it never interleaves with a schedule write for that athlete
+([day-writers.md](./features/day-writers.md) invariant 38).
 
 ## 2d. Program read path — the day resolver, `resolveDayPlan` (FAM-1 12a)
 
@@ -541,8 +546,8 @@ flowchart TB
   P["profile: isLiveProfile(scope)<br/>missing or foreign → null"]
   W["writable = inWritableWindow(day, today) ∧ ¬archived (R1)<br/>future = day > today"]
   subgraph LIVE["Live branch — anchored on the assignment (E1)"]
-    A["dayAssignments: liveAthleteTemplateBlockIn(scope, profile)<br/>flags: onProgramOn(day) · assignmentCurrentAsOf(today) · onProgramOn(day + 1)"]
-    S["weekSlotsOn(blocks on the day): weekSlotOn(day), live workouts; scheduleFacts beside it: the moves"]
+    A["dayAssignments: liveAthleteTemplateBlockIn(scope, profile)<br/>flags: onProgramOn(day) · assignmentCurrentAsOf(today) · onProgramOn(day + 1) · assignmentDueOn(day)"]
+    S["weekSlotsOn(blocks due on the day): weekSlotOn(day), live workouts; scheduleFacts beside it: the moves"]
     PR["live prescriptions + live quantities<br/>prescriptionTerms → target, unit, text (E5)"]
   end
   subgraph LOGGED["Logged branch — anchored on the athlete (E1)"]
@@ -583,9 +588,10 @@ fixtures with ids mapped exactly.
 
 ## 2j. The fold: where a moved workout is due (BETA1-G1)
 
-**Decided, not built.** The rule is [ADR 0007](./decisions/0007-scheduling-model.md) Amendment 6,
+**Built** (chunk 2w 2w6). The rule is [ADR 0007](./decisions/0007-scheduling-model.md) Amendment 6,
 point 3, and the two must agree. The `workout_moves` table exists since migration `0036` (BETA1-G1
-chunk 1 (c)) and its writers arrive with chunk 2w ([spec](./specs/beta-1-g1-first-invited-family.md#workout-occurrences-k14)).
+chunk 1 (c)); `moveWorkout` writes it, `scheduleFacts` reads it, and both pages, the move and the ✓
+judge it by one set of pure rules (`packages/shared/src/program/dueness.ts`, `schedule-rules.ts`) ([spec](./specs/beta-1-g1-first-invited-family.md#workout-occurrences-k14)).
 
 A workout occurrence is `(profile, assignment, workout, first_due_day)`, and **home** is that first
 due day. Each move of the occurrence is a row, and the rows are a chain. The fold reads the chain
@@ -602,7 +608,7 @@ stateDiagram-v2
     MovedActive --> Cleared: a move home
     Superseded --> Cleared: the same move home (the row had no marker yet)
     Cleared --> Home: the occurrence is due at home again
-    Cleared --> [*]: purged after 48 hours
+    Cleared --> [*]: purged at a later schedule write, 48 hours on
 ```
 
 **`Home` is the occurrence's state; the other three are a row's.**
@@ -922,7 +928,7 @@ erDiagram
   program_assignment_weekdays {
     bigint assignment_id FK
     int weekday "0 is Sunday"
-    date effective_from "inclusive first day; backfilled from active_from (0035)"
+    date effective_from "inclusive first day; backfilled (0035); a CHECK refuses NULL (0039)"
     date effective_to "inclusive last day; NULL while open (0035)"
     uuid opened_by_change_id "the Change days clientId that opened it (0035)"
     uuid closed_by_change_id "the Change days clientId that closed it (0035)"

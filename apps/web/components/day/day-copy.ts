@@ -1,6 +1,8 @@
 import {
   addDays,
   localWeekday,
+  MAX_DAY_EXTRAS,
+  QUANTITY_DECIMALS,
   ROW_REFUSAL,
   type DayPlan,
   type RowRefusal,
@@ -9,6 +11,8 @@ import {
 import { daySaid, keptDaySaid, onDaySaid, onDayText, weekdayName } from '@/lib/date';
 import {
   ATHLETE_SWITCHER_LABEL,
+  MISSED_WORKOUT_BUTTON,
+  MISSED_WORKOUT_NAME,
   NOT_SAVED_RELOAD,
   PROGRAMS_LABEL,
   SAVE_FAILED,
@@ -21,6 +25,8 @@ import type { RowWriteKind, TypedProblem } from './row-values';
 
 /** P2's Move back, which its accessible name starts with. */
 const MOVE_BACK = 'Move back';
+/** A move or Move back that found the workout already there (spelled again in `move-copy.ts`). */
+const NOTHING_CHANGED = 'Nothing changed.';
 /** Change's line while a typed number is not saved (`DAY_COPY.change.notSaved`). */
 const NOT_SAVED_LEAD = 'Not saved yet. Was';
 
@@ -88,6 +94,27 @@ export const DAY_COPY = {
   lastTime: 'Last time',
   logged: 'Logged',
   reload: 'Reload',
+  /** Beside a button whose sheet's code did not load. */
+  openFailed: 'Couldn’t open. Try again.',
+  /** The card's Move day button, and what it says while the sheet's code is still on its way. */
+  moveDay: {
+    open: 'Move day',
+    openLabel: (workout: string) => `Move day: ${workout}`,
+    opening: 'Opening…',
+    openingLabel: (workout: string) => `Opening… Move day: ${workout}`,
+    /** Said where the person has moved on, so the sheet does not open over them. */
+    ready: 'Move day is ready. Tap Move day.',
+    /** Said there too, when it could not load: the line beside the button is not shown. */
+    failedAway: 'Move day couldn’t open. Tap Move day to try again.',
+  },
+  /** Today's "Move a missed workout…" (P3), over the same sheet: the same lines, in its own words. */
+  missedMove: {
+    open: MISSED_WORKOUT_BUTTON,
+    // Not a bare "Opening…": the button is its own label, with no card heading to say what opens.
+    opening: 'Opening missed workouts…',
+    ready: `The missed workouts list is ready. Tap ${MISSED_WORKOUT_NAME}.`,
+    failedAway: `The missed workouts list couldn’t open. Tap ${MISSED_WORKOUT_NAME} to try again.`,
+  },
   /** The set table (13b): its column headers, and what an empty Previous says to a screen reader. */
   set: 'Set',
   previous: 'Previous',
@@ -151,7 +178,8 @@ export const DAY_COPY = {
   addExtra: '+ Add an extra',
   /**
    * P4 (and P35): the old day's line names the workout that left it, and the new day's line says
-   * where it came from; each adds the reason only when one was given. `day` is `formatDayShort`'s;
+   * where it came from; each adds the reason only when one was given. `day` is `dayOnPage`'s (the
+   * year when the page's heading has one; its unbroken form for `goTo`);
    * `reason` is the reason as shown. `program` is given on a day the athlete is on two or more
    * programs, as the card's heading names it then (chunk 3a L1-3; the prototype's `day.movedAway`).
    */
@@ -192,13 +220,18 @@ export const DAY_COPY = {
       day < today
         ? `${workout} was moved back to ${daySaid(day, today)}.`
         : `${workout} is back ${onDaySaid(daySaid(day, today))}.`,
-    /** Move back found it there already: another phone or tab moved it back first. */
+    /**
+     * Move back found it there already: another device, or this one's own move that landed after
+     * Cancel. Who moved it is not said: the page cannot tell.
+     */
     backElsewhere: (workout: string, day: string, today: string) =>
-      day < today
-        ? `${workout} was already moved back to ${daySaid(day, today)}.`
-        : `${workout} is already back ${onDaySaid(daySaid(day, today))}. It was moved back somewhere else.`,
+      `${
+        day < today
+          ? `${workout} was already moved back to ${daySaid(day, today)}.`
+          : `${workout} is already back ${onDaySaid(daySaid(day, today))}.`
+      } ${NOTHING_CHANGED}`,
     already: (workout: string, day: string, today: string) =>
-      `${workout} ${day < today ? 'was' : 'is'} already set for ${daySaid(day, today)}. Nothing changed.`,
+      `${workout} ${day < today ? 'was' : 'is'} already set for ${daySaid(day, today)}. ${NOTHING_CHANGED}`,
     reasonNotSaved: 'The reason wasn’t saved.',
     failed: 'Couldn’t move it back. Check the connection and try again.',
     started: (workout: string, day: string, today: string) =>
@@ -335,7 +368,7 @@ export const PROGRAM_COPY = {
    * code could not be loaded (a dropped connection on the gym floor): the button stays, and a tap
    * tries again. No existing line fits: `orderFailed` says a save failed, and nothing was saved.
    */
-  orderOpenFailed: 'Couldn’t open. Try again.',
+  orderOpenFailed: DAY_COPY.openFailed,
   done: DAY_COPY.done,
   switcher: ATHLETE_SWITCHER_LABEL,
   /**
@@ -357,9 +390,12 @@ export const PROGRAM_COPY = {
   /**
    * A future day (look-ahead), placed by the page in place of the read-only notice: v12's words
    * (`index.html:2605`; maintainer, 2026-11-17). A day that has not happened is not a missed one.
+   * `changed`: a workout was moved onto or off this day, so it is not what every such weekday has.
    */
-  comingUp: (athlete: string, day: string) =>
-    `Coming up. This is what ${athlete} has on ${weekdayName(localWeekday(day))}s. You can log it on the day.`,
+  comingUp: (athlete: string, day: string, changed = false) =>
+    changed
+      ? 'Coming up. You can log it on the day.'
+      : `Coming up. This is what ${athlete} has on ${weekdayName(localWeekday(day))}s. You can log it on the day.`,
   /** Every program the athlete is on rests this day. */
   restAll: (day: string) => `Rest day. Nothing is scheduled on ${weekdayName(localWeekday(day))}s.`,
   /** Some programs rest, on a day with two or more. */
@@ -427,6 +463,8 @@ export function refusalCopy(reason: RowRefusal, write: RowWriteKind): RefusalCop
       return { message: NOT_FOUND_COPY, reload: true };
     case ROW_REFUSAL.program_changed:
     case ROW_REFUSAL.slot_taken:
+    // An extra's word, worded by `extraRefusalCopy` and `extraNotDone`; no row write answers it.
+    case ROW_REFUSAL.limit_reached:
       return { message: STALE, reload: true };
   }
 }
@@ -453,48 +491,127 @@ export const EXTRA_COPY = {
   /** A plain ✓ extra, in place of "3 × 15". */
   plain: 'Done',
   add: DAY_COPY.addExtra,
+  /** The day has `MAX_DAY_EXTRAS`: under "+ Add an extra", and what a tap on it says. */
+  full: `No room for another extra: a day holds at most ${MAX_DAY_EXTRAS}. Remove one first.`,
+  /** `limit_reached` in the open sheet, whose page listed fewer. */
+  fullInSheet: `Not added: a day holds at most ${MAX_DAY_EXTRAS} extras. Close this and remove one first.`,
   title: 'Add an extra',
   sub: (name: string, date: string) => `${name} · today, ${date}`,
   changeItem: 'Change item',
   checkOnly: 'Checked off in one tap: there is nothing to type.',
+  /** After the hint, for a lift: the sheet has no weight field. */
+  weightLater: 'Weight can’t be typed here yet. This logs sets and reps only.',
+  /** On the opener and said, while the items load. */
+  loading: 'Loading items…',
+  /** Said where the person has moved on, so the sheet does not open over them. */
+  ready: 'Items are ready. Tap Add an extra.',
+  loadFailed: 'The items didn’t load. Check your connection and tap Add an extra again.',
+  loadGone: 'The items didn’t load. Reload the page, then try again.',
+  sending: 'Adding…',
+  sendingItem: (item: string) => `Adding ${item}…`,
+  /** Cancel, once "Add to today" is sent: closing no longer stops it. */
+  closeSending: 'Close',
   doneLegend: 'What was done',
   doneHint: 'Fill in both, or leave both empty to log a plain ✓.',
   /** A duration's or a count's one field: no sets, so nothing to pair it with. */
   oneHint: 'Leave it empty to log a plain ✓.',
+  /** A distance: one run needs no Sets, so an empty Sets is one set. */
+  distanceHint: 'Leave Distance empty to log a plain ✓. Leave Sets empty for one set.',
   lead: (name: string) => `Logged to today for ${name}. It changes no program.`,
   submit: 'Add to today',
   sets: 'Sets',
   reps: 'Reps',
   seconds: 'Seconds',
-  distanceIn: (unit: string) => `Distance (${unit})`,
+  minutes: 'Minutes',
+  distance: 'Distance',
+  unit: 'Unit',
+  chooseUnit: 'Choose…',
   howMany: 'How many',
   added: (item: string, what: string) => `${item} added to today as an extra: ${what}.`,
   remove: 'Remove',
   removeLabel: (item: string) => `Remove the extra ${item}`,
+  removing: 'Removing…',
   removed: (item: string) => `${item} removed`,
   undoLabel: (item: string) => `Undo: put ${item} back`,
   restored: (item: string) => `${item} is back.`,
   err: {
     both: 'Fill in both, or leave both empty for a plain ✓.',
     sets: (max: number) => `Sets: a whole number from 1 to ${max}.`,
-    reps: 'Reps: a whole number.',
+    reps: (max: number) => `Reps: a whole number from 1 to ${max}.`,
     seconds: 'Seconds: a number like 22.5.',
+    minutes: 'Minutes: a number like 22.5.',
     distance: 'Distance: a number like 22.5.',
-    howMany: 'How many: a whole number.',
+    distanceEmpty: 'Distance: type a number, or clear Sets for a plain ✓.',
+    distanceDecimals: `Distance: at most ${QUANTITY_DECIMALS} decimal places, like 3.107.`,
+    distanceMost: (most: string) => `Distance: at most ${most}. Check the number and the unit.`,
+    unit: 'Unit: choose one, like Miles or Metres.',
+    howMany: (max: number) => `How many: a whole number from 1 to ${max}.`,
   },
   /** `not_scheduled` on an extra: the athlete is no longer on a program today (K9). */
   notOnProgram: (name: string) => `Not added: ${name} isn’t on a program today any more.`,
+  /** An Add that met midnight. */
+  addedLate: (item: string) =>
+    `${item} wasn’t added. It’s past midnight, and extras are added to today only.`,
+  /** A write that did not happen, said on the page: what is still true, then what to do. */
+  notDone: {
+    add: (item: string) => `${item} wasn’t added.`,
+    remove: (item: string) => `${item} wasn’t removed.`,
+    restore: (item: string) => `${item} isn’t back yet.`,
+  },
+  /** `limit_reached`, said on the page. An Undo names the way back only where Add is offered. */
+  notDoneFull: {
+    add: (item: string) =>
+      `${item} wasn’t added: a day holds at most ${MAX_DAY_EXTRAS} extras. Remove one, then add it again.`,
+    restore: (item: string, canAdd: boolean) =>
+      `${item} isn’t back: a day holds at most ${MAX_DAY_EXTRAS} extras.${
+        canAdd ? ' To have it back, remove another, then add it again.' : ''
+      }`,
+  },
+  tryAgain: {
+    connection: 'Check your connection and try again.',
+    wait: 'Wait a moment and try again.',
+    reload: 'Reload the page.',
+  },
 } as const;
 
 /**
  * An extra's refusal (K9 answers in row words), as the sheet or the card shows it. A row's own
- * copy, except `not_scheduled`, whose row sentence names a workout; an extra has none.
+ * copy, except `not_scheduled`, whose row sentence names a workout; an extra has none. `athlete`:
+ * the sentence is about who is on no program, not about the item.
  */
-export function extraRefusalCopy(reason: RowRefusal, name: string): RefusalCopy {
+export function extraRefusalCopy(reason: RowRefusal, athlete: string): RefusalCopy {
   if (reason === ROW_REFUSAL.not_scheduled) {
-    return { message: EXTRA_COPY.notOnProgram(name), reload: true };
+    return { message: EXTRA_COPY.notOnProgram(athlete), reload: true };
+  }
+  if (reason === ROW_REFUSAL.limit_reached) {
+    return { message: EXTRA_COPY.fullInSheet, reload: false };
   }
   return refusalCopy(reason, 'tick');
+}
+
+/** An extras write the page answers for in place: the sheet closed over an Add, a Remove, an Undo. */
+export type ExtraWrite = keyof typeof EXTRA_COPY.notDone;
+
+/**
+ * A write that did not happen, named by its item: `dropped` when no answer came (the connection),
+ * a `retry` answer (too many at once, or a race), or anything else, which only a fresh page mends.
+ */
+export function extraNotDone(
+  write: ExtraWrite,
+  item: string,
+  why: { reason: RowRefusal; dropped: boolean },
+  canAdd = true,
+): RefusalCopy {
+  if (why.reason === ROW_REFUSAL.limit_reached && write !== 'remove') {
+    // No Reload: the refused write has already read the day again.
+    return { message: EXTRA_COPY.notDoneFull[write](item, canAdd), reload: false };
+  }
+  const again = why.reason === ROW_REFUSAL.retry || why.reason === ROW_REFUSAL.own_hidden;
+  const next = why.dropped ? 'connection' : again ? 'wait' : 'reload';
+  return {
+    message: `${EXTRA_COPY.notDone[write](item)} ${EXTRA_COPY.tryAgain[next]}`,
+    reload: next === 'reload',
+  };
 }
 
 /** What a weight field or a spoken weight says beside its number: words from `WEIGHT_COPY`. */

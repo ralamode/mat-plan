@@ -3,6 +3,10 @@ import { join } from 'node:path';
 
 import { type DayPlan, SETUP_REFUSAL } from '@mat-plan/shared';
 import { DAY_PLAN_FIXTURE_SOURCES, DAY_PLAN_FIXTURES } from '@mat-plan/shared/program/fixtures';
+import {
+  PENDING_DAY_PLAN_FIXTURES,
+  pendingDaySeed,
+} from '@mat-plan/shared/program/fixtures/pending';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -12,7 +16,7 @@ import {
 } from '@/app/design/program/fakes';
 import { WEB_DIR } from '@/test/source-scan';
 
-import { type Case, type Runner, SETUP_MEMBERS, type Transport } from './case';
+import { type Case, exactlyOne, type Runner, SETUP_MEMBERS, type Transport } from './case';
 import { CASES } from './cases';
 
 /**
@@ -25,6 +29,15 @@ import { CASES } from './cases';
  */
 
 /**
+ * The schedule facts a move case's fake decides from: the pending fixture that is this source's own
+ * athlete, day and schedule, with one move already cleared, which counts for nothing. The first test
+ * below holds the two to one athlete and day.
+ */
+const FACTS_OF: Partial<Record<string, Parameters<typeof pendingDaySeed>[0]>> = {
+  'heavy-a-supersets': 'after-move-home',
+};
+
+/**
  * **The fake transport: the day fake over the case's fixture** (P16). It has no session, no
  * program members (the program fake shares no state with the day fake) and no database to read
  * directly, so it supplies only `day` and `readDay`; a case that needs more lists the real runner
@@ -34,13 +47,31 @@ import { CASES } from './cases';
 function fakeTransport(c: Case): Transport {
   if (!(c.from in DAY_PLAN_FIXTURES)) throw new Error(`${c.id}: no fixture "${c.from}"`);
   let plan: DayPlan = structuredClone(DAY_PLAN_FIXTURES[c.from as keyof typeof DAY_PLAN_FIXTURES]);
-  const fake = createFakeDayActions(plan, (next) => {
-    plan = next;
-  });
+  const seed = c.from in FACTS_OF ? pendingDaySeed(FACTS_OF[c.from]!) : undefined;
+  const { day } = plan;
+  const fake = createFakeDayActions(
+    plan,
+    (next) => {
+      plan = next;
+    },
+    seed,
+  );
   return {
     day: fake.actions,
     setup: createFakeSetupActions(SETUP_CALLER[c.as]).actions,
-    readDay: async () => structuredClone(plan),
+    async readDay(asked = day) {
+      if (asked !== day) throw new Error(`${c.id}: the fake holds ${day}, not ${asked}`);
+      return structuredClone(plan);
+    },
+    async workoutNamed(name) {
+      if (!seed) throw new Error(`${c.id}: "${c.from}" has no schedule facts on the fake`);
+      const workouts = seed.facts.programs.flatMap((p) => p.workouts);
+      return exactlyOne(
+        workouts.filter((w) => w.name === name),
+        `workout "${name}"`,
+        `${c.from}'s facts`,
+      ).workoutPublicId;
+    },
   };
 }
 
@@ -86,6 +117,20 @@ function caseFileFaults(texts: Record<string, string>, ids: readonly string[]): 
 }
 
 describe('every case that lists the fake runner', () => {
+  it.each(Object.entries(FACTS_OF))(
+    '%s: its facts are its own athlete and day’s',
+    (from, facts) => {
+      const plan = DAY_PLAN_FIXTURES[from as keyof typeof DAY_PLAN_FIXTURES];
+      const seeded = PENDING_DAY_PLAN_FIXTURES[facts!];
+      expect([seeded.profilePublicId, seeded.day, seeded.today]).toEqual([
+        plan.profilePublicId,
+        plan.day,
+        plan.today,
+      ]);
+      expect(pendingDaySeed(facts!).facts.moves.filter((m) => !m.clearedByClientId)).toEqual([]);
+    },
+  );
+
   it.each(CASES.filter((c) => c.runners.includes('fake')))('$id', async (c) => {
     await c.steps(fakeTransport(c));
   });

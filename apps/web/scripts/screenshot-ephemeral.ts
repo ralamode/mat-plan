@@ -66,7 +66,7 @@ import {
   dayLineText,
   AMEND_WEIGHT_FIELD,
 } from '../e2e/steps';
-import { holdNavigation } from '../e2e/contexts';
+import { holdNavigation, setDoubleText } from '../e2e/contexts';
 import { RENAME_COPY } from '../app/settings/movements/rename-copy';
 import { captureScreenshot, routeSlug } from './capture';
 import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
@@ -77,6 +77,8 @@ import {
   EDITOR_COPY,
   PUT_ON_COPY,
   ITEM_PICKER_COPY,
+  removeFromLabel,
+  undoLabel,
   WEIGHTS_CHECK_COPY,
 } from '../components/program-builder/builder-text';
 import {
@@ -85,7 +87,15 @@ import {
   MOVE_SHEET_COPY,
 } from '../components/program-builder/move-copy';
 import { MOVEMENT_PICKER_COPY as PICKER_COPY } from '../lib/movements/movement-picker-copy';
-import { MODALITY_LABELS, MOVEMENT_FAMILY_LABELS, MUSCLE, MUSCLE_LABELS } from '@mat-plan/shared';
+import {
+  ENTRY_UNIT_WITHOUT_QUANTITY,
+  HIDE_REASON,
+  MAX_DAY_EXTRAS,
+  MODALITY_LABELS,
+  MOVEMENT_FAMILY_LABELS,
+  MUSCLE,
+  MUSCLE_LABELS,
+} from '@mat-plan/shared';
 import {
   freePort,
   isLocalDbUrl,
@@ -432,7 +442,19 @@ const STATES = {
   // `sheet-` state, so a viewport shot); and the first extra removed, Undo as the list's last item.
   // Interaction-only: both exist only after taps on the preview's in-memory fake.
   'sheet-add-extra': null,
+  // The same sheet for an item measured by distance: a number and its unit, and the number alone, refused.
+  'sheet-add-distance': null,
+  'sheet-add-distance-no-unit': null,
   'day-extra-undo': null,
+  // The limit of 70 extras a day, on the seeded athlete's Today: a full day (the line under "+ Add an
+  // extra"); an Undo refused for want of room (seeded three past the limit, so the one each width removes
+  // leaves the day full); and Restore all with room for two of a clear's five extras. The first width
+  // takes that room, so the later ones show the line for none coming back.
+  'day-extras-full': (dbUrl: string) => seedExtras(dbUrl, { live: MAX_DAY_EXTRAS, cleared: 0 }),
+  'day-extras-full-undo': (dbUrl: string) =>
+    seedExtras(dbUrl, { live: MAX_DAY_EXTRAS + 3, cleared: 0 }),
+  'day-extras-past-limit': (dbUrl: string) =>
+    seedExtras(dbUrl, { live: MAX_DAY_EXTRAS - 2, cleared: 5 }),
   // Beta 1 L4 (chunk 3a L1-2) — on the preview route (`/design/program?screen=day&fixture=today-two-programs`,
   // which passes `copiesReps`): a set logged with reps other than the prescription's, the later sets'
   // muted copy and the copy line, then the next set ticked empty ("as set n"). Interaction-only.
@@ -485,6 +507,8 @@ const STATES = {
   'put-on': null,
   // "Copy to…" while the copy is sent, its request held: every field locked (see INTERACTIONS).
   'copy-sending': null,
+  // The same, then Cancel: the page's bar says the copy might still show up (see INTERACTIONS).
+  'copy-cancelled': null,
   // Beta 1 P1 — the Put on dialog asking for days, on the preview route (its fake carries Change
   // days): one athlete ticked, Monday picked (see INTERACTIONS).
   'put-on-days': null,
@@ -492,11 +516,19 @@ const STATES = {
   'put-on-days-refused': null,
   // Beta 1 chunk 9 P9 — the same route: Start, answered with the weights to check.
   'put-on-weights': null,
+  // The week with a workout just removed, at 200% text: Undo under its name (see INTERACTIONS).
+  'week-removed-large-text': null,
   // Beta 1 P2 — the Move day sheet, on the preview route (its fake carries moveWorkout): the first
   // athlete's, one workout and a day picked (see INTERACTIONS).
   'move-day': null,
   // Beta 1 P2b — the program page's bar after a move: the line, and Move back (see INTERACTIONS).
   'move-back': null,
+  // Beta 1 chunk 2w 2w6 — a day card's Move day on the real page, from a look-ahead day (`?d=`): the
+  // sheet with a day picked, then the day's line with Move back (see INTERACTIONS).
+  'sheet-day-move': null,
+  'day-move-line': null,
+  // Beta 1 P3 — "Move a missed workout…" on today's page, its sheet with both picks made.
+  'sheet-missed-workout': null,
   // Beta 1 O-8 — the starter screen after a tap when the household already has a copy, on the
   // preview route (`fixture=starter-existed`): "Open your copy" in the button's place (see INTERACTIONS).
   'starter-have-copy': null,
@@ -507,6 +539,9 @@ const STATES = {
   // after taps on today's page, so the capture logs a practice and drives them (see INTERACTIONS).
   'clear-day-dialog': null,
   'clear-day-banner': null,
+  // The same dialog before the word is typed (its button grey), and Restore all while it is sent.
+  'clear-day-unarmed': null,
+  'clear-day-restoring': null,
   // PROF-1 a-1d — the duplicate-name WARNING, which no route renders: it exists only after a submit
   // that the server answers with a match. Three states, because the callout is three different
   // screens and the copy differs in each.
@@ -529,9 +564,8 @@ const STATES = {
   'unhydrated-duplicate': null,
   'unhydrated-restored': seedArchivedAthlete,
   'unhydrated-restore-failed': seedArchivedAthlete,
-  // The add form's two in-flight states: a mistake corrected before its refusal arrived, and a Restore
-  // still being sent (see INTERACTIONS).
-  'add-corrected-in-flight': null,
+  // The add form's two in-flight states: an Add and a Restore still being sent (see INTERACTIONS).
+  'add-in-flight': null,
   'restore-in-flight': seedArchivedAthlete,
   // The setup screen after a save that failed: the message below Create (see INTERACTIONS).
   'setup-save-failed': null,
@@ -546,6 +580,9 @@ const STATES = {
   // MOV-1 — an Undo whose answer was lost, with that item's form opened after it: Undo can still be tapped (see
   // INTERACTIONS). The lost connection logs a console error, so run it with `--allow-console`.
   'items-undo-lost': seedOwnItems,
+  // MOV-1 — a rename saved, then another item's Save with no answer: the line stays, with no Undo. Run it with
+  // `--allow-console` too.
+  'items-save-lost': seedOwnItems,
 } as const;
 type StateName = keyof typeof STATES;
 
@@ -555,6 +592,19 @@ type StateName = keyof typeof STATES;
  * them, so the capture performs the taps.
  * Runs per viewport against a fresh page → must be idempotent from a clean load.
  */
+/** Beta 1 chunk 2w 2w6 — the first card's Move day sheet, with the first day it offers picked. */
+const pickCardMove = async (page: Page): Promise<Locator> => {
+  const moveDay = page.getByRole('button', { name: /^Move day: / }).first();
+  // An earlier width may have moved the day's last movable card: use the next day then.
+  await page.getByRole('main').waitFor();
+  if ((await moveDay.count()) === 0) await page.getByRole('link', { name: /^Next day, / }).click();
+  await moveDay.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor();
+  await dialog.getByRole('group', { name: MOVE_SHEET_COPY.to }).getByRole('radio').first().check();
+  return dialog;
+};
+
 /**
  * PROF-1 a-1d — type a name the household already holds and submit, leaving the duplicate callout on
  * screen. One helper for all three duplicate states: they differ only in the name and the kind, and
@@ -620,6 +670,8 @@ async function openItemPicker(page: Page) {
 /** MOV-1: the seeded item the captures rename, its corrected name, and a library name it cannot take. */
 const OWN_ITEM = 'Porch Jumpz';
 const OWN_ITEM_FIXED = 'Porch Jump';
+/** The other seeded item a capture opens. */
+const OTHER_OWN_ITEM = 'Squat jumps';
 const LIBRARY_ITEM = 'Squat jump';
 async function openRename(page: Page) {
   await page.getByRole('button', { name: RENAME_COPY.renameFor(OWN_ITEM), exact: true }).click();
@@ -773,6 +825,19 @@ async function holdLastSetTick(page: Page, state = 'day-set-saving') {
   return last;
 }
 
+/** "Add an extra", its details open on an item measured by distance, 2.5 typed and no unit picked. */
+async function openDistanceExtra(page: Page) {
+  await page.getByRole('button', { name: EXTRA_COPY.add, exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: EXTRA_COPY.title });
+  await dialog.getByRole('searchbox').fill('Sprints');
+  await dialog
+    .getByRole('button', { name: /^Sprints\b/ })
+    .first()
+    .click();
+  await dialog.getByLabel(EXTRA_COPY.distance).fill('2.5');
+  return dialog;
+}
+
 const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = {
   'items-form': async (page) => {
     await openRename(page);
@@ -812,11 +877,28 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
         : route.continue(),
     );
     await page.getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM), exact: true }).click();
-    await page.getByText(RENAME_COPY.undoLost, { exact: true }).first().waitFor();
+    await page
+      .getByText(RENAME_COPY.undoLost(OWN_ITEM_FIXED, OWN_ITEM), { exact: true })
+      .first()
+      .waitFor();
     await page
       .getByRole('button', { name: RENAME_COPY.renameFor(OWN_ITEM_FIXED), exact: true })
       .click();
     await page.getByLabel(RENAME_COPY.field, { exact: true }).waitFor();
+  },
+  'items-save-lost': async (page) => {
+    await INTERACTIONS['items-saved']!(page);
+    await page.route('**/*', (route) =>
+      route.request().method() === 'POST' && route.request().headers()['next-action']
+        ? route.abort()
+        : route.continue(),
+    );
+    await page
+      .getByRole('button', { name: RENAME_COPY.renameFor(OTHER_OWN_ITEM), exact: true })
+      .click();
+    await page.getByLabel(RENAME_COPY.field, { exact: true }).fill('Squat hops');
+    await page.getByRole('button', { name: RENAME_COPY.save, exact: true }).click();
+    await page.getByText(RENAME_COPY.lost, { exact: true }).waitFor();
   },
   // PROF-1 a-r. Whitespace-only rather than empty: `required` stops a blank submit in the browser, so
   // an empty field would never reach the server's refusal — which is the state being captured.
@@ -879,6 +961,12 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const ticked = await dialog.getByRole('checkbox', { checked: true }).count();
     if (ticked !== 1) throw new Error(`copy-sending: ${ticked} days ticked, expected the 1 sent`);
   },
+  /** `copy-sending`, then Cancel: the line in the page's bar. */
+  'copy-cancelled': async (page) => {
+    await INTERACTIONS['copy-sending']!(page);
+    await page.getByRole('dialog').getByRole('button', { name: BUILDER_COPY.cancel }).click();
+    await page.getByText(/so it might still show up/).waitFor();
+  },
   /** Beta 1 P1 — from `/design/program?screen=program&fixture=athlete-weekdays`: tick, pick Monday. */
   'put-on-days': async (page) => {
     await page.getByRole('button', { name: PUT_ON_COPY.open }).click();
@@ -916,6 +1004,17 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await dialog.getByRole('button', { name: new RegExp(`^${PUT_ON_COPY.start} 1 on `) }).click();
     await page.getByRole('dialog', { name: WEIGHTS_CHECK_COPY.title }).waitFor();
   },
+  /** From `/design/program?screen=program&fixture=athlete-weekdays`: 200% text, then a removal. */
+  'week-removed-large-text': async (page) => {
+    await setDoubleText(page);
+    await page
+      .getByRole('button', { name: removeFromLabel('Conditioning', 6), exact: true })
+      .click();
+    await page
+      .getByRole('button', { name: undoLabel('Conditioning', 6), exact: true })
+      .scrollIntoViewIfNeeded();
+    await settleAnimations(page);
+  },
   /** Beta 1 P2 — from `/design/program?screen=program&fixture=occurrences-two-programs`: open, pick. */
   'move-day': async (page) => {
     await page
@@ -950,6 +1049,24 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       .getByRole('button', { name: new RegExp(`^${MOVE_BACK_COPY.moveBack} to`) })
       .waitFor();
   },
+  /** Beta 1 chunk 2w 2w6 — from `/p/<seed-id>?d=<a look-ahead day>`: the first card's sheet, a day picked. */
+  'sheet-day-move': async (page) => {
+    await pickCardMove(page);
+  },
+  /** The same, sent: the day's line, with Move back. Each width moves the next card left on the day. */
+  'day-move-line': async (page) => {
+    const dialog = await pickCardMove(page);
+    await dialog.getByRole('button', { name: /^Move to/ }).click();
+    await page.getByRole('button', { name: /^Move back to / }).waitFor();
+  },
+  /** Beta 1 P3 — from `/p/<seed-id>`: what was missed, the first picked, and a day. */
+  'sheet-missed-workout': async (page) => {
+    await page.getByRole('button', { name: DAY_COPY.missedMove.open, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    for (const group of [MOVE_SHEET_COPY.missedWhich, MOVE_SHEET_COPY.to])
+      await dialog.getByRole('group', { name: group }).getByRole('radio').first().check();
+  },
   /** Beta 1 O-8 — from `/design/program?screen=starter&fixture=starter-existed`: tap the copy button. */
   'starter-have-copy': async (page) => {
     await page.getByRole('button', { name: ONBOARDING_COPY.makeCopy, exact: true }).click();
@@ -980,6 +1097,30 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     // By id, not label: each width revisits the same day, so from the second capture an earlier clear
     // is there too and the button truthfully reads "Restore 1 entry" rather than "Restore all".
     await page.locator(`#${RESTORE_ALL_ID}`).waitFor();
+  },
+  /** Clear this day's dialog as it opens: no word typed, so its button is grey. */
+  'clear-day-unarmed': async (page) => {
+    await logPractice(page);
+    await page.getByRole('button', { name: CLEAR_DAY_COPY.trigger, exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: CLEAR_DAY_COPY.action }).waitFor();
+  },
+  /** The banner's Restore all, its request held and never sent, so it still says "Restoring…". */
+  'clear-day-restoring': async (page) => {
+    await logPractice(page);
+    await page.getByRole('button', { name: CLEAR_DAY_COPY.trigger, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    await dialog.getByRole('textbox').fill(CLEAR_DAY_CONFIRM_WORD);
+    await dialog.getByRole('button', { name: CLEAR_DAY_COPY.action, exact: true }).click();
+    const restore = page.locator(`#${RESTORE_ALL_ID}`);
+    await restore.waitFor();
+    await page.route('**/*', (route) =>
+      route.request().method() === 'POST' && route.request().headers()['next-action']
+        ? undefined
+        : route.continue(),
+    );
+    await restore.click();
+    await restore.getByText(CLEAR_DAY_COPY.restoring, { exact: true }).waitFor();
   },
   /** FAM-1 7b-ii — the seeded program's "+ New workout", waiting for the editor's name field. */
   'workout-new': async (page) => {
@@ -1124,27 +1265,20 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       .click();
     await page.getByText(ATHLETE_FORM_COPY.restoreFailedBeforeLoad).waitFor();
   },
-  // Add with no kind chosen, its answer held until one is: every error is corrected by then.
-  'add-corrected-in-flight': async (page: Page) => {
-    let answer = () => {};
-    const corrected = new Promise<void>((resolve) => (answer = resolve));
+  // Never answered, so nobody is added: Kid chosen, and the fields locked while it is sent.
+  'add-in-flight': async (page: Page) => {
     await page.route(
       (url) => url.pathname === ADD_ATHLETE_PATH,
-      async (route) => {
-        if (route.request().method() === 'POST') await corrected;
-        await route.continue();
-      },
+      (route) => (route.request().method() === 'POST' ? undefined : route.continue()),
     );
     await page
       .getByRole('textbox', { name: ATHLETE_FORM_COPY.nameLabel, exact: true })
       .fill('New Athlete');
+    await page
+      .getByRole('radio', { name: new RegExp(`^${PROFILE_KIND_LABELS[PROFILE_KIND.kid]}`) })
+      .check();
     await page.getByRole('button', { name: ATHLETE_FORM_COPY.add, exact: true }).click();
     await page.getByRole('button', { name: ATHLETE_FORM_COPY.adding, exact: true }).waitFor();
-    await page
-      .getByRole('radio', { name: new RegExp(`^${PROFILE_KIND_LABELS[PROFILE_KIND.adult]}`) })
-      .check();
-    answer();
-    await page.getByText(ATHLETE_FORM_COPY.notAddedTapAgain).waitFor();
   },
   // Never answered, so nobody is restored and each width finds the athlete still archived.
   'restore-in-flight': async (page: Page) => {
@@ -1245,6 +1379,15 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await dialog.getByRole('button', { name: item }).first().click();
     await dialog.getByRole('heading', { level: 3, name: item }).waitFor();
   },
+  'sheet-add-distance': async (page) => {
+    const dialog = await openDistanceExtra(page);
+    await dialog.getByLabel(EXTRA_COPY.unit, { exact: true }).selectOption('mi');
+  },
+  'sheet-add-distance-no-unit': async (page) => {
+    const dialog = await openDistanceExtra(page);
+    await dialog.getByRole('button', { name: EXTRA_COPY.submit, exact: true }).click();
+    await dialog.getByText(EXTRA_COPY.err.unit, { exact: true }).first().waitFor();
+  },
   'day-extra-undo': async (page) => {
     const extras = page.getByRole('region', { name: EXTRA_COPY.heading });
     const item = (await extras.getByRole('heading', { level: 4 }).first().textContent())!;
@@ -1252,6 +1395,31 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const undo = extras.getByRole('button', { name: EXTRA_COPY.undoLabel(item) });
     await undo.waitFor();
     await undo.evaluate((el) => el.closest('section')?.scrollIntoView({ block: 'start' }));
+  },
+  'day-extras-full': async (page) => {
+    const line = page.getByText(EXTRA_COPY.full, { exact: true }).last();
+    await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  },
+  'day-extras-full-undo': async (page) => {
+    const extras = page.getByRole('region', { name: EXTRA_COPY.heading });
+    const last = extras.getByRole('heading', { level: 4 }).last();
+    const item = (await last.textContent())!;
+    await extras
+      .getByRole('button', { name: EXTRA_COPY.removeLabel(item) })
+      .last()
+      .click();
+    await extras.getByRole('button', { name: EXTRA_COPY.undoLabel(item) }).click();
+    const line = extras.getByText(EXTRA_COPY.notDoneFull.restore(item, true), { exact: true });
+    await line.waitFor();
+    await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  },
+  'day-extras-past-limit': async (page) => {
+    await page.locator(`#${RESTORE_ALL_ID}`).click();
+    await page
+      .getByText(CLEAR_DAY_COPY.restoredPastLimit(2, 0, 3, 0))
+      .or(page.getByText(CLEAR_DAY_COPY.restoredPastLimit(0, 0, 3, 0)))
+      .first()
+      .waitFor();
   },
   'day-set-copy': async (page) => {
     // The first set table with three sets to log, read off the page rather than re-typed.
@@ -1654,6 +1822,47 @@ function assertDbTargetAllowed(url: string, allowLive: boolean): void {
   );
 }
 
+/** Seed today with `live` extras, and `cleared` more hidden under one Clear this day. */
+async function seedExtras(dbUrl: string, n: { live: number; cleared: number }): Promise<void> {
+  const pool = createDbPool(dbUrl);
+  const db = createDb(pool);
+  try {
+    const [profile] = await db
+      .select({ id: schema.profiles.id })
+      .from(schema.profiles)
+      .where(eq(schema.profiles.publicId, SEED_PROFILE_PUBLIC_ID));
+    const [activity] = await db
+      .select({ id: schema.activityTypes.id })
+      .from(schema.activityTypes)
+      .where(eq(schema.activityTypes.key, ACTIVITY_TYPE_KEYS.workout_item));
+    const movements = await db
+      .select({ id: schema.movements.id, name: schema.movements.name })
+      .from(schema.movements)
+      .orderBy(schema.movements.id)
+      .limit(12);
+    if (!profile || !activity || movements.length === 0) throw new Error('did db:seed run?');
+    const clearedAt = new Date();
+    await db.insert(schema.entries).values(
+      Array.from({ length: n.live + n.cleared }, (_, i) => {
+        const movement = movements[i % movements.length]!;
+        return {
+          publicId: newId(),
+          clientId: newId(),
+          profileId: profile.id,
+          activityDate: localDayIso(DEFAULT_TIME_ZONE),
+          activityTypeId: activity.id,
+          movementId: movement.id,
+          movementName: movement.name,
+          unit: ENTRY_UNIT_WITHOUT_QUANTITY.check,
+          ...(i < n.cleared ? { deletedAt: clearedAt, hideReason: HIDE_REASON.clear_day } : {}),
+        };
+      }),
+    );
+  } finally {
+    await pool.end();
+  }
+}
+
 /** Seed the "already-logged" state: one habit and one brush-teeth metric logged today. */
 async function seedAlreadyLogged(dbUrl: string): Promise<void> {
   const pool = createDbPool(dbUrl);
@@ -1830,7 +2039,7 @@ async function seedOwnItems(dbUrl: string): Promise<void> {
     const householdId = household.id;
     const names = [
       OWN_ITEM,
-      'Squat jumps',
+      OTHER_OWN_ITEM,
       'Slow Step Over With A Long Reach '.repeat(4).slice(0, 100).trim(),
     ];
     await db
@@ -1969,6 +2178,7 @@ async function runEphemeral(
       viewportOnly:
         state.startsWith('sheet-') ||
         state.startsWith(PICKER_STATE_PREFIX) ||
+        state.startsWith('day-extras-') ||
         state === 'day-set-saving' ||
         state === 'day-set-elsewhere' ||
         state === 'day-tap-kept',

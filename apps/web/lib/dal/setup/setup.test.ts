@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The setup screen resolver, `getSetupEligibility` (chunk 2w PR 2w1, for 2w3; D8, lane O's plan
@@ -120,5 +120,77 @@ describe('getSetupEligibility — who may be shown setup', () => {
     expect(JSON.stringify(answer)).not.toContain('@');
     expect(Sentry.setUser).not.toHaveBeenCalled();
     expect(net.fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('getSetupEligibility — Clerk not answering', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+  afterEach(() => void vi.useRealTimers());
+
+  /** The answer once it has settled, so a test can say it had not yet. */
+  function ask() {
+    const asked: { answer?: unknown } = {};
+    void getSetupEligibility().then((answer) => (asked.answer = answer));
+    return asked;
+  }
+
+  it.each([
+    ['the user read', () => clerk.getUser.mockReturnValueOnce(new Promise<never>(() => {}))],
+    ['the client', () => clerk.clerkClient.mockReturnValueOnce(new Promise<never>(() => {}))],
+  ])('%s never answers: "not linked yet" at 5 seconds, not before', async (_label, stall) => {
+    stall();
+    const asked = ask();
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(asked.answer).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(asked.answer).toEqual({ eligible: false });
+    expect(holdsEligibleCreateAdmission).not.toHaveBeenCalled();
+  });
+
+  it('an error that arrives after the limit is dropped, never an unhandled rejection', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      let fail: (error: Error) => void = () => {};
+      clerk.getUser.mockReturnValueOnce(new Promise<never>((_resolve, reject) => (fail = reject)));
+      const asked = ask();
+      await vi.advanceTimersByTimeAsync(5_000);
+      fail(new Error('user_resolverPrincipal: late 503 from Clerk'));
+      // Node reports an unhandled rejection after the microtasks, so wait one real turn.
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(asked.answer).toEqual({ eligible: false });
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
+  it.each([
+    [5_000, 0],
+    [4_999, 1],
+  ])('a client that is ready at %i ms leads to %i reads of the user', async (ms, reads) => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      let ready: () => void = () => {};
+      const late = new Promise<{ users: { getUser: typeof clerk.getUser } }>(
+        (resolve) => (ready = () => resolve({ users: { getUser: clerk.getUser } })),
+      );
+      clerk.clerkClient.mockReturnValueOnce(late);
+      const asked = ask();
+      await vi.advanceTimersByTimeAsync(ms);
+      ready();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(clerk.getUser).toHaveBeenCalledTimes(reads);
+      expect(asked.answer).toEqual({ eligible: reads === 1 });
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
+  it('an answer in time leaves no timer running', async () => {
+    expect(await getSetupEligibility()).toEqual({ eligible: true });
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

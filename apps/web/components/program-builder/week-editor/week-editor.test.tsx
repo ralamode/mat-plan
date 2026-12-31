@@ -18,6 +18,7 @@ import {
   BUILDER_COPY,
   EDITOR_COPY,
   hasItLabel,
+  labelSetText,
   addOnLabel,
   moveOnLabel,
   removedRowText,
@@ -59,6 +60,9 @@ const page = (extra: Partial<ProgramActions> = {}, program: ProgramView = family
 const day = (weekday: number) =>
   screen.getByRole('heading', { level: 3, name: new RegExp(`^${weekdayName(weekday)}`) })
     .parentElement!.parentElement!;
+/** The label field open under a slot's text, not the add form's: that one is in no row. */
+const labelField = (text: HTMLElement) =>
+  within(text.closest('li')!).queryByLabelText<HTMLInputElement>(/^Label/);
 const slotNames = (weekday: number) =>
   within(day(weekday))
     .queryAllByRole('listitem')
@@ -249,6 +253,27 @@ describe('the week editor (FAM-1 10)', () => {
     expect(document.activeElement?.textContent).toContain('Heavy B');
   });
 
+  it('the open label editor is a group named by its workout, with a label or without one', () => {
+    const week = emptyWeek();
+    week[6] = [
+      { workoutPublicId: HEAVY_A, label: 'Dawn' },
+      { workoutPublicId: HEAVY_B, label: null },
+    ];
+    page({}, { ...familyProgram, week });
+    const texts = within(day(6)).getAllByRole('button', {
+      name: new RegExp(`^${WEEK_COPY.editLabel}`),
+    });
+    const clock = tapClock();
+    for (const [index, name] of ['Heavy A', 'Heavy B'].entries()) {
+      clock.tap(texts[index]!);
+      // One editor is open at a time, in its own workout's row.
+      const box = within(day(6)).getByRole('group');
+      expect(box).toBe(within(texts[index]!.closest('li')!).getByRole('group', { name }));
+      expect(within(box).getByLabelText(/^Label/)).toBe(document.activeElement);
+      expect(within(box).getByRole('button', { name: BUILDER_COPY.save })).toBeDefined();
+    }
+  });
+
   it('a held Enter never opens the add form again after a successful add', () => {
     page();
     fireEvent.click(screen.getByRole('button', { name: addOnLabel(1) }));
@@ -320,9 +345,9 @@ describe('the week editor (FAM-1 10)', () => {
     clock.tap(screen.getByRole('button', { name: addOnLabel(6) }));
     clock.again(text(0));
     // The add form is open and has a label of its own: the slot's is what must not be.
-    expect(text(0).getAttribute('aria-expanded')).toBe('false');
+    expect(labelField(text(0))).toBeNull();
     clock.tap(text(0));
-    expect(text(0).getAttribute('aria-expanded')).toBe('true');
+    expect(labelField(text(0))).toBeTruthy();
   });
 
   describe('a double tap on a form’s button does nothing to what lands under it', () => {
@@ -341,7 +366,7 @@ describe('the week editor (FAM-1 10)', () => {
       clock.again(screen.getByRole('button', { name: addOnLabel(1) }));
       expect(slotNames(6)).toEqual(before.rows);
       expect(vi.mocked(all.saveWeek).mock.calls.length).toBe(before.saves);
-      expect(label(0).getAttribute('aria-expanded')).toBe('false');
+      expect(labelField(label(0))).toBeNull();
       expect(screen.queryByRole('form', { name: addOnLabel(1) })).toBeNull();
       // A new tap still acts.
       clock.tap(up());
@@ -487,7 +512,7 @@ describe('the week editor (FAM-1 10)', () => {
         clock.again(target());
         expect(slotNames(6)).toEqual(SATURDAY);
         expect(all.saveWeek).not.toHaveBeenCalled();
-        expect(label(0).getAttribute('aria-expanded')).toBe('true');
+        expect([0, 1, 2].map((n) => !!labelField(label(n)))).toEqual([true, false, false]);
         // A new tap still acts.
         clock.tap(cross());
         expect(all.saveWeek).toHaveBeenCalledTimes(1);
@@ -523,6 +548,8 @@ describe('the week editor (FAM-1 10)', () => {
         page();
         const clock = tapClock();
         clock.tap(label(0));
+        // Pressing it again closes nothing, so it doesn't say it is expanded.
+        expect(label(0).hasAttribute('aria-expanded')).toBe(false);
         label(0).focus();
         clock.again(label(0));
         expect(document.activeElement).toBe(within(day(6)).getByLabelText(/^Label/));
@@ -819,6 +846,119 @@ describe('the week editor (FAM-1 10)', () => {
       clock.tap(text());
       expect(field().value).toBe('After lunch');
       expect(selection()).toEqual([0, 'After lunch'.length]);
+    });
+  });
+
+  describe('opening another workout’s label while one is open', () => {
+    const text = (index: number) =>
+      within(day(6)).getAllByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) })[
+        index
+      ]!;
+    const type = (index: number, value: string) =>
+      fireEvent.change(labelField(text(index))!, { target: { value } });
+
+    it('saves what was typed in the first, says so, and opens the second, focused', async () => {
+      // Sent, and said, once the second field has focus: a screen reader could cut it short.
+      let focused: Element | null = null;
+      const saveWeek = vi.fn(async () => {
+        focused = document.activeElement;
+        return { ok: true as const };
+      });
+      const { all } = page({ saveWeek });
+      const clock = tapClock();
+      clock.tap(text(0));
+      type(0, 'Dawn');
+      clock.tap(text(1));
+      expect(labelField(text(0))).toBeNull();
+      expect(slotNames(6)).toEqual(['DawnMorning habits', ...SATURDAY.slice(1)]);
+      expect(labelField(text(1))!.value).toBe('After lunch');
+      expect(document.activeElement).toBe(labelField(text(1)));
+      expect(focused).toBe(labelField(text(1)));
+      await waitFor(() => expect(status()).toBe(labelSetText('Morning habits', 6, 'Dawn')));
+      expect(all.saveWeek).toHaveBeenCalledTimes(1);
+      const [first, ...rest] = familyProgram.week[6];
+      expect(sent(all)[6]).toEqual([{ ...first, label: 'Dawn' }, ...rest]);
+    });
+
+    it('the save ends a pending Undo, as any change but a removal does', () => {
+      page();
+      const clock = tapClock();
+      const undo = () => screen.queryByRole('button', { name: undoLabel('Conditioning', 6) });
+      clock.tap(screen.getByRole('button', { name: removeFromLabel('Conditioning', 6) }));
+      clock.tap(text(0));
+      type(0, 'Dawn');
+      expect(undo()).toBeTruthy();
+      clock.tap(text(1));
+      expect(undo()).toBeNull();
+    });
+
+    it('a workout removed with its label open, then added back, keeps the label it was given', () => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(text(0));
+      type(0, 'Dawn');
+      clock.tap(screen.getByRole('button', { name: removeFromLabel('Morning habits', 6) }));
+      clock.tap(screen.getByRole('button', { name: addOnLabel(6) }));
+      const form = screen.getByRole('form', { name: addOnLabel(6) });
+      fireEvent.change(within(form).getByLabelText(WEEK_COPY.workout), {
+        target: { value: id('Morning habits') },
+      });
+      fireEvent.change(within(form).getByLabelText(/^Label/), { target: { value: 'Noon' } });
+      clock.submit(form);
+      expect(labelField(text(2))).toBeNull();
+      clock.tap(text(0));
+      expect(slotNames(6).at(-1)).toBe('NoonMorning habits');
+      expect(all.saveWeek).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends nothing when nothing was typed, or the label ends as it was', () => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(text(0));
+      clock.tap(text(1));
+      type(1, 'Dawn');
+      type(1, 'After lunch');
+      clock.tap(text(2));
+      expect(labelField(text(2))).toBeTruthy();
+      expect(all.saveWeek).not.toHaveBeenCalled();
+    });
+
+    it('a label that can’t be saved stays open with its message, and the tap’s repeat does nothing', () => {
+      const { all } = page();
+      const clock = tapClock();
+      // A pasted tab: the field's own cap stops a long one.
+      const refused = 'Dawn\tpatrol';
+      clock.tap(text(0));
+      type(0, refused);
+      clock.tap(text(1));
+      expect(labelField(text(1))).toBeNull();
+      expect(labelField(text(0))!.value).toBe(refused);
+      expect(document.activeElement).toBe(labelField(text(0)));
+      expect(alerts()).toContain(WEEK_COPY.labelInvalid);
+      // The message moves the rows, and focusing the field can move the page.
+      clock.again(within(day(6)).getByRole('button', { name: BUILDER_COPY.cancel }));
+      clock.again(screen.getByRole('button', { name: removeFromLabel('Heavy B', 6) }));
+      clock.again(screen.getByRole('button', { name: moveOnLabel('up', 'Heavy B', 6) }));
+      clock.again(screen.getByRole('button', { name: addOnLabel(1) }));
+      expect(screen.queryByRole('form', { name: addOnLabel(1) })).toBeNull();
+      expect(labelField(text(0))!.value).toBe(refused);
+      expect(slotNames(6)).toEqual(SATURDAY);
+      expect(all.saveWeek).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['that could be saved', 'Dawn'],
+      ['that can’t be saved', 'Dawn\tpatrol'],
+    ])('a label %s, its workout removed, is dropped, and the second still opens', (_, typed) => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(text(0));
+      type(0, typed);
+      clock.tap(screen.getByRole('button', { name: removeFromLabel('Morning habits', 6) }));
+      expect(all.saveWeek).toHaveBeenCalledTimes(1);
+      clock.tap(text(0));
+      expect(labelField(text(0))!.value).toBe('After lunch');
+      expect(all.saveWeek).toHaveBeenCalledTimes(1);
     });
   });
 

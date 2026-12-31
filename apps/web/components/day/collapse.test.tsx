@@ -407,19 +407,34 @@ describe('focus when an item’s card goes by itself', () => {
   });
 
   it.each([0, 1])(
-    'item %i of a superset pair removed: the other leaves the superset, and its focus goes to the name',
+    'item %i of a superset pair removed: the other leaves the superset, and keeps its typed number and focus',
     async (gone) => {
       const w = heavyASupersets.workouts.find((x) => x.items.some((i) => i.superset))!;
       const pair = w.items.filter((i) => i.superset?.group === 'a');
       expect(pair).toHaveLength(2);
       const stays = pair[1 - gone]!.name;
       const control = mount(heavyASupersets);
-      act(() => within(card(w.name, stays)).getAllByRole('textbox')[0]!.focus());
+      const field = within(card(w.name, stays)).getAllByRole<HTMLInputElement>('textbox')[0]!;
+      act(() => field.focus());
+      fireEvent.change(field, { target: { value: '12' } });
+      const list = field.closest('ul')!;
+      expect(list.getAttribute('aria-label')).toBe(DAY_COPY.superset('A'));
+      const rest = DAY_COPY.rest(w.restAfter.a!);
+      expect(within(workout(w.name)).getByText(rest)).toBeTruthy();
       const next = withoutPrescription(control.plan, w.name, pair[gone]!.name);
       // A saved workout never keeps a group of one: the item that stays is no longer in a superset.
       itemOf(next, w.name, stays).superset = null;
+      delete next.workouts.find((x) => x.name === w.name)!.restAfter.a;
       await act(async () => control.setPlan(next));
-      expectFocusOnName(w.name);
+      expect(document.activeElement).toBe(field);
+      expect(field.value).toBe('12');
+      // Nothing is left to say it is in a superset: no name, title, inset, rest or "A1".
+      expect(field.closest('ul')).toBe(list);
+      expect(list.hasAttribute('aria-label')).toBe(false);
+      expect([...list.parentElement!.children]).toEqual([list]);
+      expect(list.parentElement!.className).toBe('');
+      expect(within(workout(w.name)).queryByText(rest)).toBeNull();
+      expect(within(list).getByRole('heading', { level: 4 }).textContent).toBe(stays);
     },
   );
 
@@ -439,6 +454,32 @@ describe('focus when an item’s card goes by itself', () => {
     expect(card(w.name, second!.name)).toBe(before);
     expect(field.value).toBe('12');
     expect(document.activeElement).toBe(field);
+  });
+
+  it('the first of three in a superset moved above another card: the others keep theirs', async () => {
+    const plan: DayPlan = structuredClone(heavyASupersets);
+    const w = plan.workouts.find((x) => x.items.some((i) => i.superset))!;
+    const trio = w.items.slice(0, 3);
+    const [first, second] = trio;
+    const alone = structuredClone(w.items.at(-1)!);
+    for (const [i, one] of trio.entries()) one.superset = { group: 'a', order: i + 1 };
+    alone.superset = null;
+    w.items = [alone, ...trio];
+    const control = mount(plan);
+    const field = within(card(w.name, second!.name)).getAllByRole<HTMLInputElement>('textbox')[0]!;
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: '12' } });
+    const next: DayPlan = structuredClone(control.plan);
+    const after = next.workouts.find((x) => x.name === w.name)!;
+    const [z, a, ...rest] = after.items;
+    a!.superset = null;
+    after.items = [a!, z!, ...rest];
+    await act(async () => control.setPlan(next));
+    expect(within(card(w.name, first!.name)).getByRole('heading', { level: 4 }).textContent).toBe(
+      first!.name,
+    );
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe('12');
   });
 
   it('a kept card that goes because the day closed: focus ends on the notice, not the name', async () => {

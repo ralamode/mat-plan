@@ -15,6 +15,181 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### The legacy-movements correction refuses to run beside a set-null link into `movements`, which blocks S1's A4 (added 2026-12-29, the review of the check on the code in production)
+
+- **What & why it's debt:** `packages/db/scripts/corrections/movement-gates.ts` refuses when any foreign key into
+  `movements` doesn't abort a delete. That was right while there was none. A4, the captures migration in
+  [S1's plan](./plans/beta1-g2-s1a-days-kept.md), adds one on `captured_rows`.
+- **Impact:** **blocks A4.** The check on the code in production is red on A4 until the correction in production accepts
+  that link, and there is no exception for it.
+- **Proposed fix:** one small PR before A4: the correction accepts that one link by name, says what a delete does to the
+  captured row, and still refuses any other. It reaches production before A4 merges.
+- **Severity:** medium: nothing is wrong today, and it has to be done before A4.
+
+### A migration that drops a foreign key can't pass the check on the code in production (added 2026-12-29, that check's review)
+
+- **What & why it's debt:** the check is red when a foreign key the old code declares is gone
+  (`packages/db/scripts/verify/last-deploy.ts`, `finish`), so a renamed key can't hide a changed delete rule. A
+  migration that drops one on purpose has no way to say so.
+- **Impact:** none today: no planned migration drops a foreign key. The first one that does is blocked until this is built.
+- **Proposed fix:** a third kind of entry, `gone`, that names the key and is met only when it is absent.
+- **Severity:** low, until such a migration is planned.
+
+### Two CI scripts each add a planted migration to the journal their own way (added 2026-12-29, the review of the check on the code in production)
+
+- **What & why it's debt:** `.github/scripts/last-deploy-run.sh` and `upgrade-selftest.sh` both refuse a dirty checkout,
+  write a planted migration with its journal entry, and restore the folder afterwards. Sharing it means editing the older
+  script, which the first PR left alone.
+- **Impact:** a change to the journal's format has to be made twice; missing one turns `migrate-upgrade` red, not green.
+- **Proposed fix:** one sourced helper file for the three steps.
+- **Severity:** low.
+
+### No expected streak result has a day that is already final (added 2026-12-30, the review of rows 39 to 43)
+
+- **What & why it's debt:** every row of `packages/shared/src/streak/vectors.json` is today, yesterday or a closed day.
+  None has the stage `settled`, and the spec's § Vectors names no such day.
+- **Impact:** a `judgeDay` that treats a final day as still open would match every row.
+- **Proposed fix:** S1 tests, beside `judgeDay`, that a settled day gets the same outcome as a closed one with the same facts.
+- **Severity:** medium, before S1's `judgeDay` merges.
+
+### Nothing checks that two matching versions of one workout carry the same confirmed sets (added 2026-12-29, the vectors' review)
+
+- **What & why it's debt:** two matching versions of a workout on one day are one commitment, and a set logged in
+  that workout counts for both (spec Delta 4, item 2). `facts.ts` says so, and row 32 of
+  `packages/shared/src/streak/vectors.json` has facts already built that way. The rows start at the facts, so none
+  of them can catch code that builds the facts with the sets on one version only.
+- **Impact:** a day whose workout is done could read as missed, with every expected result still matched.
+- **Proposed fix:** S1 tests it where the day's facts are built: one logged set shows in both occurrences.
+- **Severity:** medium, before S1's `judgeDay` merges.
+
+### The check that finds unregistered shared schemas misses three kinds of export (added 2026-12-29, #1346's review)
+
+- **What & why it's debt:** the walk in `packages/shared/src/program/read-shapes.test.ts` keeps only a
+  top-level export that is a `z.ZodType`, in a `.ts` file. It does not see a schema inside an exported
+  object or array, a `zod/mini` schema, or one in a `.mts` or `.tsx` file. No module has any of these
+  today, the test's own registry aside. Nor does it hold the listed exemptions to the `movedBy` and
+  reserved-name proofs.
+- **Impact:** a shape added in one of those forms would skip the proofs with nothing failing. Invariant
+  38 of the [contract's guide](./features/program-contract.md) says what is not seen.
+- **Proposed fix:** match `z.core.$ZodType`, descend one level into plain objects and arrays, widen the
+  file pattern, and plant one of each in the walk's control.
+- **Severity:** low.
+
+### The control-character check exempts a whole input by its name (added 2026-12-29, #1346's review)
+
+- **What & why it's debt:** `HELD` in `packages/shared/src/program/control-chars.test.ts` names
+  schemas, not fields, so a second text field added to an input already named there passes untested.
+- **Impact:** a new field could take a control character, which Postgres refuses for text (NUL) with an
+  error page instead of a message.
+- **Proposed fix:** key the list by the field paths the discovery already finds.
+- **Severity:** low.
+
+### A weigh-in's note accepts a control character (added 2026-12-29, #1346's review)
+
+- **What & why it's debt:** `freeTextNoteSchema` (`packages/shared/src/text.ts`) refuses a line break
+  and no other control character, and `logBodyweightSchema` takes its `notes` through it. Postgres cannot
+  store a NUL in text, so the insert would throw rather than refuse. No form sends a weigh-in note, so
+  it takes a hand-made request. Not tried against a database.
+- **Impact:** an error page for the sender; nothing is stored and no one else is affected.
+- **Proposed fix:** refuse `hasControlChar` in `freeTextNoteSchema`, as `shortTextSchema` does, with a
+  test per schema built on it.
+- **Severity:** low.
+
+### No sample data shows an extra with a distance unit (added 2026-12-30, the History shapes' review)
+
+- **What & why it's debt:** every extra in `packages/shared/src/history/fixtures.ts` and `progress/fixtures.ts` has
+  `unit: null`. The samples have no movement measured by distance.
+- **Impact:** none yet. A Last time or History screen built from the samples could drop the unit, show "1 × 2.5" for
+  2.5 miles, and still pass its tests.
+- **Proposed fix:** add a distance movement to the samples, with one extra of 2.5 `mi`, before the first screen that
+  shows an extra's amount.
+- **Severity:** low.
+
+### What a deleted set or note still shows on a day (added 2026-12-30, the History shapes' privacy review)
+
+- **What & why it's debt:** three gaps. (1) A note on a planned item whose own sets were all deleted, while the workout
+  keeps another, has no screen on a day over seven days old: three docblocks in `program/day-shapes.ts` say an item with
+  no logged row is absent, so nobody could remove the note once the sets are erased. (2) An un-ticked set's numbers stay
+  on its row for seven days where a forgotten set can be added, not two, and no spec line decides that. (3) `PERSON_KEY`
+  in `streak/shapes.test.ts` (#1360) misses `untickedBy`, `clearedBy`, `restoredBy`, `loggedBy` and a membership's id.
+- **Impact:** none yet. No writer stores a note, and no read sends these.
+- **Proposed fix:** before S5 stores a note, list an item with a note and no row, with a fixture. S3b keeps `unticked` to
+  `writable` days or the spec states the exception. F0's groups shapes widen the pattern, `endedBy` allowed by name.
+- **Severity:** medium, before S5.
+
+### Two reads gate 2's History screens need have no shape yet (added 2026-12-30, the History shapes' review)
+
+- **What & why it's debt:** "Forgot to log something?" lists the last seven days' workouts with sets missing, and
+  a cleared day's Restore all says which records did not come back. No read holds the first, and
+  `restoreClearResultSchema` only counts. A day's deleted weigh-ins have no shape either: H9 shows them with Put back, and
+  needs `canCorrect` on a live one. `canAddForgotten` is also accepted on a `writable` day, which its docblock rules out.
+- **Impact:** none until S3b. Each is an added read or an added key.
+  `showsOnlyLogged` reads the flag, but its callers in `queries/day/day-plan.ts` and `program/fixtures/build.ts` pass two
+  others, so setting it on the plan alone would drop the unlogged workouts.
+- **Proposed fix:** H3b adds the first, the check on the flag and the flag to both calls, R5 the second, H9's PR the weigh-ins, each with its own fixture.
+- **Severity:** low.
+
+### What the History and Progress shapes leave to the slices that use them (added 2026-12-30, the History shapes' review)
+
+- **What & why it's debt:** `tolerantDayPlanSchema` repairs `slot` and `origin` only, so a later sixth activity or
+  a new `deleted` kind would fail an older native client's whole day. The oldest row of a weigh-in range has no
+  reading before it for "From the one before". `program/` reads `ACTIVITIES` from `history/words`, the one import that
+  way round. The restore's answers have no maximum, one workout card may be sent twice, and the spec orders a day's
+  sets by when they were made while the history cursor orders them by workout. `progress/shapes.ts` is tested from
+  `history/shapes.test.ts`. Correcting an unplanned set or an activity answers no stored values, unlike
+  `rowResultSchema`.
+- **Impact:** none yet. No native client exists and nothing sends these.
+- **Proposed fix:** S4 adds the earlier reading and settles the order; S3b moves the activity words to their own
+  file and splits the test; the tolerant reader drops a member it does not know before the first native client.
+- **Severity:** low.
+
+### The streak's lists have no page size, and today carries no date (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `excusalsOf.excusals` has no limit or cursor, which ADR 0010 §1 asks of a list.
+  `streakFor`'s `today` and `yesterday` do not say which day they mean, and no read gives the
+  group's zone by name without an athlete.
+- **Impact:** none on the web in S1. A cached read, or an athlete with their own zone (S2), could be misread.
+- **Proposed fix:** three additive keys, each added by the first slice that needs it.
+- **Severity:** low.
+
+### Streak word and fixture guards are lists kept by hand (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `streak/words.ts` and `caller-words.ts` are zod-free by convention: the guard in
+  `apps/web/test/client-routes-are-zod-free.test.ts` checks them only once a guarded route imports them. The
+  sign-in id scan in `streak/shapes.test.ts` reads the fixture modules it names. The proof of
+  `OWNER_ACTIONS` sits in the streak's test, and `DAY_FINAL` in `hide.ts`, though other groups use both.
+  The fixture-id walk in `fixtures.test.ts` does not read `streak/fixtures`, so its excusal rule has no id to
+  check yet; and the root-barrel check lets through a schema that a module already in the barrel also exports.
+- **Impact:** a later group's fixtures could go unscanned, or zod could enter a words module, with no test failing.
+- **Proposed fix:** name the two words modules in the guard, find fixture modules by walking the
+  folder, and move the two shared pieces beside `result-of.ts` when the next group needs them.
+- **Severity:** low.
+
+### The form of a time zone's name is written in two places (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `zoneNameSchema` (`packages/shared/src/streak/shapes.ts`) and `isIanaTimeZone`
+  (`apps/web/lib/date.ts`) each say which names are taken. They agree today.
+- **Impact:** a change to one could let a zone through that the other refuses.
+- **Proposed fix:** S1 moves the rule beside the training day in `packages/shared`, and both read it.
+- **Severity:** low.
+
+### The archive action spells `not_owner` itself (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `apps/web/app/p/profile-actions.ts` compares with the literal, while the DAL answers
+  with `NOT_OWNER` (`packages/shared/src/caller-words.ts`). The module's imports are pinned in
+  `apps/web/test/server-actions.json`, so importing the word there is a change the maintainer releases.
+- **Impact:** none today: the union types the literal, so a renamed word fails the typecheck.
+- **Proposed fix:** import the word, and pin it, the next time that action's imports change.
+- **Severity:** low.
+
+### A day's facts allow two picked versions of one workout (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `dayFactsSchema` (`packages/shared/src/streak/facts.ts`) takes two versions both
+  marked `picked`, or one picked with no other version beside it.
+- **Impact:** a wrong builder would not be caught by the shape; the vectors judge only legal days.
+- **Proposed fix:** one refinement, with S1's builder.
+- **Severity:** low.
+
 ### A program can ask the athlete to note something, and the day page has nowhere to write it (added 2026-12-23, seen on a phone)
 
 - **What & why it's debt:** an item's instructions are free text, so a program can say "floor or
@@ -49,8 +224,9 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   the statement is that adult's own, and the plan neither sets the two against each other nor
   records it for the future removal writer.
 - **Impact:** an adult who leaves has no request that removes their statement.
-- **Proposed fix:** record the question for `DEL-1`'s removal writer, or ask the maintainer with
-  the plan's other open questions.
+- **Proposed fix:** decided _(maintainer, 2026-12-29)_: the hidden membership, statement included, is
+  erased when that adult asks. Built in [`MEMBER-1`](./plans/member-1-remove-an-adult.md) PR 5, which
+  closes this row.
 - **Severity:** low (no writer exists yet).
 
 ### The create-household correction's refusal does not say what it reads to know the tick has shipped (added 2026-12-17, the 13+ statement plan's re-check)
@@ -63,17 +239,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Impact:** PR 5b picks the trigger without a recorded reason.
 - **Proposed fix:** PR 5b names the trigger in its plan and tests the refusal on it.
 - **Severity:** low.
-
-### The temporary Christmas lights are still in the tree after the season (added 2026-12-17)
-
-- **What & why it's debt:** the 2026 Christmas lights (`components/seasonal/`,
-  `public/seasonal/christmas-2026.css`, and the `<ChristmasLights>` line in `app-shell.tsx`) switch
-  themselves off at 2026-12-28 00:00 America/New_York (the end of December 27), but the code stays until a PR deletes it.
-- **Impact:** none for anyone using the app after that time: the server renders nothing and no page
-  links the stylesheet. Dead code, a dead static file and a test that pins a past date until then.
-- **Proposed fix:** on or after 2026-12-28, delete both folders and the shell's import and line,
-  re-run the shell tests, and check a cold signed-in page loads no `/seasonal/` file.
-- **Severity:** P0 on 2026-12-28 _(maintainer, 2026-12-17)_; low until then (no runtime effect after the end).
 
 ### Which sign-in account is an adult athlete's rests on one owner's word (added 2026-12-17, #1123's review)
 
@@ -360,8 +525,10 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Impact:** bytes on every first load; no correctness risk. Some ARE parsed on the client today
   (`editor-draft.ts`, `item-picker.tsx` parse with input schemas), so those keep a client import.
 - **Proposed fix:** measure first (`next build --analyze`); move the schemas no client parses to
-  `/program/writes` with their types left in the barrel; shrink `FAM1_WRITES_IN_THE_BARREL` in
-  `packages/shared/src/program/read-shapes.test.ts`, which freezes the list until then.
+  `/program/writes` with their types left in the barrel; shrink
+  `WRITES_ALREADY_IN_THE_BARREL` in `packages/shared/src/program/read-shapes.test.ts`, which freezes the
+  list until then. The same list holds nine older practice, hide and clear schemas (`practice-shapes.ts`,
+  `hide.ts`, `clear-day-shapes.ts`), owed the same measurement.
 - **Severity:** low.
 
 ### `/settings` ships without zod only because the bundler drops unused barrel modules; no guard holds it (added 2026-12-01, shared `sideEffects: false`) — ✅ CLOSED 2026-12-04
@@ -469,7 +636,7 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 ### Keyboard focus after a switch from the day page's athlete switcher falls to the page body (added 2026-11-30) — ✅ CLOSED 2026-12-11
 
 > **Closed (tech-debt-3), for keyboard focus.** The rail's focus flag in
-> `components/layout/nav-rail-memory.tsx` now records which nav focus was in (`focusHome`: the
+> `components/layout/nav-rail-memory.tsx` now records which nav focus was in (`lastNavFocus`: the
 > rail or the switcher row), and the fallback's row and the landed page's both restore focus to
 > that nav's `aria-current` pill. The row's restore may scroll the page (it sits in the page's
 > flow; at 200% text a wrapped pill can land below a short screen's fold); the rail's keeps
@@ -477,8 +644,8 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 > `e2e/a11y.spec.ts`'s held switch at 390px, which also asserts the ring shows (`:focus-visible`).
 > **Not closed:** a switch made with a touch screen reader, or with iOS Switch Control or Android
 > Switch Access in tap mode (next entry). "Switch access" in the original record below means a
-> keyboard-driven switch only. A Tab to another pill while the page loads is restored to the opened pill, not the one
-> tabbed to, as the rail does too (the Tech-Debt sheet). The text below is the original record.
+> keyboard-driven switch only. A Tab to another pill while the page
+> loads was restored to the opened pill until 2026-12-27; it now stays on the pill tabbed to. The text below is the original record.
 
 - **What & why it's debt:** Enter on an athlete in the day page's switcher row (below `lg`) removes
   the focused link with the page, and Next (16.5.0) leaves focus on `<body>`. #851 restores focus
@@ -1674,7 +1841,7 @@ success.` Harmless there — nothing referenced the files yet.
 - **Impact:** low today. Reaching these actions takes a Clerk session with a household membership,
   re-checked inside each action (the gate cookie this line also named went at `1d`). The app is a single household on an unlisted URL. Since
   2026-11-19 the export is limited too, so nothing is left on the surfaces this entry counts (the
-  mutations and the export). Page reads and the how-to Route Handler were never in it. Annoying, not dangerous, and visible in the log.
+  mutations and the export). Page reads and the two program Route Handlers (`how-to`, and `items`, about 220 KB before compression) were never in it. Annoying, not dangerous, and visible in the log.
 - **Proposed fix:** ✅ **the mutations half shipped at `AUTH-1` 1c-3b**, keyed by Clerk user id through
   **`checkMutationLimit`** — a second instance of the same fail-open seam, with its own
   `mat-plan:mutate` prefix, not `checkRateLimit` itself — exactly as AGENTS.md's rate-limit line ("auth + mutations +

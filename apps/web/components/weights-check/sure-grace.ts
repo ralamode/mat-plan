@@ -3,7 +3,7 @@
 import { SURE_GRACE_MS } from '@mat-plan/shared/values';
 import { useRef, type KeyboardEvent } from 'react';
 
-/** Now, on the clock `event.timeStamp` uses, for a restart that no event caused (an answer). */
+/** Now, on the clock `event.timeStamp` uses, for a caller with no event at hand (an answer). */
 const eventNow = () => new Event('grace').timeStamp;
 
 /**
@@ -20,7 +20,7 @@ export function useSureGrace() {
     restart: (at: number = eventNow()) => {
       from.current = at;
     },
-    within: (at: number) => at - from.current < SURE_GRACE_MS,
+    within: (at: number = eventNow()) => at - from.current < SURE_GRACE_MS,
   };
 }
 

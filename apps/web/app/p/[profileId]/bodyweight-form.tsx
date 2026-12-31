@@ -17,7 +17,7 @@ import { formatValueUnit } from '@/lib/entries/format-value-unit';
 
 import { type ActionState, INITIAL_ACTION_STATE } from './action-state';
 import { logBodyweightAction } from './actions';
-import { weighInChange } from './bodyweight-change';
+import { announceWeighIn } from './bodyweight-change';
 import {
   FAR_SAVE_ATTR,
   FarWeighInNote,
@@ -57,9 +57,9 @@ import { useSingleValueLive } from './single-value-live';
  *
  * ## The ✓'s announcement names the weight and its change (A-05; L12, BETA1-G1 3a L2-1)
  *
- * "Bodyweight logged: 72 lb. Since Wed: +1.5 lb (1.5 lb more)", so a typo is heard, from the number
- * the form SENT and `reference`, the weigh-in the logged row then measures it from (`weighInChange`,
- * one helper for both).
+ * "Bodyweight logged: 72 lb. Since Wednesday: 1.5 lb more", so a typo is heard, from the number the
+ * form SENT and `reference`, the weigh-in the logged row then measures it from (`announceWeighIn`,
+ * which Change uses too).
  */
 export function BodyweightForm({
   profileId,
@@ -277,7 +277,7 @@ export function BodyweightForm({
 
 /**
  * What a ✓ that stored says (A-05): the weight as sent, then its change since `reference` ("First
- * weigh-in" with none), joined as the prototype's `bw.announce` joins them. The server parses the
+ * weigh-in" with none; `announceWeighIn`). The server parses the
  * same text with the same `parseTypedWeight`, so the number heard is the number stored; a form the
  * server accepted always parses, and the bare announcement covers anything else.
  */
@@ -289,7 +289,6 @@ function loggedAnnouncement(
   const value = parseTypedWeight(String(formData.get('value') ?? ''));
   const unit = String(formData.get('unit') ?? '');
   if (value === null || !isBodyweightUnit(unit)) return BODYWEIGHT_COPY.announcedLogged;
-  return WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged(formatValueUnit(value, unit)), [
-    weighInChange({ value, unit }, reference, day),
-  ]);
+  const done = WEIGH_IN_COPY.logged(formatValueUnit(value, unit));
+  return announceWeighIn(done, { value, unit }, reference, day);
 }

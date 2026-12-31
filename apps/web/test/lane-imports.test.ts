@@ -117,15 +117,20 @@ const ownerOf = (lanes: Map<string, string[]>, path: string): string | null => {
 
 /**
  * Each import from a file in one lane to a file in another (`file:line → target (lane)`), and each
- * specifier in a lane's file the walk cannot follow (`file:line cannot be followed`).
+ * specifier in a lane's file the walk cannot follow (`file:line cannot be followed`). `from` picks
+ * the lanes whose files are read (all of them by default); every lane in `lanes` still owns its
+ * files as a target. A name in `from` that `lanes` does not declare throws: it would read nothing.
  */
 export function crossings(
   lanes: Map<string, string[]>,
   filesOf: (entries: string[]) => string[],
   refs: (file: string) => LaneRef[],
+  from: readonly string[] = [...lanes.keys()],
 ): string[] {
   const out: string[] = [];
-  for (const [lane, entries] of lanes)
+  for (const lane of from) {
+    const entries = lanes.get(lane);
+    if (!entries) throw new Error(`${lane} is not a declared lane`);
     for (const file of filesOf(entries).filter((f) => CODE_EXT.test(f)))
       for (const ref of refs(file)) {
         if (ref.blind) {
@@ -136,6 +141,7 @@ export function crossings(
         if (owner && owner !== lane)
           out.push(`${file}:${ref.line} (${lane}) → ${ref.resolved} (${owner}): ${ref.text}`);
       }
+  }
   return out;
 }
 
@@ -162,7 +168,13 @@ describe('no lane’s file imports another lane’s (BETA1-G1 P76)', () => {
   const reads = concurrentSpecs.map((spec) => ({ spec, read: readLanes(join(REPO_DIR, spec)) }));
   const declared = reads.flatMap(({ read }) => [...(read?.lanes ?? [])]);
   const lanes = new Map(declared);
-  const tracked = (entries: string[]) => trackedAll(...entries);
+  // One `git ls-files` per lane, shared by the empty-lane check and the walks.
+  const listed = new Map<string[], string[]>();
+  const tracked = (entries: string[]) => {
+    let files = listed.get(entries);
+    if (!files) listed.set(entries, (files = trackedAll(...entries)));
+    return files;
+  };
 
   it(`the specs declare exactly ${LANE_COUNT} non-empty lanes, read without errors`, () => {
     // A renamed key, a CRLF spec or a BOM would read as no lanes and pass every check below empty.
@@ -176,9 +188,18 @@ describe('no lane’s file imports another lane’s (BETA1-G1 P76)', () => {
     for (const [lane, entries] of lanes) expect(entries.length, lane).toBeGreaterThan(0);
   });
 
-  it('the tree: no import crosses a lane', () => {
+  it('the tree: every lane but the ones named empty holds code', () => {
     expect(emptyLaneProblems(lanes, tracked, EMPTY_LANES)).toEqual([]);
-    expect(crossings(lanes, tracked, (f) => refsOf(f))).toEqual([]);
+  });
+
+  // One test per lane, not one for the tree. The walk parses every lane file with the compiler (about
+  // 2.4 MB today, each file once); under `--coverage` (metrics.yml) the parse alone measured 7 to 10
+  // times slower locally, and the whole tree in one test timed out at vitest's 5 s limit on CI
+  // (2026-12-27). The work is the same, split: the largest lane holds about half of it, so this
+  // roughly doubles the margin and does not remove the limit. Each lane's walk is its own unit of
+  // work, and a failure names the lane it is in.
+  it.each([...lanes.keys()])('the tree: no import from a file in %s crosses a lane', (lane) => {
+    expect(crossings(lanes, tracked, (f) => refsOf(f), [lane])).toEqual([]);
   });
 
   describe('controls', () => {
@@ -194,6 +215,18 @@ describe('no lane’s file imports another lane’s (BETA1-G1 P76)', () => {
     it('a file that imports nothing of another lane passes', () => {
       const text = "import { PROGRAMS_LABEL } from '@/lib/constants';\n";
       expect(crossings(LANES, files, (f) => refsOf(f, text))).toEqual([]);
+    });
+
+    it('`from` reads only the named lanes’ files, and every lane still owns its targets', () => {
+      const text = "import { BUILDER_COPY } from '@/components/program-builder/builder-text';\n";
+      const refs = (f: string) => refsOf(f, text);
+      expect(crossings(LANES, files, refs, ['lane-b'])).toEqual([]);
+      expect(() => crossings(LANES, files, refs, ['lane-gone'])).toThrow(
+        'lane-gone is not a declared lane',
+      );
+      expect(crossings(LANES, files, refs, ['lane-a'])).toEqual([
+        `${FILE}:1 (lane-a) → apps/web/components/program-builder/builder-text.ts (lane-b): ${text.trim()}`,
+      ]);
     });
 
     // Each form names lane B's `builder-text.ts`; each must be caught on its own.

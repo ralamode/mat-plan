@@ -2,6 +2,7 @@ import type { DayClearRefusal, PracticeMinutesProblem } from '@mat-plan/shared';
 import {
   ACTIVITY_TYPE_KEYS,
   LOOK_AHEAD_DAYS,
+  MAX_DAY_EXTRAS,
   MAX_HOUSEHOLD_ATHLETES,
   PRACTICE_MINUTES_MAX,
   PRACTICE_MINUTES_MIN,
@@ -375,7 +376,7 @@ export const SIGN_IN_COPY = {
 } as const;
 
 /**
- * The site footer's two items (PRIV-2). `/privacy` is the SECOND room a stranger can walk into —
+ * The site footer's two items (PRIV-2; household setup shows only the notice). `/privacy` is the SECOND room a stranger can walk into —
  * someone arriving from a consent screen with no idea what this app is — and the deleted gate page's
  * way-back link recorded the same rule: the one room a stranger can walk into needs an exit. One
  * `<footer>` in the root layout, so a family inside the app can reach the notice too.
@@ -807,8 +808,8 @@ export const LOGGED_SR_LABEL = 'Logged';
  * - `saveLabel` / `clearLabel` / `cancelLabel`: the inline ✓'s name (`Save weight`, or `Clear
  *   weight` while an empty ✓ would clear: plan W5; the icon-only pair, 2026-11-16) and the ✕'s. The
  *   ✓ looks the same either way; the hint says a blank clears.
- * - `clearHint`: always under the open editor, so a blank ✓ is never a surprise. "Clear", not
- *   "remove": the row is hidden, not erased, until `PRIV-3` (delete-and-restore.md's trap).
+ * - `clearHint`: under the open editor, except while it asks about a far weight, so a blank ✓ is
+ *   never a surprise. "Clear", not "remove": the row is hidden, not erased, until `PRIV-3` (delete-and-restore.md's trap).
  * - `blankSave`: an archived athlete's empty ✓, refused (there is no field to re-enter into). It names
  *   the ✓, so it renders through `TickedCopy` and a screen reader hears the ✓'s name.
  * - `announced*`: what the live region says (plan W6); a clear's line is SHOWN as well, because it
@@ -1081,6 +1082,17 @@ export const DAY_NAV_LABEL = 'Change day';
  * technical; keep it plain.
  */
 export const CLOSED_DAY_NOTICE = 'Past days are locked. Today and yesterday stay open.';
+/**
+ * Today's page's way to a workout missed on an earlier day (P3), as spoken inside a sentence; the
+ * button adds its ellipsis (`MISSED_WORKOUT_BUTTON`). The notice below names it.
+ */
+export const MISSED_WORKOUT_NAME = 'Move a missed workout';
+export const MISSED_WORKOUT_BUTTON = `${MISSED_WORKOUT_NAME}…`;
+/**
+ * Its second line while the day is in a missed workout's window. It does not say one was missed, nor
+ * that the button is there: a workout due every day has no day to move to, and is not offered.
+ */
+export const MISSED_ON_TODAY_NOTICE = `Some missed workouts can still be moved: look for “${MISSED_WORKOUT_BUTTON}” on today’s page.`;
 
 /** The pending label on every Save button (amend islands and the routine editor). */
 export const SAVING_LABEL = 'Saving…';
@@ -1424,7 +1436,8 @@ export const ATHLETE_FORM_COPY = {
    */
   notSavedCheckMessage: 'Not saved. Check the message on this form.',
   /**
-   * Everything wrong was corrected while the answer was on its way, so no error shows. Without a line
+   * Everything wrong was corrected while the answer was on its way, so no error shows (the fields are
+   * locked by then: only a keyboard's late composition can still do that). Without a line
    * the button only goes back to its label (`useNothingShown`). Not "yet": straight after "Adding…"
    * that reads as "still working".
    */
@@ -1446,6 +1459,16 @@ export const ATHLETE_FORM_COPY = {
   renameLink: (name: string) => `→ Rename ${name}`,
   /** The rename screen's way back to the athlete. */
   backTo: (name: string) => `← ${name}`,
+} as const;
+
+/**
+ * The way to the screen where a group renames an exercise it added (`SETTINGS_MOVEMENTS_PATH`): its
+ * name and the line under it. Here because Group settings and Programs both link there, and neither
+ * lane may import the other's file (`test/lane-imports.test.ts`).
+ */
+export const CUSTOM_ITEMS_LINK = {
+  title: 'Your custom items',
+  hint: 'Rename an exercise your group added',
 } as const;
 
 /**
@@ -1628,6 +1651,7 @@ export const CLEAR_DAY_COPY = {
   sessionStays:
     'Workout names, and any notes written with them, stay with the day; only the entries are hidden.',
   summaryWorkout: (name: string, count: number) => `${name} (${entriesText(count)})`,
+  summaryExtras: (n: number) => plural(n, { one: '1 extra', other: `${n} extras` }),
   summaryWeighIns: (n: number) => plural(n, { one: 'bodyweight', other: `${n} weigh-ins` }),
   summaryPractices: (n: number) =>
     plural(n, { one: 'wrestling practice', other: `${n} wrestling practices` }),
@@ -1676,6 +1700,24 @@ export const CLEAR_DAY_COPY = {
       one: '1 wasn’t, because the day already has one in its place.',
       other: `${k} weren’t, because the day already has one in each place.`,
     })} ${entriesText(m)} from an earlier clear ${m === 1 ? 'is' : 'are'} still hidden.`,
+  /**
+   * Some of the clear's extras found no room (`MAX_DAY_EXTRAS`), so the banner stays and offers them
+   * again. One line for every mix: what came back, what was replaced since, the extras, an older clear.
+   */
+  restoredPastLimit: (r: number, k: number, past: number, m: number) =>
+    [
+      r ? `Restored ${entriesText(r)}.` : 'Nothing was restored.',
+      k
+        ? plural(k, {
+            one: '1 wasn’t, because the day already has one in its place.',
+            other: `${k} weren’t, because the day already has one in each place.`,
+          })
+        : '',
+      `There was no room for ${plural(past, { one: '1 extra', other: `${past} extras` })}: a day holds at most ${MAX_DAY_EXTRAS}. Remove some under Extras, then restore again.`,
+      m ? `${entriesText(m)} from an earlier clear ${m === 1 ? 'is' : 'are'} still hidden.` : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
   restoredOlderLeft: (r: number, m: number) =>
     `Restored ${r}. ${entriesText(m)} from an earlier clear ${m === 1 ? 'is' : 'are'} still hidden.`,
   nothingToRestore: 'Nothing left to restore.',

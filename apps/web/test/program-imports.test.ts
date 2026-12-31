@@ -85,6 +85,9 @@ const ENTRIES_DAL = 'apps/web/lib/dal/entries.ts';
 const SETUP_DAL = 'apps/web/lib/dal/setup/';
 /** Household setup's Server Action module (2w1), and the one page that imports it (2w3). */
 const SETUP_ACTIONS = 'apps/web/app/setup-actions.ts';
+/** GROUP-1: the group's name and its rename, and the action that calls the rename. */
+const HOUSEHOLD_SETTINGS_DAL = 'apps/web/lib/dal/household-settings.ts';
+const SETTINGS_ACTIONS = 'apps/web/app/settings/actions.ts';
 const SETUP_PAGE = 'apps/web/app/p/page.tsx';
 const WEB = 'apps/web/';
 const WEB_TEST = 'apps/web/test/';
@@ -159,6 +162,10 @@ const OVERRIDES: Record<string, readonly string[]> = {
   resolveDayPlan: [DAY_DAL],
   logRow: [DAY_DAL],
   untickRow: [DAY_DAL],
+  // The extras writes (chunk 2w 2w8).
+  addExtra: [DAY_DAL],
+  removeExtra: [DAY_DAL],
+  restoreExtra: [DAY_DAL],
   retickRow: [DAY_DAL],
   amendRow: [DAY_DAL],
   prescriptionLiveIn: [DAY_DAL],
@@ -169,11 +176,24 @@ const OVERRIDES: Record<string, readonly string[]> = {
   liveTemplateBlockIn: [],
   // PRIV-3 3-i: the erasure's resolve (live or hidden). The app resolves with `isLiveProfile`.
   athleteInHousehold: [],
+  // Holds its lock only inside a transaction, so on the app's bare `db` it would guard nothing.
+  lockProfileExclusive: [],
   // Chunk 2w 2w1: the setup writer and D8's point read are the setup DAL's alone. The writer's own
   // use of the predicate (`isEligibleCreateAdmission`) is not published, so it stays in the package.
   setupAnswerWithoutClerk: [SETUP_DAL],
   setupHousehold: [SETUP_DAL],
   holdsEligibleCreateAdmission: [SETUP_DAL],
+  // The operator Admit screen, PR 1: the admit core is published for PR 3's DAL, and nothing imports
+  // it until then. PR 3 names its one importer here.
+  admitAddress: [],
+  withAdmitLockTx: [],
+  clerkInvitationsPortOver: [],
+  ADMIT_DEADLINE_MS: [],
+  ADMIT_DAYS: [],
+  // GROUP-1 PR 1: the group's rename and the read of its name are the household-settings DAL's alone,
+  // so no other file can show the name (plan acceptance 6) or rename with a scope of its own.
+  renameHousehold: [HOUSEHOLD_SETTINGS_DAL],
+  householdName: [HOUSEHOLD_SETTINGS_DAL],
 };
 
 /** Where lane P's writers and reads are defined: a name that ORIGINATES here is lane P's. */
@@ -252,7 +272,16 @@ let previewFiles: string[] | undefined;
 type ModuleRule = { readonly files: readonly string[]; may: (file: string) => boolean };
 const MODULES: readonly ModuleRule[] = [
   {
-    files: ['apps/web/app/programs/actions.ts', 'apps/web/app/programs/actions.contract.ts'],
+    files: ['apps/web/app/programs/actions.ts'],
+    // The day page's Move day is the program page's own action (Beta 1 chunk 2w), so the case table's
+    // runner finds one action behind the member. The day page may not import the contract object.
+    may: (f) =>
+      f === DAY_PAGE ||
+      PROGRAM_PAGE.test(f) ||
+      /^apps\/web\/app\/programs\/actions(?:\.contract)?\.ts$/.test(f),
+  },
+  {
+    files: ['apps/web/app/programs/actions.contract.ts'],
     may: (f) =>
       PROGRAM_PAGE.test(f) ||
       // The contract assembles the actions (7a-ii), so it imports `./actions`; the module's own
@@ -264,6 +293,19 @@ const MODULES: readonly ModuleRule[] = [
     // is its one importer (2w3), and hands the action to the screen as a prop.
     files: [SETUP_ACTIONS],
     may: (f) => f === SETUP_PAGE,
+  },
+  {
+    // GROUP-1 PR 1: the rename's action ships before Group settings' form; PR 2 makes the settings
+    // page its one importer.
+    files: [SETTINGS_ACTIONS],
+    may: () => false,
+  },
+  {
+    // GROUP-1 PR 1: the action is the DAL's one importer, and `server-actions.json` pins that it takes
+    // `renameCallersHousehold` alone, so `getHouseholdName` has no importer yet. PR 2 widens this to
+    // the settings page, which reads the name.
+    files: [HOUSEHOLD_SETTINGS_DAL],
+    may: (f) => f === SETTINGS_ACTIONS,
   },
   {
     files: ['apps/web/app/p/[profileId]/row-actions.ts'],
@@ -560,6 +602,20 @@ const LP_Q = 'packages/db/src/queries/program/';
  * ({@link dbImporters}). A change here is a reviewed change to who can reach a writer.
  */
 const DB_IMPORTERS: Record<string, Record<string, string>> = {
+  // The operator Admit screen, PR 1: the admit core, published for PR 3 and imported by no app file.
+  'packages/db/src/admit/clerk-port.ts': {
+    'packages/db/src/admit/lock.test.ts': 'static',
+    [DB_INDEX]: 're-export',
+  },
+  'packages/db/src/admit/core.ts': {
+    'packages/db/src/admit/core.test.ts': 'static',
+    'packages/db/src/admit/lock.test.ts': 'static',
+    [DB_INDEX]: 're-export',
+  },
+  'packages/db/src/admit/lock.ts': {
+    'packages/db/src/admit/lock.test.ts': 'static',
+    [DB_INDEX]: 're-export',
+  },
   // resolveDayPlan, through the day queries' barrel.
   'packages/db/src/queries/day/day-plan.ts': {
     'packages/db/src/queries/day/index.ts': 're-export',
@@ -572,11 +628,15 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
   'packages/db/src/queries/live-sets.ts': {
     [DB_INDEX]: 're-export',
     'packages/db/src/queries/day/stored-row-values.ts': 'static',
+    // An extra's stored sets (chunk 2w 2w8).
+    'packages/db/src/queries/day/extras.ts': 'static',
   },
   // logRow, untickRow, retickRow, amendRow: the day writers' barrel, then the entry.
   'packages/db/src/writers/day/amend-row.ts': {
     'packages/db/src/writers/day/index.ts': 're-export',
   },
+  // addExtra, removeExtra, restoreExtra (chunk 2w 2w8).
+  'packages/db/src/writers/day/extras.ts': { 'packages/db/src/writers/day/index.ts': 're-export' },
   'packages/db/src/writers/day/log-row.ts': { 'packages/db/src/writers/day/index.ts': 're-export' },
   'packages/db/src/writers/day/index.ts': { [DB_INDEX]: 'star' },
   // The ownership helpers: the entry, and lane P's writers and reads, which compose them; the day
@@ -589,6 +649,9 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
     [`${LP_Q}program-list.ts`]: 'static',
     [`${LP_Q}program-view.ts`]: 'static',
     [`${LP_Q}workout.ts`]: 'static',
+    // lockProfileExclusive: Add an extra and its Undo, and Restore all.
+    'packages/db/src/writers/day/row-steps.ts': 'static',
+    'packages/db/src/writers/hide.ts': 'static',
     [`${LP_W}assign.ts`]: 'static',
     [`${LP_W}copy-workout.ts`]: 'static',
     [`${LP_W}create-program.ts`]: 'static',
@@ -596,13 +659,17 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
     [`${LP_W}rename-program.ts`]: 'static',
     [`${LP_W}save-week.ts`]: 'static',
     [`${LP_W}save-workout.ts`]: 'static',
-    [`${LP_W}seed-fixtures.ts`]: 'static',
+    [`${LP_W}write-world.ts`]: 'static',
   },
   // Lane P's code, from outside lane P: the entry, the test beside a lane P file, and the fixtures
   // seed. Edges inside lane P are exempt (dbImporters).
   [`${LP_Q}index.ts`]: { [DB_INDEX]: 'star' },
   // scheduleFacts, a read: the day resolver takes the same facts as the program page (chunk 2w 2w5).
-  [`${LP_Q}schedule-facts.ts`]: { 'packages/db/src/queries/day/day-plan.ts': 'static' },
+  // The day writers' check takes the same facts, and `isActiveMoveRow`, the rule for a live move (2w6).
+  [`${LP_Q}schedule-facts.ts`]: {
+    'packages/db/src/queries/day/day-plan.ts': 'static',
+    'packages/db/src/queries/day/scheduled.ts': 'static',
+  },
   [`${LP_W}index.ts`]: { [DB_INDEX]: 'star' },
   [`${LP_W}seed-fixtures.ts`]: { 'packages/db/src/seed.ts': 'static' }, // seedProgramFixtures
   // Chunk 2w 2w1: the setup writer through its barrel, and D8's point read, by name, to the entry.
@@ -611,6 +678,12 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
   },
   'packages/db/src/writers/setup/index.ts': { [DB_INDEX]: 'star' },
   'packages/db/src/queries/setup/admission.ts': { [DB_INDEX]: 're-export' },
+  // GROUP-1 PR 1: the group's rename, and the read of its name, which the rename also reads.
+  'packages/db/src/writers/household.ts': { [DB_INDEX]: 're-export' },
+  'packages/db/src/queries/household-name.ts': {
+    [DB_INDEX]: 're-export',
+    'packages/db/src/writers/household.ts': 'static',
+  },
 };
 
 /**
@@ -1330,6 +1403,12 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
           'module: apps/web/app/p/[profileId]/row-actions.ts',
         ),
         fixture(DAY_PAGE, "import { a } from './row-actions';"),
+        fixture(DAY_PAGE, "import { a } from '@/app/programs/actions';"),
+        fixture(
+          DAY_PAGE,
+          "import { P } from '@/app/programs/actions.contract';",
+          'module: apps/web/app/programs/actions.contract.ts',
+        ),
         // Its registry is not an importer either (lane C, #785).
         fixture(
           'apps/web/app/p/[profileId]/row-actions.registry.ts',
@@ -1597,6 +1676,14 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
           importsOf(join(REPO_DIR, f)).imports.some((i) => i.resolved === row),
         );
         expect(importers).toEqual([DAY_PAGE]);
+      });
+
+      it('🔴 the day page takes Move day from the program actions, and no other action', () => {
+        const taken = importsOf(join(REPO_DIR, DAY_PAGE)).imports.filter(
+          (i) => i.resolved === 'apps/web/app/programs/actions.ts',
+        );
+        // One entry per import: a namespace, dynamic or `require` import carries no names.
+        expect(taken.map((i) => i.names)).toEqual([['moveWorkoutAction']]);
       });
     });
 

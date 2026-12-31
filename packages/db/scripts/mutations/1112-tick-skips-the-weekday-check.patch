@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
+--- a/packages/db/src/writers/day/log-row.ts
++++ b/packages/db/src/writers/day/log-row.ts
+@@ -346,7 +346,6 @@
+       }
+       // 8b — on it, but not one of the athlete's weekdays that day, or moved to another day (spec
+       //      K12: one predicate, one code).
+-      refuse(ROW_REFUSAL.not_scheduled);
+     }
+ 
+     // 9 — a set past 1 only on a type with set rows.

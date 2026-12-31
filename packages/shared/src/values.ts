@@ -27,14 +27,16 @@ export {
 } from './profile-kinds';
 export type { ProfileKind } from './profile-kinds';
 // Household setup (Beta 1 chunk 0 PR 3): the name field's limit and prefill, and the words the setup screen
-// routes a result by.
+// routes a result by; and the words Group settings' rename routes a result by (GROUP-1).
 export {
   HOUSEHOLD_DEFAULT_NAME,
   HOUSEHOLD_NAME_MAX,
+  RENAME_HOUSEHOLD_REFUSAL,
+  RENAME_HOUSEHOLD_REFUSALS,
   SETUP_PUBLIC_REFUSAL,
   SETUP_PUBLIC_REFUSALS,
 } from './setup-shapes';
-export type { SetupPublicRefusal } from './setup-shapes';
+export type { RenameHouseholdRefusal, SetupPublicRefusal } from './setup-shapes';
 // The adult's 13+ statement (13+ PR 3, `a13m`): the setup and join screens show the current
 // version's wording beside the box and send the version.
 export {
@@ -66,7 +68,7 @@ export {
 // a number is spelled, how old a last weight is, the entry that keeps one, how many one request takes, and
 // the grace after they show.
 export { keptProgramWeight, keptWeight, WEIGHT_OUTCOME } from './program/kept-weights';
-export { MAX_KEPT_PROGRAM_PAIRS, MAX_KEPT_PROGRAM_WEIGHTS } from './program/limits';
+export { MAX_DAY_EXTRAS, MAX_KEPT_PROGRAM_PAIRS, MAX_KEPT_PROGRAM_WEIGHTS } from './program/limits';
 export { quantityText } from './program/quantity-text';
 export { isoDayDiff } from './iso-day-diff';
 export { SURE_GRACE_MS } from './soft-notes';

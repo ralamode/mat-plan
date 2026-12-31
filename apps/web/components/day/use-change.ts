@@ -254,7 +254,8 @@ export function useChange(
   }
 
   function setText(field: RowField, next: string) {
-    setDraft({ ...draft, [field]: next });
+    // From the draft as it is now: two fields typed before hydration are copied in at once.
+    setDraft((was) => ({ ...was, [field]: next }));
     if (line?.kind === 'kept') setLine(null);
     // Typed back to what is stored: nothing is unsaved any more, so a failed save's message goes.
     const backToStored = (Object.keys({ ...draft, [field]: next }) as RowField[]).every(
@@ -427,6 +428,8 @@ export function useChange(
     /** A Change that failed to save, still typed: the row offers to try again. */
     canRetry: dirty && r.error?.write === 'amend' && !r.error.reload,
     pending: r.pending,
+    /** The last change from another phone that was said here: a new object each time. */
+    elsewhere,
     setText,
     revert,
     commit,

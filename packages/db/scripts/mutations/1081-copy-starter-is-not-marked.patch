@@ -1,0 +1,22 @@
+diff --git a/packages/db/src/writers/program/write-world.ts b/packages/db/src/writers/program/write-world.ts
+index b6e4405a..46ccb5fe 100644
+--- a/packages/db/src/writers/program/write-world.ts
++++ b/packages/db/src/writers/program/write-world.ts
+@@ -98,7 +98,7 @@ export async function writeWorldProgram(
+     tx,
+     scope,
+     { clientId, name: program.name },
+-    starterSlug === undefined ? {} : { starterSlug },
++    {},
+   );
+   if (!created.ok && created.reason === PROGRAM_REFUSAL.name_taken) {
+     return { written: false, why: 'name_taken' };
+@@ -113,7 +113,7 @@ export async function writeWorldProgram(
+   // `createProgram` answers a `clientId` with whatever program holds it. One without this starter's
+   // mark is another request's: it is never written into.
+   const block = await programBlockByClientId(tx, scope, clientId);
+-  if ((block?.starterSlug ?? null) !== (starterSlug ?? null)) {
++  if (!block) {
+     return { written: false, why: 'raced' };
+   }
+ 

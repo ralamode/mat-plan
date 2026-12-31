@@ -210,6 +210,7 @@ export function WhosOnIt({
       workout: moved.workout,
       from: moveDaySaid(moved.fromDay, today),
       to: moveDaySaid(moved.toDay, today),
+      past: moved.toDay < today,
     };
     const home = moved.toDay === moved.firstDueDay;
     if (offer.kind !== 'yes') {
@@ -311,6 +312,7 @@ export function WhosOnIt({
       name: athlete.name,
       workout: moved.workout,
       to: moveDaySaid(toDay, today),
+      past: toDay < today,
       kept: keptDaySaid(moved.toDay, today),
     };
     let line: string;
@@ -318,18 +320,19 @@ export function WhosOnIt({
     let stale = false;
     let refresh = false;
     if (result.ok) {
-      // Nothing to do (another device or tab moved it back first) is said as such, not "back today,
-      // not today".
+      // Nothing to do (it was already there: another device, or this phone's own move that landed
+      // after Cancel) is said as such, not "back today, not today".
       line =
         result.fromDay === result.toDay
           ? backElsewhereText(
-              { ...said, to: moveDaySaid(result.toDay, today) },
+              { ...said, to: moveDaySaid(result.toDay, today), past: result.toDay < today },
               moved.toDay === moved.firstDueDay,
             )
           : backOnText({
               ...said,
               from: moveDaySaid(result.fromDay, today),
               to: moveDaySaid(result.toDay, today),
+              past: result.toDay < today,
             });
       tone = 'status';
       refresh = true;

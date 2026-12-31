@@ -700,6 +700,14 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
 
 ## Vitest / RTL (component tests)
 
+- **A source-scan test near 5 s under coverage while the tests beside it, reading the same files,
+  take milliseconds.** → `stripComments` memoizes by file name and text. One guard in
+  `packages/db/src/scope.test.ts` passed the repo-relative name and the rest the absolute one, so
+  it parsed every swept file outside `lib/dal` a second time, 544 of them (2.6 s under coverage,
+  run alone). Its neighbours only looked fast because a `describe` body had already parsed every
+  file while the file was collected, which no test's time includes. → Strip under the name `code()` uses. **Spot it:** count the
+  stripper's parses per test (a temporary counter read in `afterEach`); per-test times hide
+  collection-time work.
 - **A `fetch` stub installed after importing Clerk's backend SDK is never called, and the request
   goes out.** → The A3 probe for `BETA1-G1` chunk 5a (2026-12-01) stubbed `globalThis.fetch` and
   then called `createClerkClient(...).users.getUser(...)`. The import had run first, so the call

@@ -5,6 +5,7 @@ import {
   SEED_PROFILE_2_NAME,
   SEED_PROFILE_NAME,
   SURE_GRACE_MS,
+  SLOT_LABEL_MAX,
 } from '@mat-plan/shared';
 import { familyProgram } from '@mat-plan/shared/program/fixtures';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -22,6 +23,9 @@ import {
   startingNamesText,
   startLabel,
   addOnLabel,
+  removedRowText,
+  removeFromLabel,
+  undoLabel,
   WEEK_COPY,
   WEIGHTS_CHECK_COPY,
   weightsToCheckText,
@@ -341,8 +345,7 @@ test('the Put-on dialog asking for days meets the a11y bar at 360px (Beta 1 spec
 test('Move a day meets the a11y bar at 360px: its rows and its sheet (Beta 1 spec P2)', async ({
   page,
 }) => {
-  // The preview route: its fake carries moveWorkout, so "Move a day" shows there and not yet on a
-  // real page. An open sheet is a state no fixture loads, so the preview walk does not see it.
+  // The preview route: a fixture's days are fixed, a real page's are not. An open sheet is a state no fixture loads, so the preview walk does not see it.
   const fixture = 'occurrences-two-programs';
   const view = PREVIEW_PROGRAM_VIEWS[fixture];
   const [athlete] = view.athletes;
@@ -591,6 +594,7 @@ test('a first move’s late line lifts the focused control clear; a move home of
         ...said,
         from: moveDaySaid(tomorrow, view.today),
         to: moveDaySaid(view.today, view.today),
+        past: false,
       }),
       { exact: true },
     ),
@@ -792,6 +796,79 @@ test("the week's controls fit at 320px and at 200% text, with a form open too", 
       return inner - button.getBoundingClientRect().left;
     });
     expect(spill, 'Cancel starts inside its form’s padding').toBeLessThanOrEqual(0.5);
+  }
+});
+
+test('no word in the week’s rows breaks across lines at large text, "… removed" included', async ({
+  page,
+}) => {
+  const fixture = 'athlete-weekdays';
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  const week = page.getByRole('region', { name: BUILDER_COPY.week, exact: true });
+  const [workout, saturday] = ['Conditioning', 6];
+  const undo = week.getByRole('button', { name: undoLabel(workout, saturday), exact: true });
+  await expect(async () => {
+    const remove = week.getByRole('button', {
+      name: removeFromLabel(workout, saturday),
+      exact: true,
+    });
+    if (!(await undo.isVisible())) await remove.click({ timeout: 500 });
+    await expect(undo).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+  const removedRow = undo.locator('xpath=ancestor::li');
+  await expect(removedRow).toContainText(removedRowText(workout));
+
+  const expectWholeWords = async (state: string) => {
+    await settleAnimations(page);
+    await expectNoHorizontalOverflow(page, state);
+    const words = await week.getByRole('listitem').evaluateAll((rows) =>
+      rows.flatMap((row) => {
+        const found: { word: string; lines: number }[] = [];
+        const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (node.parentElement!.closest('.sr-only')) continue;
+          for (const match of node.textContent!.matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(node, match.index);
+            range.setEnd(node, match.index + match[0].length);
+            const tops = [...range.getClientRects()].map((rect) => Math.round(rect.top));
+            found.push({ word: match[0], lines: new Set(tops).size });
+          }
+        }
+        return found;
+      }),
+    );
+    expect(
+      words.map(({ word }) => word),
+      `${state}: the rows were read`,
+    ).toContain(workout);
+    expect(
+      words.filter(({ lines }) => lines !== 1),
+      `${state}: no word is broken`,
+    ).toEqual([]);
+    const row = (await removedRow.boundingBox())!;
+    const button = (await undo.boundingBox())!;
+    expect(button.x + button.width, `${state}: Undo is inside its row`).toBeLessThanOrEqual(
+      row.x + row.width,
+    );
+  };
+
+  // Normal text: Undo beside the text, so the row is no taller than Undo.
+  await resizeTo(page, NARROW_VIEWPORT);
+  await expectWholeWords('the week at 360px');
+  expect((await removedRow.boundingBox())!.height, 'no taller than Undo at 360px').toBeCloseTo(
+    MIN_TAP_TARGET_PX,
+    0,
+  );
+  // 200% zoom on a 390px and a 360px phone.
+  for (const width of [195, 180]) {
+    await resizeTo(page, { width, height: 2 * width });
+    await expectWholeWords(`the week at ${width}px`);
+  }
+  await doubleTextNow(page);
+  for (const width of [390, 360, 320]) {
+    await resizeTo(page, { width, height: 780 });
+    await expectWholeWords(`the week at ${width}px with 200% text`);
   }
 });
 
@@ -1020,31 +1097,37 @@ test('when two start together, the shared-targets line is in view with Start at 
   await expect(dialog.getByText(sameTargetsText(name))).toBeInViewport();
 });
 
-test('opening a label in the week keeps its workout under the thumb when the one above closes', async ({
-  page,
-}) => {
-  const fixture = 'athlete-weekdays';
-  await page.setViewportSize(NARROW_VIEWPORT);
-  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
-  // An iPhone's Safari has no scroll anchoring to hide the jump, so neither does this.
-  await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' });
-  const week = page.getByRole('region', { name: BUILDER_COPY.week, exact: true });
-  const texts = week.getByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) });
-  const above = texts.first();
-  const tapped = texts.nth(5);
-  await expect(async () => {
-    await above.click();
-    await expect(above).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
-  }).toPass({ timeout: 10_000 });
+for (const typed of [false, true])
+  test(`opening a label in the week keeps its workout under the thumb when the one above ${typed ? 'is saved' : 'closes'}`, async ({
+    page,
+  }) => {
+    const fixture = 'athlete-weekdays';
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+    // An iPhone's Safari has no scroll anchoring to hide the jump, so neither does this.
+    await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' });
+    const week = page.getByRole('region', { name: BUILDER_COPY.week, exact: true });
+    const texts = week.getByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) });
+    const above = texts.first();
+    const tapped = texts.nth(5);
+    const fieldUnder = (text: Locator) => text.locator('xpath=ancestor::li').getByRole('textbox');
+    await expect(async () => {
+      await above.click();
+      await expect(fieldUnder(above)).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 10_000 });
+    // At the cap, so the label it leaves behind wraps and changes the height of the row above.
+    const label = 'long label '.repeat(SLOT_LABEL_MAX).slice(0, SLOT_LABEL_MAX).trim();
+    if (typed) await fieldUnder(above).fill(label);
 
-  // Past the double-tap guard: this is a separate tap.
-  await page.waitForTimeout(DOUBLE_TAP_MS);
-  // High on the screen, so focusing the field under it needs no scroll of the browser's own.
-  await tapped.evaluate((node) => window.scrollBy(0, node.getBoundingClientRect().top - 150));
-  const before = (await tapped.boundingBox())!;
-  const point = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
-  await page.mouse.click(point.x, point.y);
-  await expect(above).toHaveAttribute('aria-expanded', 'false');
-  await expect(tapped).toHaveAttribute('aria-expanded', 'true');
-  expect((await tapped.boundingBox())!.y, 'the tapped text stays put').toBeCloseTo(before.y, 0);
-});
+    // Past the double-tap guard: this is a separate tap.
+    await page.waitForTimeout(DOUBLE_TAP_MS);
+    // High on the screen, so focusing the field under it needs no scroll of the browser's own.
+    await tapped.evaluate((node) => window.scrollBy(0, node.getBoundingClientRect().top - 150));
+    const before = (await tapped.boundingBox())!;
+    const point = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+    await page.mouse.click(point.x, point.y);
+    await expect(fieldUnder(above)).toHaveCount(0);
+    await expect(fieldUnder(tapped)).toBeVisible();
+    if (typed) await expect(above).toContainText(label);
+    expect((await tapped.boundingBox())!.y, 'the tapped text stays put').toBeCloseTo(before.y, 0);
+  });

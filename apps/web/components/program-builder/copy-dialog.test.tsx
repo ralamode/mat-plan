@@ -25,6 +25,7 @@ import {
   BUILDER_COPY,
   COPY_COPY,
   copiedText,
+  copyMayAppearText,
   copyTakenElsewhereText,
   copyTakenText,
   copyTitle,
@@ -38,6 +39,7 @@ import {
 import { NAME_WRAP_CLASS } from '@/lib/constants';
 import { weekdayName } from '@/lib/date';
 import { ProgramScreen } from './program-screen';
+import { WorkoutsList } from './workouts-list';
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -370,6 +372,138 @@ describe('Copy to a program (FAM-1 10b)', () => {
       expect(to().disabled).toBe(false);
     });
 
+    describe('closing before the answer says the copy might still show up', () => {
+      const alert = () => screen.getAllByRole('alert').map((a) => a.textContent);
+      const said = () => screen.getByRole('status').textContent;
+      const trigger = () => screen.getByRole('button', { name: copyToLabel('Heavy A') });
+      const cancel = () =>
+        fireEvent.click(within(dialog()).getByRole('button', { name: BUILDER_COPY.cancel }));
+      const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      /** Long enough for a line reported on the way out: the bar sets it a frame after its report. */
+      const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+      const elsewhere = copyMayAppearText(heavyA.name, adultsOwn!.name, false);
+
+      it('the words', () => {
+        expect(copyMayAppearText('Heavy A', 'Summer', false)).toBe(
+          'Heavy A was already being copied, so it might still show up in Summer. Check there to be sure.',
+        );
+        expect(copyMayAppearText('Heavy A (copy)', 'Summer', true)).toBe(
+          'Heavy A (copy) was already being added, so it might still show up in this program. Check the Workouts list to be sure.',
+        );
+      });
+
+      it.each([
+        ['Cancel', cancel],
+        ['Escape', () => fireEvent.keyDown(document.activeElement!, { key: 'Escape' })],
+      ])('%s: politely, with focus back on "Copy to…"', async (_, close) => {
+        const { copyWorkout } = sending();
+        close();
+        await closed();
+        await waitFor(() => expect(said()).toBe(elsewhere));
+        expect(new Set(alert())).toEqual(new Set(['']));
+        expect(document.activeElement).toBe(trigger());
+        expect(copyWorkout).toHaveBeenCalledTimes(1);
+      });
+
+      it('into this program, it names the copy as it was typed', async () => {
+        page({ copyWorkout: vi.fn(() => new Promise<never>(() => {})) });
+        openCopy();
+        fireEvent.change(to(), { target: { value: familyProgram.programPublicId } });
+        fireEvent.change(within(dialog()).getByLabelText(/^Name/), {
+          target: { value: 'Lighter A' },
+        });
+        fireEvent.click(copyButton());
+        cancel();
+        await waitFor(() =>
+          expect(said()).toBe(copyMayAppearText('Lighter A', familyProgram.name, true)),
+        );
+      });
+
+      it('after a taken name, it names the second copy', async () => {
+        page({
+          copyWorkout: vi
+            .fn()
+            .mockResolvedValueOnce(refusal(PROGRAM_REFUSAL.name_taken))
+            .mockReturnValue(new Promise<never>(() => {})),
+        });
+        openCopy();
+        fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+        fireEvent.click(copyButton());
+        await within(dialog()).findByLabelText(/^Name/);
+        fireEvent.click(copyButton());
+        cancel();
+        await waitFor(() =>
+          expect(said()).toBe(copyMayAppearText(copyName(heavyA.name), adultsOwn!.name, false)),
+        );
+      });
+
+      it.each([
+        ['nothing was sent', false],
+        ['the copy was refused', true],
+      ])('says nothing when %s', async (_, sent) => {
+        if (sent) {
+          const { answer } = sending();
+          answer(PROGRAM_REFUSAL.limit_reached);
+          await waitFor(() => expect(to().disabled).toBe(false));
+        } else {
+          page();
+          openCopy();
+        }
+        cancel();
+        await closed();
+        await settle();
+        expect(said()).toBe('');
+      });
+
+      it.each([
+        ['a success', { ok: true, workoutPublicId: 'late' } as const],
+        ['a refusal', refusal(PROGRAM_REFUSAL.limit_reached)],
+        ['a refusal that closes the sheet', refusal(PROGRAM_REFUSAL.not_found)],
+      ])('%s arriving late leaves the line and the focus alone', async (_, late) => {
+        type Answer = Awaited<ReturnType<ProgramActions['copyWorkout']>>;
+        let answer!: (result: Answer) => void;
+        page({ copyWorkout: vi.fn(() => new Promise<Answer>((resolve) => (answer = resolve))) });
+        openCopy();
+        fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+        fireEvent.click(copyButton());
+        cancel();
+        await waitFor(() => expect(said()).toBe(elsewhere));
+        refresh.mockClear();
+        await act(async () => answer(late));
+        await settle();
+        expect(said()).toBe(elsewhere);
+        expect(document.activeElement).toBe(trigger());
+        expect(refresh).not.toHaveBeenCalled();
+        // Nor is it kept for the next close, which would say it in the line's place.
+        openCopy();
+        cancel();
+        await closed();
+        await settle();
+        expect(said()).toBe(elsewhere);
+      });
+
+      it('is said once: the next opening, closed unsent, reports nothing', async () => {
+        const onStatus = vi.fn();
+        render(
+          <WorkoutsList
+            program={familyProgram}
+            copyWorkout={vi.fn(() => new Promise<never>(() => {}))}
+            onStatus={onStatus}
+          />,
+        );
+        openCopy();
+        fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+        fireEvent.click(copyButton());
+        cancel();
+        await waitFor(() => expect(onStatus.mock.calls).toEqual([[elsewhere]]));
+        openCopy();
+        cancel();
+        await closed();
+        await settle();
+        expect(onStatus).toHaveBeenCalledTimes(1);
+      });
+    });
+
     // Both orders: Cancel drops the answer by itself, and so does the next send.
     describe.each([
       ['a refusal', refusal(PROGRAM_REFUSAL.limit_reached)],
@@ -535,6 +669,43 @@ describe('Copy to a program (FAM-1 10b)', () => {
     await waitFor(() => expect(all.copyWorkout).toHaveBeenCalledTimes(2));
     const [first, second] = vi.mocked(all.copyWorkout).mock.calls.map(([d]) => d.clientId);
     expect(second).not.toBe(first);
+  });
+
+  it.each([/^Name/, /^Label/])(
+    'typing in %s takes the last failure off the footer',
+    async (field) => {
+      page({
+        copyWorkout: vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.retry }),
+      });
+      openCopy();
+      fireEvent.change(to(), { target: { value: familyProgram.programPublicId } });
+      fireEvent.change(within(dialog()).getByLabelText(/^Name/), { target: { value: 'Dawn' } });
+      fireEvent.click(day(1));
+      fireEvent.click(copyButton());
+      await waitFor(() => expect(within(dialog()).getByText(COPY_COPY.failed)).toBeTruthy());
+      fireEvent.change(within(dialog()).getByLabelText(field), { target: { value: 'Dusk' } });
+      expect(within(dialog()).queryByText(COPY_COPY.failed)).toBeNull();
+    },
+  );
+
+  it('typing in Name or Label leaves "full" said: neither makes room', async () => {
+    page({
+      copyWorkout: vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.limit_reached }),
+    });
+    openCopy();
+    fireEvent.change(to(), { target: { value: familyProgram.programPublicId } });
+    fireEvent.change(within(dialog()).getByLabelText(/^Name/), { target: { value: 'Dawn' } });
+    fireEvent.click(day(1));
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(to().getAttribute('aria-invalid')).toBe('true'));
+    const footer = copyButton().getAttribute('aria-describedby')!;
+    const reason = document.getElementById(footer)!.textContent;
+    expect(reason).not.toBe('');
+    for (const field of [/^Name/, /^Label/]) {
+      fireEvent.change(within(dialog()).getByLabelText(field), { target: { value: 'Dusk' } });
+      expect(document.getElementById(footer)!.textContent).toBe(reason);
+      expect(to().getAttribute('aria-invalid')).toBe('true');
+    }
   });
 
   it('a stale page closes, refreshes and says nothing was copied', async () => {

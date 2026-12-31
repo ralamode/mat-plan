@@ -96,27 +96,20 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
 describe('The pending fixtures and the named results: owed by the contract owner, 2w and each Gate B', () => {
   // The contract owner's line (the day fake answers `ROW_RESULTS.replayed`) is a test since chunk 0
   // PR 13 (P81): `apps/web/app/design/program/fakes.test.ts`, "P81 `ROW_RESULTS.replayed`".
-  it.todo(
-    '2w: the day writer answers a replay of a ✓ as the fake does (PR 13, P79): `own_hidden` while the entry is hidden, `{ applied: false }` with the stored values while `entries.amended` is TRUE, else the identical first answer; the amend sets `amended` TRUE, the revive clears it to NULL in its own `.set` in `log-row.ts`, never in the shared `UNHIDE` (`hide.ts`) a re-tick also uses, so ✓ → amend → un-tick → re-tick → replay still answers `applied: false` (board#21); every accepted amend sets it, an unchanged value included; RG37’s `requires` names it as `amended-replay` in `register.ts` (chunk 2a), which this PR flips (spec § Delta 7, decision 1)',
-  );
+  // P79, a replay of a ✓ whose row was amended since: a proof since chunk 2w's 2w7, `db:verify`'s
+  // `verifyAmendedReplay` (`scripts/verify/day.ts`), its race in `scripts/concurrency/`, and RG37.
   // P80, the one origin and copy rule, is a proof since chunk 2c: `db:verify`'s
   // `verifyStoredOrigins` (vectors 11–20), RG07 and RG20; the shared half is
   // `value-origins.test.ts`, "rowCopy and the copied fill".
-  it.todo(
-    '2w: `copyStarter` names the cap behind its `limit_reached` in `copyStarterResultSchema`’s docblock; the preview’s starter fake answers it from an `atCap` seed with no cap named (PR 13, K3)',
-  );
+  // `copyStarter`'s `limit_reached` has no cap behind it today: `copyStarterResultSchema`'s docblock
+  // says so (chunk 2w 2w10), and `db:verify`'s `verifyStarter` proves a household at its item cap
+  // still copies.
   // P78, the day read's `unticked` by the fake's rule: a proof since chunk 2b, `db:verify`'s
   // `verifyUntickedRead` (`scripts/verify/day.ts`) and the pending `unticked-*` fixtures.
+  // Moves' half is done (2w6: the ten move cases run on the real writer, and `db:verify`'s
+  // `scripts/verify/move-workout.ts` holds what a case cannot see, a retry included).
   it.todo(
-    '2w: the resolver’s three `canMoveBack`s and `days`, and the schedule writers’ answers and writes, agree with `schedule-rules.ts` on the case table',
-  );
-  it.todo(
-    '2w: the move writer’s facts hold the athlete’s move rows whatever their assignment, a removed start’s included, so a retry after Take off removed the start answers its receipt (schedule-rules.ts’ replay; #941 review)',
-  );
-  // Setup's half is done (2w1: RG10 and RG48 landed with the `setup` flip, and `Case.action` takes
-  // `SetupActions`' member); the moves' half is left.
-  it.todo(
-    '2w: each move case is added with the writer PR that flips `moves` in `register.ts`, and widens `Case.from` with a pending source with its first case that needs one (P64; PR 10’s P71)',
+    '2w: `days` and Change days’ answers and writes agree with `schedule-rules.ts` on the case table (2w9)',
   );
   it.todo(
     '2w: the resolver agrees with `dueness.ts` on the case table, and each pending DayPlan and ProgramView is its read of the fixture’s world, G1 keys included',
@@ -130,14 +123,9 @@ describe('The pending fixtures and the named results: owed by the contract owner
 // no runner executes yet. A line titled with a G1a id must be gone before the G1a release PR turns
 // on the register's release assertion (`apps/web/test/case-table/register.test.ts`).
 describe('The register’s concurrency and page halves: owed by 2w, the admit correction and lane O', () => {
-  it.todo(
-    'RG02: the second half, two moves of one occurrence as two requests at once, on a real Postgres (2w)',
-  );
+  // RG02's second half, P3's cap under two requests and the ✓ racing a move home, in both orders, run
+  // on a real Postgres since 2w6: `packages/db/scripts/concurrency/moves.ts`.
   it.todo('RG50: (f) two admit runs at once, on a real Postgres (the admit correction’s plan)');
-  it.todo('2w: P3’s cap holds under two requests at once, on a real Postgres');
-  it.todo(
-    '2w: a ✓ racing a move home, in both orders, on a real Postgres (spec § Workout occurrences, Locks)',
-  );
   it.todo('RG48: the page half, the not-linked landing and its Sentry tag (lane O’s sign-in test)');
   it.todo(
     'G1a release PR: `register.test.ts` asserts `releaseFaults` is empty, replacing the test that asserts it is not met (P70; #952 round 1)',
@@ -150,9 +138,7 @@ describe('The register’s concurrency and page halves: owed by 2w, the admit co
 // Chunk 0's own later PRs (the plan's PR numbers), deferred from PR 1's review.
 describe('The day shape and the tolerant read: owed by the contract owner', () => {
   it.todo('valueOriginsSchema refuses a slot repeated in `quantities`, as the writers refuse one');
-  it.todo(
-    'addExtra’s writer: dayExtraSchema’s table per type, `duration` and `count` as one value with sets 1 (sequencing thread, 2026-12-01; the fake’s is in `fakes.test.ts`)',
-  );
+  // addExtra's per-type table is proved: `packages/db/scripts/verify/extras.ts` (2w8) and `extras.test.ts`.
   it.todo(
     'tolerantDayPlanSchema answers a payload nested deeper than a DayPlan without a RangeError',
   );

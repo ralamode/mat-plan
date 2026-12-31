@@ -34,10 +34,11 @@ import { clearDayKey, reportClearOutcome } from './clear-day-outcome';
 const SHEET_ID = 'clear-day-confirm';
 const FORM_ID = 'clear-day-form';
 
-/** The summary's pieces, in the Amendment's order: workouts, then bodyweight, practice, the rest. */
+/** The summary's pieces, in the Amendment's order: workouts, extras, then bodyweight, practice, the rest. */
 function summaryParts(summary: ClearDaySummary): string[] {
   return [
     ...summary.workouts.map((w) => CLEAR_DAY_COPY.summaryWorkout(w.name, w.count)),
+    ...(summary.extras ? [CLEAR_DAY_COPY.summaryExtras(summary.extras)] : []),
     ...(summary.weighIns ? [CLEAR_DAY_COPY.summaryWeighIns(summary.weighIns)] : []),
     ...(summary.practices ? [CLEAR_DAY_COPY.summaryPractices(summary.practices)] : []),
     ...(summary.other ? [CLEAR_DAY_COPY.summaryOther(summary.other)] : []),

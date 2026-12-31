@@ -581,10 +581,10 @@ export const entries = pgTable(
     hideReason: text('hide_reason').$type<HideReason>(), // mirrors HIDE_REASONS (nullable)
     // Beta 1 G1 chunk 1 (a), spec § Delta 7 decision 1: whether a logged set row was amended since its
     // ✓. TRUE or NULL, never FALSE (`entries_amended_check`, as `no_copy`): no time is kept, since the
-    // replay reads only set-or-not (board migrations-3). ⚠️ From chunk 2w (owed line P79); until then
-    // nothing writes or reads it. Then: set only by the set-row amend (`amendRow`), never on a
-    // weigh-in or practice entry; cleared with NULL by the revive (in its own `.set` in log-row.ts,
-    // never in the shared UNHIDE); a ✓ replay answers `applied: false` while it is TRUE.
+    // replay reads only set-or-not (board migrations-3). Since chunk 2w (2w7, P79): set only by the
+    // set-row amend (`amendRow`), never on a weigh-in or practice entry; cleared with NULL by the
+    // revive (in its own `.set` in log-row.ts, never in the shared UNHIDE); a ✓ replay answers
+    // `applied: false` while it is TRUE.
     // No default, no backfill: every row before the G1 writers reads "not amended".
     amended: boolean('amended').$type<true>(),
     ...timestamps,
@@ -1443,7 +1443,7 @@ export const programBlocks = pgTable(
     // a server-side creator (the seed) writes with no client. Scoped to the household, never global.
     clientId: uuid('client_id'),
     // Beta 1 chunk 1 (e) (K11): which starter program this block is a copy of; NULL on every other
-    // block. No writer yet: `copyStarter` (chunk 2w) is the first.
+    // block. Set only by `copyStarter` (`writers/program/copy-starter.ts`).
     starterSlug: text('starter_slug'),
     ...timestamps,
   },
@@ -1929,6 +1929,10 @@ export const programAssignments = pgTable(
   ],
 );
 
+/** Chunk 1 (f): every weekday row has a first day (a CHECK, plan D5; a NULL insert fails `23514` by this name). */
+export const WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK =
+  'program_assignment_weekdays_effective_from_not_null';
+
 /**
  * program_assignment_weekday — WHICH DAYS an assignment is due, as rows (ADR 0007 decision 1). Due on D
  * is a lookup (a live row with `weekday = localWeekday(D)`), never arithmetic. FAM-1's put-on writes all
@@ -1944,12 +1948,15 @@ export const programAssignments = pgTable(
  *
  * **Dated periods (Beta 1 G1, chunk 1 (b), spec K7):** a row says its weekday is due from
  * `effective_from` through `effective_to`, both INCLUSIVE; `effective_to` NULL means open. Migration (b)
- * backfills `effective_from` with the assignment's `active_from`, and until (f)'s CHECK a NULL still
- * reads "from `active_from`", because the deployed `putOn` inserts without it. A weekday added back is a
+ * backfills `effective_from` with the assignment's `active_from`; `putOn` writes it since chunk 2w 2w4.
+ * Migration (f) adds `program_assignment_weekdays_effective_from_not_null` NOT VALID and runs the same
+ * backfill again under its lock, for a row put on between `0035` and that deploy; (g) validates it. It is
+ * a CHECK, not `SET NOT NULL` (plan D5), so the catalog still says nullable and the type stays
+ * `string | null`. A weekday added back is a
  * new row, never a revived one (K7). `opened_by_change_id` / `closed_by_change_id` are the `changeDays`
  * `clientId` (a UUIDv7) that opened or closed the row: an idempotency key and nothing else, no foreign
  * key, no index (a replay knows its assignment, so `idx_program_assignment_weekdays_assignment` serves
- * it), and never erased by a later change (spec § Change ids). No writer stores any of the four yet.
+ * it), and never erased by a later change (spec § Change ids). No writer stores the other three yet.
  */
 export const programAssignmentWeekdays = pgTable(
   'program_assignment_weekdays',
@@ -1957,7 +1964,7 @@ export const programAssignmentWeekdays = pgTable(
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     assignmentId: bigint('assignment_id', { mode: 'number' }).notNull(),
     weekday: integer('weekday').notNull(),
-    effectiveFrom: date('effective_from'), // INCLUSIVE first day; NULL = the assignment's active_from until (f)
+    effectiveFrom: date('effective_from'), // INCLUSIVE first day; never NULL since (f)'s CHECK (plan D5)
     effectiveTo: date('effective_to'), // INCLUSIVE last day; NULL while open
     openedByChangeId: uuid('opened_by_change_id'), // the changeDays clientId that opened the row
     closedByChangeId: uuid('closed_by_change_id'), // the changeDays clientId that closed it
@@ -1979,6 +1986,9 @@ export const programAssignmentWeekdays = pgTable(
       'program_assignment_weekdays_effective_range_check',
       sql`${t.effectiveTo} is null or ${t.effectiveFrom} is null or ${t.effectiveTo} >= ${t.effectiveFrom}`,
     ),
+    // Chunk 1 (f): every row has a first day. Added NOT VALID by hand in the migration, validated by (g);
+    // a CHECK, never SET NOT NULL (plan D5), so the column stays nullable in the catalog.
+    check(WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK, sql`${t.effectiveFrom} is not null`),
   ],
 );
 
@@ -1997,16 +2007,18 @@ export const WORKOUT_MOVES_CHANGE_ID_UNIQUE_INDEX = 'uq_workout_moves_change_id'
  * back), so the table has no `deleted_at`.
  *
  * - `change_id` is the move's `clientId` (UUIDv7), unique and NOT partial, like every new client id.
- * - `moved_by` is the member who moved it, from the session, never the body: the first record of who
- *   did what. `ON DELETE SET NULL` fires only on a hard delete: removing a member hides the row, so
- *   their moves keep naming them until the household's erasure deletes them first. Erasing a
- *   household is refused first by pre-flight (j) while another household's move names one of its
- *   members (`NON_ABORTING_EDGES`).
+ * - `moved_by` would name the member who moved it. **No writer fills it**: `moveWorkout` leaves it
+ *   NULL (Beta 1 G1 chunk 2w 2w6; the maintainer, 2026-12-28: nothing shows or reads it). A writer
+ *   that fills it owes the data inventory and the notice first, and takes it from the session, never
+ *   the body. `ON DELETE SET NULL` fires only on a hard delete; erasing a household is refused first
+ *   by pre-flight (j) while another household's move names one of its members
+ *   (`NON_ABORTING_EDGES`).
  * - No `household_id` (plan D3): the household is reached through `profile_id` and the assignment.
  * - ADR 0010 §5's last-write-wins does not apply: a move is a fact that is superseded or cleared, never
  *   overwritten by a later sync.
  *
- * No writer stores a row yet (chunk 2w). Not exported (a schedule fact, not a logged value; K6).
+ * `moveWorkout` (`writers/program/move-workout.ts`, chunk 2w) is the one writer; every schedule write
+ * runs the purge (`purge-schedule.ts`). Not exported (a schedule fact, not a logged value; K6).
  */
 export const workoutMoves = pgTable(
   'workout_moves',

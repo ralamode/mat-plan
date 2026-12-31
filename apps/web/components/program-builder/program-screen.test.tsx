@@ -639,6 +639,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     workout,
     from,
     to,
+    past: false,
   });
   const withPointer = (line: string, label: string = MOVE_BACK_COPY.moveBack) =>
     `${line} ${atTheBottomText(label)}`;
@@ -778,7 +779,10 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     fireEvent.click(node);
     await waitFor(() =>
       expect(status()).toBe(
-        backElsewhereText({ name: ONE.name, workout: 'Conditioning', to: 'today' }, false),
+        backElsewhereText(
+          { name: ONE.name, workout: 'Conditioning', to: 'today', past: false },
+          false,
+        ),
       ),
     );
     expect(moveBack()).toBeNull();
@@ -790,6 +794,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     name: ONE.name,
     workout: 'Conditioning',
     to: 'today',
+    past: false,
     kept: 'set for tomorrow',
   } as const;
   it.each([
@@ -992,11 +997,79 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     fireEvent.click(moveBack()!);
     await waitFor(() =>
       expect(status()).toBe(
-        backElsewhereText({ name: ONE.name, workout: 'Heavy B', to: 'tomorrow' }, true),
+        backElsewhereText(
+          { name: ONE.name, workout: 'Heavy B', to: 'tomorrow', past: false },
+          true,
+        ),
       ),
     );
     expect(status()).not.toContain('back');
     expect(moveBack()).toBeNull();
+  });
+
+  /**
+   * The sheet offers today and later only. One way this page's Move back still goes to a day before
+   * today: midnight falls between the move and the re-read that offers it (`today` is the read's).
+   */
+  describe('past midnight: the day it goes back to is yesterday', () => {
+    /** The re-read the day after `view`, simplified: a real one keeps the last 7 days' missed workouts. */
+    const nextDay = (view: ProgramView): ProgramView => ({
+      ...view,
+      today: TOMORROW,
+      athletes: view.athletes.map((a) => ({
+        ...a,
+        occurrences: a.occurrences!.filter((o) => o.onDay >= TOMORROW),
+      })),
+    });
+    /** Heavy B moved today → tomorrow, then the next day's re-read, and its Move back tapped. */
+    async function moveBackToYesterday(answer: MoveWorkoutResult) {
+      const { calls, reread } = page([{ ok: true, fromDay: TODAY, toDay: TOMORROW }, answer]);
+      await moveVia(ONE.name, TODAY, 'Heavy B', TOMORROW);
+      reread(nextDay(reRead(true)));
+      await waitFor(() =>
+        expect(moveBack()?.getAttribute('aria-label')).toBe(
+          moveBackName('yesterday', { name: ONE.name, workout: 'Heavy B' }),
+        ),
+      );
+      fireEvent.click(moveBack()!);
+      await waitFor(() => expect(calls.at(-1)).toMatchObject({ toDay: TODAY }));
+    }
+    const past = { name: ONE.name, workout: 'Heavy B', to: 'yesterday', past: true } as const;
+
+    it('Move back’s success', async () => {
+      await moveBackToYesterday({ ok: true, fromDay: TOMORROW, toDay: TODAY });
+      await waitFor(() => expect(status()).toBe(backOnText({ ...past, from: 'today' })));
+    });
+
+    it('Move back found it already there', async () => {
+      await moveBackToYesterday({ ok: true, fromDay: TODAY, toDay: TODAY });
+      await waitFor(() => expect(status()).toBe(backElsewhereText(past, false)));
+    });
+
+    it('Move back refused: it is not due there any more', async () => {
+      await moveBackToYesterday({ ok: false, reason: PROGRAM_REFUSAL.not_scheduled });
+      await waitFor(() =>
+        expect(alerts()).toEqual([
+          MOVE_BACK_REFUSAL_COPY.not_scheduled({ ...past, kept: 'set for today' }),
+        ]),
+      );
+    });
+
+    it('a move home still sending at midnight', async () => {
+      let answer: (r: MoveWorkoutResult) => void = () => {};
+      const late = new Promise<MoveWorkoutResult>((resolve) => (answer = resolve));
+      const { calls, reread } = page([late], reRead(true));
+      const moved = moveVia(ONE.name, TOMORROW, 'Heavy B', TODAY);
+      await waitFor(() => expect(calls.length).toBe(1));
+      reread(nextDay(reRead(true)));
+      await act(async () => answer({ ok: true, fromDay: TOMORROW, toDay: TODAY }));
+      await moved;
+      await waitFor(() =>
+        expect(status()).toBe(
+          withPointer(backOnText({ ...past, from: 'today' }), moveToLabel(TOMORROW, TOMORROW)),
+        ),
+      );
+    });
   });
 
   describe('never behind a dialog: held until it closes and focus is back', () => {
@@ -1237,6 +1310,17 @@ describe('keepAboveBar: the focused control clears a bar that grew (P2b)', () =>
   });
   it('after a reflow (a new width), a control below the screen is lifted: the zoom moved it there', () => {
     expect(setup('page', [700, 744], true)).toHaveBeenCalledWith(0, 252);
+  });
+  it('one taller than the space above the bar keeps its top 8px on screen', () => {
+    // Clear of the bar would be 208 up, its top at -108.
+    expect(setup('page', [100, 700])).toHaveBeenCalledWith(0, 92);
+    expect(setup('page', [100, 700], true)).toHaveBeenCalledWith(0, 92);
+    // The tallest that fits (484 in 500, 8 either side) is lifted clear of the bar.
+    expect(setup('page', [100, 584])).toHaveBeenCalledWith(0, 92);
+  });
+  it('not for one whose top is already at or above the top of the screen', () => {
+    expect(setup('page', [8, 700])).not.toHaveBeenCalled();
+    expect(setup('page', [-40, 700])).not.toHaveBeenCalled();
   });
   it('not for a control above the bar', () => {
     expect(setup('page', [400, 500])).not.toHaveBeenCalled();

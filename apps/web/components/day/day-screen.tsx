@@ -1,21 +1,31 @@
 'use client';
 
-import { isoDayDiff, type DayActions, type DayPlan } from '@mat-plan/shared';
+import { isoDayDiff, MOVE_REASON_LABELS, type DayActions, type DayPlan } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Callout } from '@/components/ui/callout';
 import type { MovementPickerProps } from '@/components/movements/movement-picker';
-import type { MovementPickerData } from '@/lib/movements/movement-option';
 import { NAME_WRAP_CLASS, NOTICE_CLASS } from '@/lib/constants';
-import { deviceToday } from '@/lib/date';
+import { dayOnPage, deviceToday } from '@/lib/date';
+import { endEarlyTaps } from '@/lib/early-tap';
 import { cn } from '@/lib/utils';
 
 import { type Announcement, nextAnnouncements } from './announcements';
 import { DayContext, type DayContextValue } from './day-context';
 import { DAY_COPY } from './day-copy';
-import { ExtrasSection } from './extras-section';
+import { ExtrasSection, type LoadItems } from './extras-section';
 import { nothingLoggedNotice, restNotice } from './day-notices';
 import { MoveBackLine } from './move-back-line';
 import { MovedAwayNotice } from './moved-line';
@@ -47,22 +57,30 @@ export type DayScreenProps = {
   actions: DayActions;
   /**
    * **The card's Move day control** (Beta 1 crossing 1; chunk 3a L1-3): one element, which each
-   * card that can move renders inside `WorkoutOccurrenceContext` (`./workout-occurrence`). Omitted
-   * until `moveWorkout`'s integration PR hands lane P's sheet in; then no card shows the line.
+   * card that can move renders inside `WorkoutOccurrenceContext` (`./workout-occurrence`). The day
+   * page hands it in (`app/p/[profileId]/move-day-control.tsx`); omitted, no card shows the line.
    */
   moveControl?: ReactNode;
+  /** Today's page only: the way to a workout missed on an earlier day, above the first card. */
+  missedControl?: ReactNode;
+  /** The section's heading, where focus goes when the control a sheet opened from has left. */
+  headingRef?: Ref<HTMLHeadingElement>;
   /**
-   * **What "Add an extra"'s picker lists** (Beta 1 crossing 3; chunk 3a's R3, for L1-4): the
-   * household's movements, as the program builder's picker reads them. The preview harness passes
-   * its `picker-options` fixture now; the live page passes the real read at `addExtra`'s Gate B
-   * (crossing 3 step 4). Omitted, no extra can be picked, so L1-4 offers "Add an extra" only when
-   * both this and `actions.addExtra` are handed in.
+   * Whether a workout's card offers `moveControl` at all. The page says no for one that is already on
+   * every other day it could move to (due every day), whose sheet would list no choice. Omitted, all do.
    */
-  picker?: MovementPickerData;
+  offersMove?: (workoutPublicId: string) => boolean;
   /**
-   * "How to" for a library row in that picker (CAT-3 P16). ⚠️ A function, so the live page (a
-   * Server Component) cannot pass it: step 4 binds the loader in a client module, as the builder's
-   * workout editor does.
+   * **Reads what "Add an extra"'s picker lists** (Beta 1 crossing 3; BETA1-G1 2w8): the household's
+   * movements, as the program builder's picker lists them, on the first tap of Add. A read and not
+   * data, because every ✓ would send several hundred rows again. `LiveDayScreen` binds the route's;
+   * the preview hands in its fixture. Omitted, no extra can be picked, so "Add an extra" shows only
+   * when both this and `actions.addExtra` are handed in.
+   */
+  loadItems?: LoadItems;
+  /**
+   * "How to" for a library row in that picker (CAT-3 P16). A function, so the live page (a Server
+   * Component) cannot pass it: `LiveDayScreen` binds the loader.
    */
   howTo?: MovementPickerProps['howTo'];
   /**
@@ -133,7 +151,10 @@ function DayBody({
   plan,
   actions,
   moveControl,
-  picker,
+  missedControl,
+  headingRef,
+  offersMove,
+  loadItems,
   howTo,
   copiesReps = false,
 }: DayScreenProps) {
@@ -141,10 +162,14 @@ function DayBody({
   const headingId = useId();
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const [closed, setClosed] = useState(false);
+  // The device's day when this day was opened: a different one at a tap means midnight has passed.
+  const [openedOn] = useState(deviceToday);
   // One keyed node per sentence (`announcements.ts`): a new key each call, so the same sentence
   // twice in a row is a new node and is read twice.
   const [said, setSaid] = useState<{ held: Announcement[]; n: number }>({ held: [], n: 0 });
   const closedRef = useRef<HTMLDivElement>(null);
+  // After the rows' own layout effects, which take over the taps already kept (`use-early-input.ts`).
+  useLayoutEffect(endEarlyTaps, []);
 
   // A row's effect depends on these, so each keeps one identity for the life of the day.
   const setRowFailed = useCallback(
@@ -222,6 +247,10 @@ function DayBody({
       setRowStored,
       // The notice takes focus, which reads it; the live region would say it a second time.
       closeDay: () => setClosed(true),
+      pinDay: () => {
+        pinDayBeforeWrite({ day: viewedDay, today });
+        return deviceToday() !== openedOn;
+      },
       // A reload after midnight would show the new today: the day is pinned first (a `closed_day`
       // two midnights on reloads too, UX panel 12c).
       reload: () => {
@@ -233,6 +262,7 @@ function DayBody({
       plan.profilePublicId,
       viewedDay,
       today,
+      openedOn,
       actions,
       readOnly,
       copiesReps,
@@ -247,7 +277,7 @@ function DayBody({
 
   // P2: the line after a move from a card, with Move back (L1-3b). Its writes are the day's.
   const { announce, reload, actions: dayActions } = day;
-  const move = useMoveToast({ plan, actions: dayActions, readOnly, announce, reload });
+  const move = useMoveToast({ plan, actions: dayActions, announce, reload });
 
   const many = plan.programs.length > 1;
   const rest = restNotice(plan);
@@ -266,7 +296,7 @@ function DayBody({
     <DayContext value={day}>
       <DayMoveContext value={move.context}>
         <section aria-labelledby={headingId} className="flex flex-col gap-4">
-          <h2 id={headingId} className="sr-only">
+          <h2 id={headingId} ref={headingRef} tabIndex={-1} className="sr-only">
             {DAY_COPY.heading}
           </h2>
           {closed ? (
@@ -288,6 +318,7 @@ function DayBody({
           ) : null}
           {/* The notice box, as the all-rest line: it is then the only thing in the section. */}
           {nothingLogged ? <p className={NOTICE_CLASS}>{nothingLogged}</p> : null}
+          {missedControl}
           {plan.workouts.map((workout, index) => {
             const key = workoutKeyOf(workout, index);
             // Numbers, not an object, so the memoised card re-renders only when they change.
@@ -308,13 +339,25 @@ function DayBody({
                 busy={busyIn(key)}
                 stored={storedIn(key)}
                 firstDueDay={workout.moved?.firstDueDay ?? plan.day}
-                moveControl={moveControl}
+                moveControl={
+                  !offersMove || (workout.workoutPublicId && offersMove(workout.workoutPublicId))
+                    ? moveControl
+                    : undefined
+                }
                 staysText={staysText}
+                movedHere={
+                  workout.moved
+                    ? DAY_COPY.movedHere(
+                        dayOnPage(workout.moved.firstDueDay, plan),
+                        workout.moved.reason && MOVE_REASON_LABELS[workout.moved.reason],
+                      )
+                    : null
+                }
               />
             );
           })}
           {/* Extras (L11), after the workouts as the prototype has them; nothing until wired. */}
-          <ExtrasSection plan={plan} picker={picker} howTo={howTo} />
+          <ExtrasSection plan={plan} loadItems={loadItems} howTo={howTo} />
           <Announcer messages={said.held} />
         </section>
       </DayMoveContext>

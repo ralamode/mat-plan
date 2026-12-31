@@ -1,11 +1,13 @@
 import { addDays, localWeekday } from '@mat-plan/shared';
+import { workoutDueOn } from '@mat-plan/shared/program/dueness';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { schema } from '../../client';
 import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../../writers/executor';
 import { liveAthleteTemplateBlockIn } from '../../writers/ownership';
-import { assignmentCurrentAsOf, assignmentOnDay } from '../program-assignments';
+import { isActiveMoveRow, scheduleFacts } from '../program/schedule-facts';
+import { assignmentCurrentAsOf, assignmentDueOn, assignmentOnDay } from '../program-assignments';
 
 /**
  * **A live week slot on the day's weekday**, any block, any workout: the half of `scheduledOn` that
@@ -43,11 +45,18 @@ export function scheduledOn(blockId: number, workoutId: number, day: string) {
 }
 
 /**
- * `scheduledOn` as an answer: does a live week slot hold this workout on this day? The writer's ✓
- * and un-tick both ask it this way.
+ * **May a set of this workout stand on this day?** A live week slot holds the workout there
+ * (`scheduledOn`), **or an active move of the athlete's lands it there** (Beta 1 chunk 2w 2w6). An
+ * un-tick and a Change ask it, and a refused ✓ asks it for its word.
+ *
+ * It is wider than "due" (`isDueThatDay`) on purpose: it reads neither the assignment nor the
+ * athlete's weekdays, so a set already logged stays correctable after Change days or Take off, and
+ * after a week edit when it was logged on a move's destination (spec § Workout occurrences: a later
+ * edit never invalidates a logged destination).
  */
 export async function isScheduledOn(
   exec: Executor,
+  profileId: number,
   blockId: number,
   workoutId: number,
   day: string,
@@ -57,7 +66,21 @@ export async function isScheduledOn(
     .from(schema.blockDayWorkouts)
     .where(scheduledOn(blockId, workoutId, day))
     .limit(1);
-  return slot !== undefined;
+  if (slot) return true;
+  const m = schema.workoutMoves;
+  const [landing] = await exec
+    .select({ id: m.id })
+    .from(m)
+    .where(
+      and(
+        eq(m.profileId, profileId),
+        eq(m.workoutId, workoutId),
+        eq(m.toDay, day),
+        isActiveMoveRow(),
+      ),
+    )
+    .limit(1);
+  return landing !== undefined;
 }
 
 /**
@@ -70,9 +93,9 @@ export async function isScheduledOn(
  * is the parent rule `assignmentOnDay`'s docblock asks for.
  *
  * ⚠️ **On the program, not due on the weekday.** It uses `assignmentOnDay`, not `assignmentDueOn`:
- * the plan's rule is "on that day", and every put-on writes all seven weekday rows (§5 step 6c), so
- * the two agree for every assignment FAM-1 makes. If ASSIGN-1 lets an athlete drop weekdays, this
- * and 12a's resolver move to `assignmentDueOn` together, or the page and the ✓ disagree.
+ * a miss here is `program_changed` (the fake's answer for a workout missing from the athlete's day).
+ * The ✓ asks it only once `isDueThatDay` has said no, to choose the word: an athlete on the program on
+ * a day the workout is not due is told `not_scheduled` (spec K12).
  */
 export async function isOnProgramThatDay(
   exec: Executor,
@@ -90,11 +113,28 @@ export async function isOnProgramThatDay(
 }
 
 /**
+ * **Is this workout due for this athlete on this day?** `workoutDueOn` over the athlete's facts
+ * (`scheduleFacts`), the rule and the read the day resolver lists workouts by, so the page and the ✓
+ * agree: due on its own weekday and not moved away, or moved here (Beta 1 chunk 2w 2w6; spec K12: one
+ * predicate). The ✓ asks it under the athlete's profile lock, so no move lands between this answer
+ * and the set's insert.
+ */
+export async function isDueThatDay(
+  exec: Executor,
+  scope: HouseholdScope,
+  ask: { profileId: number; workoutPublicId: string; day: string; today: string },
+): Promise<boolean> {
+  const facts = await scheduleFacts(exec, scope, [{ id: ask.profileId, current: [] }], ask.today);
+  return workoutDueOn(facts.get(ask.profileId)!, ask.workoutPublicId, ask.day);
+}
+
+/**
  * **This athlete's assignment rows that are on `day`** (`assignmentOnDay`, step 5's one spelling of
  * the range), any program. One conjunct for the row writer's step 8 (`isOnProgramThatDay`, which adds
  * the block) and the day resolver (`dayAssignments`: `onProgram`, `programs` and `canGoForward`), so
- * the page and the ✓ agree on who is on what. When ASSIGN-1 moves to `assignmentDueOn`, it moves
- * here, once.
+ * the page and the ✓ agree on who is on what. **On, not due:** an athlete on a program is on it on a
+ * weekday they don't train it too (the page lists the program, with nothing due from it); which
+ * weekdays are due is `assignmentDueOn`'s, through `DayAssignment.dueOnDay`.
  *
  * It judges the assignment row only; a reader adds the live parents and the scope (E1).
  */
@@ -111,6 +151,11 @@ export type DayAssignment = {
   idx: number;
   activeFrom: string;
   activeTo: string | null;
+  /**
+   * Due on the viewed day: on it, and a weekday row in effect that day (`assignmentDueOn`, Beta 1
+   * P1). The day lists a program's week slots only from a row that is.
+   */
+  dueOnDay: boolean;
   /** On the viewed day (`onProgramOn`). */
   onDay: boolean;
   /** Current as of today: on it now or starting later (`assignmentCurrentAsOf`). */
@@ -122,7 +167,7 @@ export type DayAssignment = {
 /**
  * **The day resolver's assignment read** (FAM-1 12a, decision E1's live anchor): every live
  * assignment row of the athlete whose block is a live template block of the scope AND of the
- * athlete's own household (`liveAthleteTemplateBlockIn`), with three flags. One query, in `(idx, id)` order.
+ * athlete's own household (`liveAthleteTemplateBlockIn`), with four flags. One query, in `(idx, id)` order.
  *
  * So a hidden program, a program of another household (runbook pre-flight (h)) and a hidden
  * assignment are on nothing: not on the day, not current, not ahead. Kept in this file, beside
@@ -152,6 +197,7 @@ export async function dayAssignments(
       onDay: flag(onProgramOn(profileId, dates.day)),
       current: flag(assignmentCurrentAsOf(dates.today)),
       onNextDay: flag(onProgramOn(profileId, addDays(dates.day, 1))),
+      dueOnDay: flag(assignmentDueOn(dates.day)),
     })
     .from(a)
     .innerJoin(b, eq(b.id, a.blockId))

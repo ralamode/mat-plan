@@ -75,6 +75,8 @@ type Undo = {
   to: string;
   /** An Undo's answer was lost, so the name on the card may already be the old one. */
   unknown?: boolean;
+  /** This Undo was sent and not done (`retry`, or no answer), so its line says to try it again. */
+  tried?: boolean;
 };
 /** The line above the list: with Undo, or a refusal that takes the focus itself. */
 type Line = { text: string; undo: Undo | null; takesFocus: boolean };
@@ -153,8 +155,6 @@ export function ItemList({
   }
   const busy = sending || stale !== null;
   const othersInert = busy || (form !== null && form.doubt !== null);
-  // An Undo whose own answer was lost can be tried again while that item's form is open.
-  const undoInert = busy || form?.doubt === 'save';
 
   if (form && !busy && !items.some((i) => i.publicId === form.id)) {
     setForm(null);
@@ -281,8 +281,11 @@ export function ItemList({
           },
       );
     if (!result) {
-      // The alert by Save says what to do now; an older "Try Undo again" would point at a dead Undo.
-      setLine((l) => (l?.undo?.unknown ? null : l));
+      // The earlier rename's Undo can't be sent again: this Save has to get an answer, or the page be
+      // loaded, first. So its button goes. What was renamed is still true; "try again" is not.
+      if (document.activeElement?.hasAttribute(UNDO_BUTTON_ATTR)) focusField(fieldRef.current);
+      setLine((l) => (l?.undo?.tried ? null : l && { ...l, undo: null }));
+      setRegion(({ n }) => ({ n, text: '' }));
       return fail(RENAME_COPY.lost, true);
     }
     if (result.ok) {
@@ -324,12 +327,13 @@ export function ItemList({
       case MOVEMENT_RENAME_REFUSAL.invalid:
         return refuse(RENAME_COPY.invalid);
       default:
-        return fail(RENAME_COPY.retry, false);
+        // After this form's own Save got no answer, that Save may still have landed.
+        return fail(doubt === 'save' ? RENAME_COPY.lost : RENAME_COPY.retry, false);
     }
   };
 
   const undo = async ({ id, from, to, unknown }: Undo) => {
-    if (undoInert || inFlight.current || !canLeaveForm()) return;
+    if (busy || inFlight.current || !canLeaveForm()) return;
     setForm(null);
     const result = await send({ movementPublicId: id, name: to, seenName: from });
     const refused = (text: string): Line => ({ text, undo: null, takesFocus: true });
@@ -343,10 +347,16 @@ export function ItemList({
       );
     }
     if (!result || result.reason === MOVEMENT_RENAME_REFUSAL.retry) {
-      const text = result ? RENAME_COPY.undoRetry : RENAME_COPY.undoLost;
+      // A `retry` after an earlier try got no answer is still a doubt: that try may have landed.
+      const lost = unknown === true || !result;
+      const text = lost ? RENAME_COPY.undoLost(from, to) : RENAME_COPY.undoRetry(from, to);
       return closeTo(
         { target: UNDO_FOCUS, say: text },
-        { text, undo: { id, from, to, unknown: unknown || !result }, takesFocus: false },
+        {
+          text,
+          undo: { id, from, to, unknown: lost, tried: true },
+          takesFocus: false,
+        },
       );
     }
     if (result.reason === MOVEMENT_RENAME_REFUSAL.stale) {
@@ -354,7 +364,7 @@ export function ItemList({
         id,
         from,
         then: { target: LINE_ID },
-        line: refused(RENAME_COPY.undoStale),
+        line: refused(RENAME_COPY.undoStale(from, to)),
         unsure: unknown === true,
       });
     }
@@ -367,7 +377,7 @@ export function ItemList({
       refused(
         'conflictName' in result
           ? RENAME_COPY.undoTaken(result.conflictName, from)
-          : RENAME_COPY.undoRefused(from),
+          : RENAME_COPY.undoRefused(from, to),
       ),
     );
   };
@@ -391,7 +401,7 @@ export function ItemList({
           message={line?.text ?? ''}
           messageId={LINE_ID}
           undoLabel={lineUndo ? RENAME_COPY.undoFor(lineUndo.to) : UNDO_LABEL}
-          pending={undoInert}
+          pending={busy}
           onUndo={lineUndo ? () => void undo(lineUndo) : undefined}
         />
       )}

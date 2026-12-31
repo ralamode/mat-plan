@@ -32,6 +32,7 @@ import { BUILDER_COPY } from '../builder-text';
 import {
   alreadyHasText,
   alreadyMovedText,
+  onlyThisText,
   atTheBottomText,
   backOnText,
   hereNowText,
@@ -50,6 +51,7 @@ import {
   movedLineText,
   moveSheetTitle,
   moveToLabel,
+  notHereToMoveText,
   notListedYetText,
   nothingToMoveText,
   startedStaysText,
@@ -206,7 +208,9 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     expect(describedAs(radio)).toBe(movedFromText(MONDAY, TODAY));
     expect(within(which()).queryByText(movedFromText(wednesday, TODAY))).toBeNull();
     fireEvent.click(radio);
-    expect(within(dialog()).getByText(alreadyMovedText(MONDAY, tuesday, TODAY))).toBeTruthy();
+    expect(
+      within(dialog()).getByText(alreadyMovedText('Heavy A', MONDAY, tuesday, TODAY)),
+    ).toBeTruthy();
   });
 
   // The read always sends a moved entry's fromDay (program-shapes.ts); this pins the hint's gate
@@ -225,6 +229,7 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     const calls = fakePage();
     open();
     pickWhich(TODAY, 'Heavy B');
+    expect(within(dialog()).getByText(onlyThisText(TODAY, TODAY, NAME, 'Heavy B'))).toBeTruthy();
     expect(within(moveTo()).getByText(hereNowText('Heavy B'), { exact: false })).toBeTruthy();
     pickTo(TOMORROW);
     expect(action().textContent).toBe(moveActionText(moveDaySaid(TOMORROW, TODAY)));
@@ -281,7 +286,7 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     // A move home from the sheet: "back on", and the button names where it goes (P2b).
     await waitFor(() =>
       expect(status()).toBe(
-        `${backOnText({ name: NAME, workout: 'Heavy B', from: 'tomorrow', to: 'today' })} ${atTheBottomText(moveToLabel(TOMORROW, TODAY))}`,
+        `${backOnText({ name: NAME, workout: 'Heavy B', from: 'tomorrow', to: 'today', past: false })} ${atTheBottomText(moveToLabel(TOMORROW, TODAY))}`,
       ),
     );
     expect(screen.getByRole('button', { name: /^Move to/ }).textContent).toBe(
@@ -898,6 +903,32 @@ describe('Move day: a fixed `from` (the day card, crossing 1)', () => {
         },
       ],
     ]);
+  });
+
+  it('🔴 a card whose workout left the list still names it, and offers Close alone', () => {
+    const heavyB = athleteOne.occurrences!.find((o) => o.name === 'Heavy B' && o.onDay === TODAY)!;
+    const gone = athleteOne.occurrences!.filter(
+      (o) => o.workoutPublicId !== heavyB.workoutPublicId || o.firstDueDay !== TODAY,
+    );
+    const back = { current: null };
+    render(
+      <MoveDaySheet
+        open
+        onOpenChange={vi.fn()}
+        returnFocusTo={back}
+        staleFocusTo={back}
+        athlete={{ profilePublicId: ONE, name: NAME }}
+        today={TODAY}
+        occurrences={gone}
+        from={{ workoutPublicId: heavyB.workoutPublicId, firstDueDay: TODAY, name: 'Heavy B' }}
+        moveWorkout={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    const sheet = screen.getByRole('dialog', { name: moveSheetTitle({ workout: 'Heavy B' }) });
+    expect(within(sheet).getByText(notHereToMoveText('Heavy B'))).toBeTruthy();
+    expect(within(sheet).queryByRole('radio')).toBeNull();
+    expect(within(sheet).queryByRole('button', { name: /^Move to/ })).toBeNull();
   });
 });
 

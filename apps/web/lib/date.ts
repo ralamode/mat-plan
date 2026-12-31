@@ -201,6 +201,18 @@ const yearAfter = (day: string, today: string) =>
 export const pastDayShort = (day: string, today: string): string =>
   `${formatDayShort(day)}${yearAfter(day, today)}`;
 
+/**
+ * A day named on another day's page (a moved workout's lines): `formatDayShort`, with its year when
+ * the page's heading carries one (`pastDayShort` of the page's day), so a page about a year back
+ * never mixes "Sun, Nov 9, 2025" with "Sat, Nov 8". `unbroken` keeps the whole date, year included,
+ * on one line: a link that wraps then breaks before the date, never before the year.
+ */
+export function dayOnPage(day: string, page: { day: string; today: string }, unbroken = false) {
+  const year = needsYear(page.today, page.day) ? day.slice(0, 4) : null;
+  if (!unbroken) return year ? `${formatDayShort(day)}, ${year}` : formatDayShort(day);
+  return year ? `${unbrokenDay(day)},\u00a0${year}` : unbrokenDay(day);
+}
+
 /** `unbrokenDay` with `pastDayShort`'s year, after an ordinary space: the line may break there. */
 export const unbrokenPastDay = (day: string, today: string): string =>
   `${unbrokenDay(day)}${yearAfter(day, today)}`;

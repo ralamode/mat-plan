@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { TrackingType } from '@mat-plan/shared';
+import type { StarterSlug } from '@mat-plan/shared/program/starters';
 
 import { schema } from '../client';
 import {
@@ -15,10 +16,11 @@ import {
   type ProfileKind,
 } from '@mat-plan/shared';
 import type { HouseholdScope, OwnerScope } from '../scope';
-import type { Executor } from './executor';
+import { setLocalLockTimeout, type Executor } from './executor';
 
 /**
- * The ownership predicates every guarded write shares (V1-24 PR 1b; household-scoped since TEN-1 1b).
+ * The ownership predicates every guarded write shares (V1-24 PR 1b; household-scoped since TEN-1 1b),
+ * and the one exclusive lock on an athlete (`lockProfileExclusive`).
  *
  * ## Why these are named rather than re-typed
  *
@@ -188,6 +190,30 @@ export function isLiveProfile(profilePublicId: string, scope: HouseholdScope) {
 }
 
 /**
+ * The athlete, locked for a write that **counts before it writes** (`MAX_DAY_EXTRAS`): Add an extra and
+ * its Undo (`openProfileExclusive`), and Restore all (`restoreClear`). `FOR NO KEY UPDATE`, so two of
+ * them for one athlete run one after the other: under the row writes' `FOR SHARE` both would read the
+ * same count and both would write. `undefined`: no such athlete in the scope, and nothing locked.
+ *
+ * ⚠️ Call it FIRST in the transaction: before any entry lock (profile before entries, the erasure's
+ * order), and never after `FOR SHARE` on the same row (two writers raising that lock would deadlock).
+ * `lock_timeout` is set here, once for all three. `db:verify` pins both.
+ */
+export async function lockProfileExclusive(
+  exec: Executor,
+  args: { scope: HouseholdScope; profilePublicId: string },
+): Promise<{ id: number; archivedAt: Date | null } | undefined> {
+  await setLocalLockTimeout(exec);
+  const [profile] = await exec
+    .select({ id: schema.profiles.id, archivedAt: schema.profiles.archivedAt })
+    .from(schema.profiles)
+    .where(isLiveProfile(args.profilePublicId, args.scope))
+    .limit(1)
+    .for('no key update');
+  return profile;
+}
+
+/**
  * Internal ids of the LIVE entries owned by the profile named by `public_id`, **inside `scope`**.
  *
  * Drizzle's `update()` cannot JOIN and `sql.raw` is banned (AGENTS.md), so every guarded UPDATE
@@ -306,10 +332,15 @@ export function programBlockInHousehold(scope: HouseholdScope) {
 
 /**
  * `households.id = <scope>` — THE household row itself (`PRIV-3`). Here because it unwraps
- * `scope.householdId`, which only this module may do. Two consumers: the erasure graph
- * (`src/erasure/graph.ts`), and `newItem`'s advisory lock (`writers/program/new-item.ts`, C35), which
- * reads only the row's `id` as the lock's key, so the household's own items are counted one add at
- * a time. No writer writes a household row through it.
+ * `scope.householdId`, which only this module may do. Its consumers: the erasure graph
+ * (`src/erasure/graph.ts`); the advisory locks that key on the row's `id` alone: `newItem`'s
+ * (`lockHouseholdItems`, C35), so the household's own items are counted one add at a time, and
+ * `copyStarter`'s (`lockHouseholdStarter`, spec K11), so a household's starter is copied once; and
+ * the group's name (`GROUP-1`), read by `householdName` (`queries/household-name.ts`).
+ * **One writer writes a household row through it:** `renameHousehold` (`writers/household.ts`), with
+ * `isOwnerOf` beside it, so only the group's admin changes its name. Names are not unique across
+ * groups, so this conjunct, not the `name = seenName` beside it, is what keeps the write in the
+ * caller's own row; `db:verify` proves it with two groups of the same name.
  */
 export function householdRowIs(scope: HouseholdScope) {
   return eq(schema.households.id, scope.householdId);
@@ -723,7 +754,14 @@ export function workoutIsLive() {
 export async function insertProgramBlockOwnedBy(
   exec: Executor,
   scope: HouseholdScope,
-  row: { clientId: string; slug: string; name: string; notes: string | null },
+  row: {
+    clientId: string;
+    slug: string;
+    name: string;
+    notes: string | null;
+    /** Set only by `copyStarter`: the starter this block is the household's copy of (spec K11). */
+    starterSlug?: StarterSlug;
+  },
 ): Promise<void> {
   await exec
     .insert(schema.programBlocks)
@@ -735,6 +773,7 @@ export async function insertProgramBlockOwnedBy(
       slug: row.slug,
       name: row.name,
       notes: row.notes,
+      starterSlug: row.starterSlug ?? null,
     })
     .onConflictDoNothing({
       target: [schema.programBlocks.householdId, schema.programBlocks.clientId],
@@ -746,12 +785,20 @@ export async function programBlockByClientId(
   exec: Executor,
   scope: HouseholdScope,
   clientId: string,
-): Promise<{ id: number; publicId: string; kind: ProgramBlockKind; deleted: boolean } | null> {
+): Promise<{
+  id: number;
+  publicId: string;
+  kind: ProgramBlockKind;
+  deleted: boolean;
+  /** The starter this block is a copy of, or `null` for any other program. */
+  starterSlug: string | null;
+} | null> {
   const [row] = await exec
     .select({
       id: schema.programBlocks.id,
       publicId: schema.programBlocks.publicId,
       kind: schema.programBlocks.kind,
+      starterSlug: schema.programBlocks.starterSlug,
       deletedAt: schema.programBlocks.deletedAt,
     })
     .from(schema.programBlocks)
@@ -764,6 +811,7 @@ export async function programBlockByClientId(
         // CHECK-pinned to PROGRAM_BLOCK_KINDS; parsing narrows it without a cast.
         kind: programBlockKindSchema.parse(row.kind),
         deleted: row.deletedAt !== null,
+        starterSlug: row.starterSlug,
       }
     : null;
 }

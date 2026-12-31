@@ -20,7 +20,7 @@ import {
   ROUTINE_COPY,
 } from '../lib/constants';
 import { formatValueUnit } from '../lib/entries/format-value-unit';
-import { noteWhen, sinceWhen } from '../lib/entries/last-time';
+import { noteWhen, saidWhen, sinceWhen } from '../lib/entries/last-time';
 import { LIFE_ACTIVITIES } from '../lib/life/life-activities';
 
 import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
@@ -75,7 +75,9 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   await expect(section.getByText(new RegExp(`^${LAST_TIME_PREFIX}`))).toHaveCount(0); // nothing before it
   await logBodyweight(page, YESTERDAY);
   // L12 with none before: "First weigh-in", under the row and after the weight it announces.
-  await expect(status).toHaveText(announcedLog(YESTERDAY, WEIGH_IN_COPY.first));
+  await expect(status).toHaveText(
+    WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged(shownWeight(YESTERDAY)), [WEIGH_IN_COPY.first]),
+  );
   await expect(section.getByText(WEIGH_IN_COPY.first, { exact: true })).toBeVisible();
 
   // ── Today: "Last time" with no day suffix, then ✓ ──────────────────────────────────────────
@@ -88,7 +90,7 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   // L12 with one before: the change since yesterday's, announced with the weight and describing
   // the Change that now holds focus.
   const sinceFirst = gainSince(FIRST, YESTERDAY, isoDaysAgo(1));
-  await expect(status).toHaveText(announcedLog(FIRST, sinceFirst));
+  await expect(status).toHaveText(announcedLog(FIRST, YESTERDAY, isoDaysAgo(1)));
   await expectDescribesChange(page, FIRST, sinceFirst);
 
   // ── Change: opens selected, so one digit replaces the value; ✕ and Escape hand focus back ────
@@ -116,7 +118,7 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   await editor.fill(CORRECTED);
   await section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true }).click();
   await expect(loggedWeight(page, CORRECTED)).toBeVisible({ timeout: 15_000 });
-  await expect(status).toHaveText(BODYWEIGHT_COPY.announcedChanged(shownWeight(CORRECTED)));
+  await expect(status).toHaveText(announcedChange(CORRECTED, YESTERDAY, isoDaysAgo(1)));
   await expect(changeWeight(page, CORRECTED)).toBeFocused();
   // The line follows the corrected weight: it is read from the row, not kept from the ✓.
   await expectDescribesChange(page, CORRECTED, gainSince(CORRECTED, YESTERDAY, isoDaysAgo(1)));
@@ -139,7 +141,7 @@ test('log with ✓, change, clear with a blank ✓, then re-enter, with focus at
   const AGAIN = '72';
   await logBodyweight(page, AGAIN);
   const sinceAgain = gainSince(AGAIN, YESTERDAY, isoDaysAgo(1));
-  await expect(status).toHaveText(announcedLog(AGAIN, sinceAgain));
+  await expect(status).toHaveText(announcedLog(AGAIN, YESTERDAY, isoDaysAgo(1)));
   // A fresh server render agrees: the writes reached the rows, not only the client. Coming back to
   // a logged day, the weight is one line that shows it (FAM-1 12c-iii), with its change line as the
   // line's detail (L12; 3a L1-6 lays it out at 320px with 200% text, the test below).
@@ -313,7 +315,7 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   await save.click();
   await expect(loggedWeight(page, FAR)).toBeVisible({ timeout: 15_000 });
   const sinceFar = gainSince(FAR, REFERENCE, yesterday);
-  await expect(status).toHaveText(announcedLog(FAR, sinceFar));
+  await expect(status).toHaveText(announcedLog(FAR, REFERENCE, yesterday));
   await expect(changeWeight(page, FAR)).toBeFocused();
   await expect(note).toHaveCount(0);
 
@@ -346,6 +348,14 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   });
   await expect(changeNote).toBeFocused();
   await expect(section.getByRole('alert')).toHaveCount(0);
+  // The clear hint gives way to the question, so the number it asks about stays on screen with both
+  // answers: with the hint there too, the focus scroll left the field above the top of this screen.
+  await expect(section.getByText(BODYWEIGHT_COPY.clearHint, { exact: true })).toHaveCount(0);
+  await expect(editor, 'the number asked about is on screen').toBeInViewport({ ratio: 1 });
+  await expect(
+    changeNote.getByRole('button', { name: WEIGH_IN_COPY.saveValue(shownWeight(FARTHER)) }),
+    'and so is Save',
+  ).toBeInViewport({ ratio: 1 });
   await expect(loggedWeight(page, FAR)).toBeVisible();
   // Inside Change's editor, which sits in the logged row's padding: narrower than the first log's.
   await expectChangeLineFits(page, '320px, 200% text', weighInChange(page));
@@ -386,7 +396,7 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   await editor.fill(FIXED);
   await amendTick.click();
   await expect(loggedWeight(page, FIXED)).toBeVisible({ timeout: 15_000 });
-  await expect(status).toHaveText(BODYWEIGHT_COPY.announcedChanged(shownWeight(FIXED)));
+  await expect(status).toHaveText(announcedChange(FIXED, REFERENCE, yesterday));
   await expect(changeWeight(page, FIXED)).toBeFocused();
 
   // ── 3a L1-6: coming back, the weigh-in is one folded line, its change line the detail ───────
@@ -488,7 +498,7 @@ test('a second ✓ inside the grace saves nothing, and a ✓ after it saves, on 
   await page.clock.setSystemTime(firstNoteAt + SURE_GRACE_MS);
   await tick.click();
   await expect(loggedWeight(page, FAR)).toBeVisible({ timeout: 15_000 });
-  await expect(status).toHaveText(announcedLog(FAR, gainSince(FAR, REFERENCE, yesterday)));
+  await expect(status).toHaveText(announcedLog(FAR, REFERENCE, yesterday));
   await expect(noteFor(FAR)).toHaveCount(0);
   expect(sent, 'the first log: one save, from the ✓ after the grace').toBe(1);
 
@@ -508,7 +518,7 @@ test('a second ✓ inside the grace saves nothing, and a ✓ after it saves, on 
   await page.clock.setSystemTime(changeNoteAt + SURE_GRACE_MS);
   await amendTick.click();
   await expect(loggedWeight(page, FARTHER)).toBeVisible({ timeout: 15_000 });
-  await expect(status).toHaveText(BODYWEIGHT_COPY.announcedChanged(shownWeight(FARTHER)));
+  await expect(status).toHaveText(announcedChange(FARTHER, REFERENCE, yesterday));
   await expect(changeWeight(page, FARTHER)).toBeFocused();
   expect(sent, 'Change: one more save, from the ✓ after the grace').toBe(2);
 });
@@ -631,9 +641,27 @@ function gainSince(value: string, before: string, beforeDay: string): string {
   );
 }
 
-/** The ✓'s announcement (A-05): the weight logged, then its change line. */
-const announcedLog = (value: string, line: string) =>
-  WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged(shownWeight(value)), [line]);
+/** The same gain as an announcement says it: "Since Wednesday: 0.7 lb more". */
+function gainSaid(value: string, before: string, beforeDay: string): string {
+  const diff = tenth(Number(value) - Number(before));
+  expect(diff, 'this helper only spells a gain').toBeGreaterThan(0);
+  return WEIGH_IN_COPY.saidSince(
+    saidWhen(isoDaysAgo(0), beforeDay),
+    WEIGH_IN_COPY.more(formatValueUnit(diff, DEFAULT_BODYWEIGHT_UNIT)),
+  );
+}
+
+/** What a ✓ announces (A-05): the weight logged, then its change since `before`. */
+const announcedLog = (value: string, before: string, beforeDay: string) =>
+  WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged(shownWeight(value)), [
+    gainSaid(value, before, beforeDay),
+  ]);
+
+/** What a Change announces: the new weight, then the same. */
+const announcedChange = (value: string, before: string, beforeDay: string) =>
+  WEIGH_IN_COPY.announce(BODYWEIGHT_COPY.announcedChanged(shownWeight(value)), [
+    gainSaid(value, before, beforeDay),
+  ]);
 
 /** The change line is on the row, visible, and it is what describes `value`'s Change. */
 async function expectDescribesChange(page: Page, value: string, line: string): Promise<void> {

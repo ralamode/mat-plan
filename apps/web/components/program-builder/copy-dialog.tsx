@@ -26,6 +26,7 @@ import {
   cleanName,
   COPY_COPY,
   copiedText,
+  copyMayAppearText,
   copyRefusal,
   copyTakenElsewhereText,
   copyTakenText,
@@ -116,6 +117,9 @@ export function CopyWorkout({
   // replay would answer for the old one (a dropped connection after it landed).
   const changed = () => setClientId(newId());
   const said = useRef<{ text: string; focus: string | null } | null>(null);
+  // While a copy is being sent: what to say if the sheet closes before its answer. A ref, set with
+  // the name and program that were sent, because closing drops the answer but not the copy.
+  const unanswered = useRef<string | null>(null);
   const { begin, isCurrent, cancel } = useAttempt();
   const ids = useId();
   const messageId = `${ids}-message`;
@@ -234,6 +238,7 @@ export function CopyWorkout({
     const weekdays = MONDAY_FIRST.filter((d) => days.has(d) && !full.has(d));
     const skipped = MONDAY_FIRST.filter((d) => days.has(d) && full.has(d));
     const mine = begin();
+    unanswered.current = copyMayAppearText(copyAs, target.name, same);
     // To is disabled while this is sent, and would drop the focus it still has where a tap does not
     // focus a button (Safari).
     if (document.activeElement?.id === TO_ID) submitter?.focus();
@@ -251,6 +256,7 @@ export function CopyWorkout({
       label: parsed.data,
     });
     if (!isCurrent(mine)) return;
+    unanswered.current = null;
     setPending(false);
     if (!result.ok) {
       if (result.reason === PROGRAM_REFUSAL.retry) return setMessage(COPY_COPY.failed);
@@ -308,6 +314,8 @@ export function CopyWorkout({
 
   const close = () => {
     cancel();
+    if (unanswered.current) said.current = { text: unanswered.current, focus: null };
+    unanswered.current = null;
     onClose();
   };
 
@@ -394,6 +402,9 @@ export function CopyWorkout({
             onChange={(next) => {
               setName(next);
               setNameError(null);
+              // Said before this edit, so it no longer answers the next Copy. A full program stays
+              // said: neither this nor the label makes room in it.
+              if (!toRefused) setMessage('');
               changed();
             }}
             error={nameError}
@@ -435,6 +446,7 @@ export function CopyWorkout({
             onLabel={(next) => {
               setLabel(next);
               setLabelError(null);
+              if (!toRefused) setMessage('');
               changed();
             }}
             error={labelError}

@@ -17,13 +17,16 @@ import {
   weekExceedsDaySlots,
   weekRepeatsAWorkout,
 } from '@mat-plan/shared';
+import { copyStarterSchema, moveWorkoutSchema } from '@mat-plan/shared/program/writes';
 
 import { enterMutation } from '@/app/p/mutation-entry';
 import { getActiveLocalDay } from '@/lib/active-timezone';
 import { refreshAssignment, refreshPrograms } from '@/lib/dal/program/revalidate';
 import {
+  copyHouseholdStarter,
   copyHouseholdWorkout,
   createHouseholdProgram,
+  moveHouseholdWorkout,
   newHouseholdItem,
   putOnHouseholdProgram,
   renameHouseholdProgram,
@@ -35,7 +38,7 @@ import {
 
 /**
  * The program builder's Server Actions (FAM-1 steps 7a-i, 7a-ii and 15): the six required members of
- * `ProgramActions`, and Put on and Take off (step 15), assembled in `actions.contract.ts` (a
+ * `ProgramActions`, Put on and Take off (step 15), and Move day (Beta 1 chunk 2w), assembled in `actions.contract.ts` (a
  * `'use server'` module exports only async functions). Each
  * is a PUBLIC endpoint, so each re-checks the boundary itself (AGENTS.md → Server conventions):
  *
@@ -44,14 +47,18 @@ import {
  * 2. `enterMutation(TRANSPORT_REFUSALS)`: the session, then the limiter, refused in the contract's
  *    words (`not_found`, `retry`).
  * 3. The contract's own schema; anything else is `invalid`, and the DAL is not called.
- * 4. One DAL call, through the caller's household (`lib/dal/program/writes.ts`). Put on and Take
- *    off also read today HERE (`getActiveLocalDay`) and hand it down: the DAL and lane P's writers
+ * 4. One DAL call, through the caller's household (`lib/dal/program/writes.ts`). Put on, Take
+ *    off and Move day also read today HERE (`getActiveLocalDay`) and hand it down: the DAL and lane P's writers
  *    take the day as an argument, and the writer is the one check of `from` (today or tomorrow).
  * 5. On success only, the builder's pages are revalidated, and the answer is built field by field:
  *    never the writer's object as it stands, so a field a writer adds later does not reach the
  *    client by accident.
  *
- * Since 7b-i the program pages import `PROGRAM_ACTIONS`, so every action id is served.
+ * Since 7b-i the program pages import `PROGRAM_ACTIONS`, so every action id is served. The day page
+ * imports `moveWorkoutAction` alone: both pages' Move day is this one action.
+ *
+ * `copyStarterAction` (chunk 2w 2w10) is the one action here no page passes yet: the starter screen
+ * is pending until 2w11, which wires it into `PROGRAM_ACTIONS` and `dayActions`.
  */
 
 const INVALID = { ok: false, reason: PROGRAM_REFUSAL.invalid } as const;
@@ -231,6 +238,49 @@ export async function takeOffAction(input: unknown): Promise<ProgramAnswer<'take
       if (!result.ok) return { ok: false, reason: result.reason };
       refreshAssignment([parsed.data.profilePublicId]);
       return { ok: true, lastDay: result.lastDay };
+    },
+  );
+}
+
+/**
+ * Move day, and Move back (Beta 1 G1 chunk 2w, 2w6; spec P2, P3), for the program page and the day
+ * card. The body says nothing of who moved it or of today: who moved it is never stored, and today is
+ * read here. `fromDay` and `toDay` are the writer's, so the line after a move says where the workout
+ * was and is, not what the screen believed. Both of its pages, the days included, are revalidated.
+ */
+export async function moveWorkoutAction(input: unknown): Promise<ProgramAnswer<'moveWorkout'>> {
+  return await Sentry.withServerActionInstrumentation(
+    'moveWorkoutAction',
+    async (): Promise<ProgramAnswer<'moveWorkout'>> => {
+      const entry = await enterMutation(TRANSPORT_REFUSALS);
+      if (!entry.ok) return entry;
+      const parsed = moveWorkoutSchema.safeParse(input);
+      if (!parsed.success) return INVALID;
+      const result = await moveHouseholdWorkout(parsed.data, await getActiveLocalDay());
+      if (!result.ok) return { ok: false, reason: result.reason };
+      refreshAssignment([parsed.data.profilePublicId]);
+      return { ok: true, fromDay: result.fromDay, toDay: result.toDay };
+    },
+  );
+}
+
+/**
+ * "Make an editable copy" of the starter (spec K11, O2; chunk 2w 2w10). **Not wired**: no page
+ * passes it until 2w11. A second copy, from any tap, answers the household's copy with `existed:
+ * true`, which is a success (K11), so the pages are revalidated on every success.
+ */
+export async function copyStarterAction(input: unknown): Promise<ProgramAnswer<'copyStarter'>> {
+  return await Sentry.withServerActionInstrumentation(
+    'copyStarterAction',
+    async (): Promise<ProgramAnswer<'copyStarter'>> => {
+      const entry = await enterMutation(TRANSPORT_REFUSALS);
+      if (!entry.ok) return entry;
+      const parsed = copyStarterSchema.safeParse(input);
+      if (!parsed.success) return INVALID;
+      const result = await copyHouseholdStarter(parsed.data);
+      if (!result.ok) return { ok: false, reason: result.reason };
+      refreshPrograms();
+      return { ok: true, programPublicId: result.programPublicId, existed: result.existed };
     },
   );
 }

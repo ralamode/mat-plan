@@ -2357,6 +2357,8 @@ describe("every fixture id lies in one lane's block (chunk 0 PR 10, P67 (b), (c)
     workoutClient: (n) => inOneBlock('ordinals', n),
     entry: (n) => inOneBlock('ordinals', n),
     moveClient: (n) => inOneBlock('ordinals', n),
+    excusal: (n) => inOneBlock('ordinals', n),
+    session: (n) => inOneBlock('ordinals', n),
     prescription: (n) => prescriptionFault(n),
     prescriptionClient: (n) => prescriptionFault(n),
     item: () => undefined,
@@ -2431,7 +2433,7 @@ describe("every fixture id lies in one lane's block (chunk 0 PR 10, P67 (b), (c)
       1,
     );
     // A kind `fixtureIds` has no name for, and a uuid it did not make.
-    expect(faults(['00000000-0000-7000-8000-001100000001'])).toHaveLength(1);
+    expect(faults(['00000000-0000-7000-8000-009900000001'])).toHaveLength(1);
     expect(faults(['01939d2e-7b3a-7c4d-8e5f-0123456789ab'])).toHaveLength(1);
     // The ordinals between two blocks: 18999 is the contract's, 19000 contract-runner's.
     expect(inOneBlock('ordinals', 18999)).toBeUndefined();

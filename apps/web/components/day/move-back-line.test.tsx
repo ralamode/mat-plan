@@ -148,7 +148,7 @@ describe('a plain Move back (the move left a day that is not the workout’s fir
     expect(refresh).toHaveBeenCalled();
   });
 
-  it('a Move back another phone had already made says so, not that this tap did it', async () => {
+  it('a Move back that found it already there says so, not that this tap did it', async () => {
     const p = plan();
     show(p, later(p), [
       { ok: true, fromDay: p.day, toDay: later(p) },
@@ -218,12 +218,21 @@ describe('a plain Move back (the move left a day that is not the workout’s fir
     expect(sent[3]!.clientId).not.toBe(sent[1]!.clientId);
   });
 
-  it('a day that locks under the page hides Move back', async () => {
+  // The move's own rule decides, not whether the day takes a ✓: every day ahead takes none, so tying the
+  // two hid Move back on all six (2w6's plan, UX finding B2). The write refuses a move back it can't make.
+  it('🔴 a day that stops taking a ✓ under the page keeps Move back', async () => {
     const p = plan();
     const { rerender } = show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
     await tap('Move Conditioning');
     rerender({ ...p, writable: false });
-    expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
+    expect(screen.getByRole('button', { name: DAY_COPY.moveBackLabel('today') })).toBeTruthy();
+  });
+
+  it('🔴 a day that takes no ✓ from the start offers Move back', async () => {
+    const p = { ...plan(), writable: false };
+    show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
+    await tap('Move Conditioning');
+    expect(screen.getByRole('button', { name: DAY_COPY.moveBackLabel('today') })).toBeTruthy();
   });
 });
 
@@ -504,7 +513,7 @@ describe('DAY_COPY.moveLine says its days as a sentence does', () => {
     expect(back('Heavy B', YESTERDAY, TODAY)).toBe('Heavy B was moved back to yesterday.');
     expect(back('Heavy B', '2026-12-12', TODAY)).toBe('Heavy B was moved back to Sat, Dec 12.');
     expect(backElsewhere('Heavy B', YESTERDAY, TODAY)).toBe(
-      'Heavy B was already moved back to yesterday.',
+      'Heavy B was already moved back to yesterday. Nothing changed.',
     );
     expect(already('Heavy B', YESTERDAY, TODAY)).toBe(
       'Heavy B was already set for yesterday. Nothing changed.',
@@ -523,12 +532,13 @@ describe('DAY_COPY.moveLine says its days as a sentence does', () => {
     );
   });
 
-  it('backElsewhere: another phone moved it back first', () => {
+  // Already there: another phone, or this one's own move that landed after Cancel. Never who.
+  it('backElsewhere: it was already there, and nothing changed', () => {
     expect(DAY_COPY.moveLine.backElsewhere('Heavy B', TODAY, TODAY)).toBe(
-      'Heavy B is already back today. It was moved back somewhere else.',
+      'Heavy B is already back today. Nothing changed.',
     );
     expect(DAY_COPY.moveLine.backElsewhere('Heavy B', DATE, TODAY)).toBe(
-      'Heavy B is already back on Thu, Dec 17. It was moved back somewhere else.',
+      'Heavy B is already back on Thu, Dec 17. Nothing changed.',
     );
   });
 

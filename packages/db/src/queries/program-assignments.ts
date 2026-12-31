@@ -42,9 +42,16 @@ export function assignmentCurrentAsOf(today: string) {
 
 /**
  * "Due on D": on D (`assignmentOnDay`) AND a live weekday row for D's weekday, through `localWeekday`'s
- * `0 = Sunday` origin, which `WEEKDAYS` and the weekday CHECK share. A lookup, never arithmetic (ADR
- * 0007 decision 1). A hidden assignment is never due, whatever weekday rows it still holds (a program
- * taken off before it started is soft-deleted with its seven rows live).
+ * `0 = Sunday` origin, which `WEEKDAYS` and the weekday CHECK share, **in effect on D** (Beta 1 P1,
+ * chunk 2w 2w4): `coalesce(effective_from, active_from) <= D` and `effective_to` NULL or `>= D`, both
+ * ends INCLUSIVE (`schema.ts` → `programAssignmentWeekdays`; chunk 1 plan (b)). A row with no
+ * `effective_from` applies from its assignment's first day until migration (f) makes the column NOT
+ * NULL, as `queries/program/schedule-facts.ts` reads it for the pure rules. A lookup, never arithmetic
+ * (ADR 0007 decision 1). A hidden assignment is never due, whatever weekday rows it still holds (a
+ * program taken off before it started is soft-deleted with its seven rows live).
+ *
+ * So a day keeps the weekdays that were in effect on it: a later dated row (Change days, 2w9) changes
+ * no past day's answer (P1's last line).
  *
  * ⚠️ The weekday lookup is a correlated subquery on `program_assignments.id`: the outer query's FROM
  * must be `program_assignments` itself, UNALIASED (an alias or a self-join would correlate to the wrong
@@ -55,6 +62,6 @@ export function assignmentDueOn(day: string) {
   const w = schema.programAssignmentWeekdays;
   return and(
     assignmentOnDay(day),
-    sql`exists (select 1 from ${w} where ${w.assignmentId} = ${a.id} and ${w.weekday} = ${localWeekday(day)} and ${w.deletedAt} is null)`,
+    sql`exists (select 1 from ${w} where ${w.assignmentId} = ${a.id} and ${w.weekday} = ${localWeekday(day)} and ${w.deletedAt} is null and coalesce(${w.effectiveFrom}, ${a.activeFrom}) <= ${day} and (${w.effectiveTo} is null or ${w.effectiveTo} >= ${day}))`,
   );
 }

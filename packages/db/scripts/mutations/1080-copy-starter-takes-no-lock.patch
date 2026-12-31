@@ -1,0 +1,15 @@
+diff --git a/packages/db/src/writers/program/copy-starter.ts b/packages/db/src/writers/program/copy-starter.ts
+index df4024e..412b99c 100644
+--- a/packages/db/src/writers/program/copy-starter.ts
++++ b/packages/db/src/writers/program/copy-starter.ts
+@@ -66,9 +66,7 @@ export async function copyStarter(
+   const starter = STARTERS[STARTER_SLUG.daily_five];
+ 
+   return exec.transaction(async (tx) => {
+-    if (!(await lockHouseholdStarter(tx, scope))) {
+-      return { ok: false, reason: PROGRAM_REFUSAL.not_found };
+-    }
++    void lockHouseholdStarter;
+     const found = await answer(tx, scope, clientId, starter);
+     if (found) return found;
+ 

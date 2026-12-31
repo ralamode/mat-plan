@@ -277,7 +277,7 @@ export function SlotLabelField({
  * Applied by a condition, not `aria-pressed:`, which the outline button's `dark:` classes would beat.
  */
 const CHOSEN_CLASS =
-  'border-foreground bg-muted inset-ring-1 inset-ring-foreground dark:border-foreground dark:bg-muted dark:hover:bg-muted forced-colors:underline';
+  'border-foreground bg-muted inset-ring-1 inset-ring-foreground dark:border-foreground dark:bg-muted dark:hover:bg-muted aria-disabled:hover:bg-muted dark:aria-disabled:hover:bg-muted forced-colors:underline';
 
 /**
  * The label's suggestions, as buttons that fill the field (a `<datalist>` barely shows on iOS); a

@@ -21,6 +21,7 @@ vi.mock('../catalog-library', async () => {
 vi.mock('../household', () => ({ getHouseholdScope: vi.fn() }));
 vi.mock('@mat-plan/db', () => ({
   createProgram: vi.fn(async () => ({ ok: true, programPublicId: PROGRAM_ID })),
+  copyStarter: vi.fn(async () => ({ ok: true, programPublicId: PROGRAM_ID, existed: false })),
   renameProgram: vi.fn(async () => ({ ok: true })),
   saveWorkout: vi.fn(async () => ({ ok: true, workoutPublicId: WORKOUT_ID })),
   readWorkoutDraft: vi.fn(async () => null),
@@ -42,6 +43,7 @@ vi.mock('@mat-plan/db', () => ({
   putOn: vi.fn(async () => ({ ok: true })),
   takeOff: vi.fn(async () => ({ ok: true, lastDay: null })),
   reorderPrograms: vi.fn(async () => ({ ok: true })),
+  moveWorkout: vi.fn(async () => ({ ok: true, fromDay: '2026-11-21', toDay: '2026-11-24' })),
 }));
 // Which id missed is `report-miss.test.ts`'s; here, only WHEN the DAL asks, and with which ids.
 vi.mock('./report-miss', () => ({
@@ -51,11 +53,14 @@ vi.mock('./report-miss', () => ({
   reportAssignMiss: vi.fn(async () => {}),
   reportAthleteMiss: vi.fn(async () => {}),
   reportOrderProgramMiss: vi.fn(async () => {}),
+  reportMoveMiss: vi.fn(async () => {}),
 }));
 
 import {
+  copyStarter,
   copyWorkout,
   createProgram,
+  moveWorkout,
   newItem,
   putOn,
   readProgramList,
@@ -84,13 +89,16 @@ import {
   reportAssignMiss,
   reportAthleteMiss,
   reportCopyMiss,
+  reportMoveMiss,
   reportOrderProgramMiss,
   reportProgramMiss,
   reportWeekMiss,
 } from './report-miss';
 import {
   copyHouseholdWorkout,
+  copyHouseholdStarter,
   createHouseholdProgram,
+  moveHouseholdWorkout,
   newHouseholdItem,
   putOnHouseholdProgram,
   renameHouseholdProgram,
@@ -382,6 +390,53 @@ describe('the program DAL (FAM-1 15): Put on and Take off', () => {
   });
 });
 
+describe('the program DAL (Beta 1 chunk 2w, 2w6): Move day', () => {
+  const TODAY = '2026-11-21';
+  const move = () => ({
+    clientId: CLIENT_ID,
+    profilePublicId: '019826b4-0000-7000-8000-000000000001',
+    workoutPublicId: WORKOUT_ID,
+    firstDueDay: TODAY,
+    toDay: '2026-11-24',
+  });
+
+  it('🔴 goes through the caller’s scope with today, and passes no one as who moved it', async () => {
+    expect(await moveHouseholdWorkout(move(), TODAY)).toEqual({
+      ok: true,
+      fromDay: TODAY,
+      toDay: '2026-11-24',
+    });
+    expect(vi.mocked(moveWorkout).mock.calls).toEqual([[db, SCOPE, move(), { today: TODAY }]]);
+    expect(reportMoveMiss).not.toHaveBeenCalled();
+  });
+
+  it('a not_found reports the ids once, and stays not_found', async () => {
+    vi.mocked(moveWorkout).mockResolvedValueOnce(NOT_FOUND);
+    expect(await moveHouseholdWorkout(move(), TODAY)).toEqual(NOT_FOUND);
+    expect(vi.mocked(reportMoveMiss).mock.calls).toEqual([[SCOPE, move()]]);
+  });
+
+  it('no scope: not_found, and the writer is never called', async () => {
+    vi.mocked(getHouseholdScope).mockResolvedValueOnce(null);
+    expect(await moveHouseholdWorkout(move(), TODAY)).toEqual(NOT_FOUND);
+    expect(moveWorkout).not.toHaveBeenCalled();
+    expect(vi.mocked(reportMoveMiss).mock.calls).toEqual([[null, move()]]);
+  });
+
+  it('another refusal passes through, and nothing is reported', async () => {
+    const started = { ok: false, reason: PROGRAM_REFUSAL.started } as const;
+    vi.mocked(moveWorkout).mockResolvedValueOnce(started);
+    expect(await moveHouseholdWorkout(move(), TODAY)).toEqual(started);
+    expect(reportMoveMiss).not.toHaveBeenCalled();
+  });
+
+  it('a thrown database error leaves as a DbWriteError', async () => {
+    vi.mocked(moveWorkout).mockRejectedValueOnce(new Error('insert failed'));
+    const thrown = await moveHouseholdWorkout(move(), TODAY).catch((e: unknown) => e);
+    expect(thrown).toBeInstanceOf(DbWriteError);
+  });
+});
+
 describe('the program DAL (FAM-1 15c): Program order', () => {
   const TODAY = '2026-11-21';
   const ATHLETE = '019826b4-0000-7000-8000-000000000001';
@@ -437,6 +492,38 @@ describe('the program DAL (FAM-1 15c): Program order', () => {
     vi.mocked(reorderPrograms).mockRejectedValueOnce(new Error('update failed'));
     const thrown = await reorderHouseholdPrograms(order(), TODAY).catch((e: unknown) => e);
     expect(thrown).toBeInstanceOf(DbWriteError);
+  });
+});
+
+describe('the program DAL (chunk 2w 2w10): the starter’s copy', () => {
+  beforeEach(() => vi.mocked(copyStarter).mockClear());
+
+  it('goes through the caller’s scope, with the parsed input, and passes the answer on', async () => {
+    vi.mocked(getHouseholdScope).mockResolvedValue(SCOPE);
+    const input = { clientId: PROGRAM_ID };
+    expect(await copyHouseholdStarter(input)).toEqual({
+      ok: true,
+      programPublicId: PROGRAM_ID,
+      existed: false,
+    });
+    expect(vi.mocked(copyStarter).mock.calls).toEqual([[db, SCOPE, input]]);
+  });
+
+  it('no household: not_found, and the writer never runs', async () => {
+    vi.mocked(getHouseholdScope).mockResolvedValue(null);
+    expect(await copyHouseholdStarter({ clientId: PROGRAM_ID })).toEqual({
+      ok: false,
+      reason: PROGRAM_REFUSAL.not_found,
+    });
+    expect(copyStarter).not.toHaveBeenCalled();
+  });
+
+  it('a thrown database error leaves as a DbWriteError', async () => {
+    vi.mocked(getHouseholdScope).mockResolvedValue(SCOPE);
+    vi.mocked(copyStarter).mockRejectedValueOnce(new Error('boom'));
+    await expect(copyHouseholdStarter({ clientId: PROGRAM_ID })).rejects.toBeInstanceOf(
+      DbWriteError,
+    );
   });
 });
 

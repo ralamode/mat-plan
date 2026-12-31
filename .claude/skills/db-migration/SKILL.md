@@ -91,6 +91,9 @@ before the final log:
   const (`assertRefTableMatches`)
 - each new constraint **rejects** bad data (`expectRejectedBy('<constraint_name>', fn)`)
 - the happy path round-trips through the real writer or DAL query
+- a proof that pins `NOT VALID`, or a name a later migration changes, uses `assertNotYetValidated` or `accepts` **now**. If your
+  migration changes what an older proof pins, that proof's `accepts` ships in an earlier PR and reaches production first
+  ([README](../../../packages/db/scripts/last-deploy/README.md))
 
 `verify.ts` is typechecked since DX-7 (`packages/db/tsconfig.json`, wired into `pnpm typecheck`), so a
 stale column reference is now a compile error. A **tautological** assertion still is not — only running
@@ -108,7 +111,7 @@ pnpm verify                                                       # includes db:
 npx squawk-cli@2.66.0 -c .squawk.toml packages/db/migrations/NNNN_*.sql
 ```
 
-CI adds: the **forward-only guard** (migrations may only be ADDED; `_journal.json` append-only and in
+CI adds: **the code in production on your migration** (`migrate-upgrade`), the **forward-only guard** (migrations may only be ADDED; `_journal.json` append-only and in
 time order), `snapshots:check` (each snapshot's `prevId` is the id before it, never its own),
 `drizzle-kit check` (two snapshots claiming one parent), **Squawk** on added `.sql`, and the **drift guard**. There is **no
 Neon-branch apply** yet (tech-debt.md), so don't cite one. Where each of these runs: AGENTS.md → "Local hooks vs CI merge-gates".
@@ -184,6 +187,8 @@ regenerate). Each command is one line; run them from the repo root.
 - [ ] Seeds come from `packages/shared` consts and are idempotent.
 - [ ] Each new constraint has a `db:verify` proof.
 - [ ] The PR states the deploy order: expand before the app, contract after.
+- [ ] `migrate-upgrade` is green with the code in production on the new schema; what it accepts is named in `packages/db/scripts/last-deploy/` (its README).
+- [ ] At the merge, production serves the base that run tested (`docs/runbooks.md` → "Before a migration merges").
 
 ## Red flags
 

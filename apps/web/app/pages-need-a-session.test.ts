@@ -2,6 +2,7 @@ import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { isPublicPath, PUBLIC_PATHS } from '@/lib/public-paths';
@@ -48,6 +49,63 @@ const pages = pageFiles(APP_DIR);
 const handlers = handlerFiles(APP_DIR);
 const app = (pattern: string) => appFiles(APP_DIR, pattern);
 
+/**
+ * Is every use of `requireSession` in this source a plain `await requireSession()`, or one with a
+ * route constant from `lib/constants.ts`? Read from the syntax tree, not the text, and closed: any
+ * use it does not recognise (an alias, a wrapped or unawaited call, the function passed on) refuses
+ * the file, and so does a constant whose name is given to anything besides its own import.
+ * The run-time list in `lib/sign-in-return.ts` is the boundary; this keeps a request's value from
+ * being handed to it at all.
+ */
+function sessionCallsAreSafe(src: string): boolean {
+  const file = ts.createSourceFile(
+    'page.tsx',
+    src,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  const identifiers: ts.Identifier[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isIdentifier(node)) identifiers.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  const named = (name: string) => identifiers.filter((id) => id.text === name);
+
+  /** This identifier is `{ name }` in an import from exactly that module, with no alias. */
+  const importedFrom = (id: ts.Identifier, module: string): boolean => {
+    const specifier = id.parent;
+    if (!ts.isImportSpecifier(specifier) || specifier.propertyName) return false;
+    const from = specifier.parent.parent.parent.moduleSpecifier;
+    return ts.isStringLiteral(from) && from.text === module;
+  };
+  /** This identifier gives its name to something: a declaration, a parameter, a binding, a key. */
+  const names = (id: ts.Identifier) => (id.parent as { name?: ts.Node }).name === id;
+
+  const isRouteConstant = (arg: ts.Expression): boolean => {
+    if (!ts.isIdentifier(arg) || !/^[A-Z][A-Z0-9_]*_PATH$/.test(arg.text)) return false;
+    const bindings = named(arg.text).filter(names);
+    return bindings.length === 1 && importedFrom(bindings[0]!, '@/lib/constants');
+  };
+  const isSafeCall = (id: ts.Identifier): boolean => {
+    const call = id.parent;
+    return (
+      ts.isCallExpression(call) &&
+      call.expression === id &&
+      !call.questionDotToken &&
+      ts.isAwaitExpression(call.parent) &&
+      (call.arguments.length === 0 ||
+        (call.arguments.length === 1 && isRouteConstant(call.arguments[0]!)))
+    );
+  };
+
+  const uses = named('requireSession');
+  const imports = uses.filter((id) => importedFrom(id, '@/lib/dal/session'));
+  const calls = uses.filter((id) => !imports.includes(id));
+  return imports.length === 1 && calls.length > 0 && calls.every(isSafeCall);
+}
+
 describe('every page requires a session or is deliberately public', () => {
   it('finds the pages (an empty glob would pass everything below)', () => {
     expect(pages.length).toBeGreaterThan(2);
@@ -60,12 +118,130 @@ describe('every page requires a session or is deliberately public', () => {
     // ⚠️ The standing rule in this file is that a regex accepting EITHER helper proves neither, and
     // that rule is why the gate conjunct was DELETED rather than folded into an `||` with the
     // session one. If a second boundary helper ever arrives, add a second independent check.
-    const sessioned = /\bawait\s+requireSession\(\)/.test(src);
+    // ✅ Still one helper: JOIN-1 let it take one optional constant, and checks every call.
+    const sessioned = sessionCallsAreSafe(src);
     expect(
       sessioned || isPublicPath(route),
       `${route} must await requireSession(), or be a public path (PUBLIC_PATHS / ` +
         `PUBLIC_PATH_TREES). Found session=${sessioned}.`,
     ).toBe(true);
+  });
+});
+
+describe('nothing from a request can become the way back after sign-in (JOIN-1)', () => {
+  const IMPORT = "import { SETTINGS_PATH } from '@/lib/constants';\n";
+  const HELPER = "import { requireSession } from '@/lib/dal/session';\n";
+
+  it.each([
+    ['no argument', 'await requireSession();'],
+    ['an imported route constant', `${IMPORT}await requireSession(SETTINGS_PATH);`],
+  ])('accepts %s', (_name, src) => {
+    expect(sessionCallsAreSafe(HELPER + src)).toBe(true);
+  });
+
+  it.each([
+    ['no call at all', 'export default function Page() {}'],
+    ['a call nobody awaits', 'void requireSession();'],
+    ['a value from the address', 'await requireSession((await searchParams).next);'],
+    ['a built string', 'await requireSession(`/p/${id}`);'],
+    [
+      'a request value in a local named like a constant',
+      'const NEXT_PATH = (await searchParams).next as never;\nawait requireSession(NEXT_PATH);',
+    ],
+    [
+      'a request value in a local that shadows the import',
+      `${IMPORT}const SETTINGS_PATH = (await searchParams).next as never;\nawait requireSession(SETTINGS_PATH);`,
+    ],
+    [
+      'a parameter that shadows the import',
+      `${IMPORT}async function go(SETTINGS_PATH: never) { await requireSession(SETTINGS_PATH); }`,
+    ],
+    [
+      'a destructured parameter that shadows the import',
+      `${IMPORT}export default async function Page({ SETTINGS_PATH }: never) { await requireSession(SETTINGS_PATH); }`,
+    ],
+    [
+      'a renamed destructured value that shadows the import',
+      `${IMPORT}async function go() { const { next: SETTINGS_PATH } = (await searchParams) as never; await requireSession(SETTINGS_PATH); }`,
+    ],
+    [
+      'an array value that shadows the import',
+      `${IMPORT}async function go() { const [SETTINGS_PATH] = values as never; await requireSession(SETTINGS_PATH); }`,
+    ],
+    [
+      'an import that exists only inside a string',
+      `const text = "import { SETTINGS_PATH } from '@/lib/constants'";\nimport { next as SETTINGS_PATH } from './other';\nawait requireSession(SETTINGS_PATH);`,
+    ],
+    [
+      'a constant of the same name from another module',
+      "import { SETTINGS_PATH } from './other';\nawait requireSession(SETTINGS_PATH);",
+    ],
+    [
+      'a wrapped bad call beside a good one',
+      `${IMPORT}await requireSession(SETTINGS_PATH);\nawait (requireSession)(next);`,
+    ],
+    [
+      'the helper under another name beside a good call',
+      'const check = requireSession;\nawait requireSession();\nawait check(next);',
+    ],
+    ['an optional call', 'await requireSession?.();'],
+    ['a call that exists only inside a string', "const text = 'await requireSession()';"],
+    [
+      'a bad call beside a good one',
+      `${IMPORT}await requireSession(SETTINGS_PATH);\nawait requireSession(next);`,
+    ],
+  ])('🔴 refuses %s', (_name, src) => {
+    expect(sessionCallsAreSafe(HELPER + src)).toBe(false);
+  });
+
+  const sources = globSync('{app,components,lib}/**/*.{ts,tsx,js,jsx,mjs,cjs}', { cwd: WEB_DIR })
+    .filter((f) => !/\.test\.[jt]sx?$/.test(f))
+    .map((f) => ({ file: f, src: code(join(WEB_DIR, f)) }));
+
+  it('🔴 refuses a helper of the same name from another module', () => {
+    const src = "import { requireSession } from './other';\nawait requireSession();";
+    expect(sessionCallsAreSafe(src)).toBe(false);
+  });
+
+  it('🔴 only pages call requireSession, so the check above sees every call', () => {
+    const callers = sources.filter(({ src }) => /\brequireSession\b/.test(src));
+    expect(callers.length).toBeGreaterThan(MIN_PROTECTED_PAGES);
+    expect(callers.map(({ file }) => file).filter((f) => !/(^|\/)page\.[jt]sx?$/.test(f))).toEqual([
+      'lib/dal/session.ts',
+    ]);
+  });
+
+  /** Every way to hand Clerk a return address: its parameter, its props and its redirect helpers. */
+  const RETURN_ADDRESS_RE =
+    /SIGN_IN_RETURN_PARAM|redirect_?url|returnBackUrl|after_?sign_?(?:in|up)_?url|redirectToSignIn|\bauth\.protect\(/i;
+
+  it('🔴 only the helper hands Clerk a way back, beside the constant default', () => {
+    const writers = [...sources, { file: 'proxy.ts', src: code(join(WEB_DIR, 'proxy.ts')) }].filter(
+      ({ src }) => RETURN_ADDRESS_RE.test(src),
+    );
+    expect(writers.map(({ file }) => file).sort()).toEqual([
+      'components/layout/clerk-root.tsx', // the default, `APP_HOME_PATH`
+      'lib/sign-in-return.ts',
+    ]);
+  });
+
+  it('🔴 the default in ClerkRoot is the only return address there, and it is a constant', () => {
+    const root = code(join(WEB_DIR, 'components/layout/clerk-root.tsx'));
+    expect(root.match(/\b\w*redirect_?url\w*\s*=\s*\{[^}]*\}/gi)).toEqual([
+      'signInFallbackRedirectUrl={APP_HOME_PATH}',
+    ]);
+  });
+
+  it.each([
+    '`/sign-in?redirect_url=${next}`',
+    '`/sign-in?sign_in_force_redirect_url=${next}`',
+    'void signOut({ redirectUrl: next });',
+    'await auth.protect();',
+    'return redirectToSignIn();',
+    '<RedirectToSignIn />',
+    '<SignInButton forceRedirectUrl={athletePath(id)} />',
+  ])('🔴 sees %s', (src) => {
+    expect(src).toMatch(RETURN_ADDRESS_RE);
   });
 });
 
@@ -353,6 +529,7 @@ describe('every Server Action re-checks the boundary itself (AUTH-1 1b-bis)', ()
       'app/p/[profileId]/row-actions.ts', // the day page's row writes (FAM-1 12b)
       'app/p/profile-actions.ts', // athlete management (PROF-1)
       'app/programs/actions.ts', // the program builder (FAM-1 7a-i)
+      'app/settings/actions.ts', // renaming the group (GROUP-1)
       'app/settings/movements/actions.ts', // renaming an exercise the group added (MOV-1)
       'app/setup-actions.ts', // household setup (Beta 1 G1, chunk 2w PR 2w1)
     ]);

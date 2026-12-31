@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
 import {
+  addDays,
   AUDIENCE_STATEMENT_VERSIONS,
   type AudienceStatementVersion,
   DEFAULT_TRACKING_TYPE,
@@ -92,6 +93,7 @@ import {
   SUPERSET_PRESCRIPTION_GROUP_UNIQUE_INDEX,
   WORKOUT_MOVES_CHANGE_ID_UNIQUE_INDEX,
   WORKOUT_MOVES_OCCURRENCE_UNIQUE_INDEX,
+  WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK,
 } from '../../src/schema';
 import { ATHLETE_GRAPH, ATHLETE_GRAPH_TABLES } from '../../src/erasure/graph';
 import { seed } from '../../src/seed';
@@ -121,6 +123,7 @@ import {
   type VerifyContext,
   type VerifyTx,
 } from './harness';
+import { type AcceptingProof, accepts, indexIsGone, knownRows } from './last-deploy';
 import { legacyStrengthFixture } from './legacy-strength-fixture';
 
 /**
@@ -163,6 +166,7 @@ export async function verifySchema(ctx: VerifyContext): Promise<void> {
   await verifyChunk1c(ctx);
   await verifyA13m();
   await verifyChunk1e();
+  await verifyChunk1f(ctx);
 }
 
 // The marker the migration puts on the line above its typing statement.
@@ -2286,17 +2290,21 @@ async function assignmentsWithoutWeekdays(tx: VerifyTx): Promise<number[]> {
  * athlete's as one with an FK to `profiles`.
  */
 export async function tablesReachableFromProfiles(): Promise<string[]> {
-  return rowsOf<{ t: string }>(
-    await db.execute(sql`
-      WITH RECURSIVE reach(t) AS (
-        SELECT 'profiles'::text
-        UNION
-        SELECT c.conrelid::regclass::text FROM pg_constraint c
-          JOIN reach r ON c.confrelid::regclass::text = r.t
-         WHERE c.contype = 'f'
-      )
-      SELECT t FROM reach ORDER BY t`),
-  ).map((r) => r.t);
+  const keys = knownRows(
+    rowsOf<{ fk: string; child: string; parent: string }>(
+      await db.execute(sql`
+      SELECT conname AS fk, conrelid::regclass::text AS child, confrelid::regclass::text AS parent
+        FROM pg_constraint
+       WHERE contype = 'f'`),
+    ),
+    (k) => ({ table: k.child, key: k.fk }),
+  );
+  // Filtered before the walk: a known table reached only through one this code cannot know is not reached.
+  const reached = new Set(['profiles']);
+  for (const parent of reached) {
+    for (const k of keys) if (k.parent === parent) reached.add(k.child);
+  }
+  return [...reached].sort();
 }
 
 /** A household of a template block just made (verify reads the household through the block). */
@@ -2318,17 +2326,24 @@ export async function mkKid(tx: VerifyTx, householdId: number, name: string): Pr
 }
 
 type AssignmentInsert = typeof schema.programAssignments.$inferInsert;
+/**
+ * An assignment row and the weekday rows given, each dated from the assignment's first day, as Put on
+ * writes them (Beta 1 chunk 2w 2w4: `effective_from = from`).
+ */
 export async function mkAssignment(
   tx: VerifyTx,
   row: Pick<AssignmentInsert, 'blockId' | 'profileId'> & Partial<AssignmentInsert>,
   weekdays: readonly number[] = [],
 ): Promise<number> {
+  const values = { publicId: newId(), idx: 0, activeFrom: '2026-11-02', ...row };
   const [a] = await tx
     .insert(schema.programAssignments)
-    .values({ publicId: newId(), idx: 0, activeFrom: '2026-11-02', ...row })
+    .values(values)
     .returning({ id: schema.programAssignments.id });
   for (const weekday of weekdays) {
-    await tx.insert(schema.programAssignmentWeekdays).values({ assignmentId: a.id, weekday });
+    await tx
+      .insert(schema.programAssignmentWeekdays)
+      .values({ assignmentId: a.id, weekday, effectiveFrom: values.activeFrom });
   }
   return a.id;
 }
@@ -2434,7 +2449,7 @@ async function verifyStep5({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
       () =>
         tx
           .insert(schema.programAssignmentWeekdays)
-          .values({ assignmentId: 2_000_000_000, weekday: 1 }),
+          .values({ assignmentId: 2_000_000_000, weekday: 1, effectiveFrom: '2026-11-02' }),
       tx,
     );
     await accepted('FAM-1 5: a one-day program is legal (the last day is inclusive)', {
@@ -2591,7 +2606,7 @@ async function verifyStep5({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
     const weekday = (assignmentId: number, w: number) =>
       tx
         .insert(schema.programAssignmentWeekdays)
-        .values({ assignmentId, weekday: w })
+        .values({ assignmentId, weekday: w, effectiveFrom: '2026-11-02' })
         .returning({ id: schema.programAssignmentWeekdays.id });
     await expectRejectedBy(
       'program_assignment_weekdays_weekday_check',
@@ -2604,8 +2619,11 @@ async function verifyStep5({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
       tx,
     );
     const [wd] = await weekday(atZero, 1);
+    const oldKey = 'uq_program_assignment_weekdays_assignment_weekday';
     await expectRejectedBy(
-      'uq_program_assignment_weekdays_assignment_weekday',
+      accepts('weekday-old-key-name', await indexIsGone(tx, oldKey))
+        ? 'uq_program_assignment_weekdays_period'
+        : oldKey,
       () => weekday(atZero, 1),
       tx,
     );
@@ -2712,6 +2730,95 @@ async function verifyStep5({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
   });
   console.log(
     '✓ FAM-1 5: due on a day is a weekday lookup with 0 = Sunday (literals), inclusive at both ends of the range, never through a hidden assignment or a hidden weekday row',
+  );
+
+  // ── (c2) Beta 1 chunk 2w 2w4: due on a day follows the weekday row's own dates ──────────────────────
+  // Each assignment is open from long before, so only the weekday row's period decides. Both ends
+  // are inclusive; a row with no `effective_from` applies from its assignment's first day.
+  await rolledBack(async (tx) => {
+    const exec = asTx(tx);
+    const P = await mkKid(
+      tx,
+      await householdOfBlock(tx, await mkTemplateBlock(exec, A_SCOPE, 'chunk-2w-2w4-home')),
+      'Dated weekday probe',
+    );
+    const D = '2026-10-12'; // a Monday: a stored 1
+    let place = 0;
+    const mondayRow = async (
+      activeFrom: string,
+      period: { effectiveFrom: string | null; effectiveTo: string | null },
+      slug: string,
+    ) => {
+      place += 1;
+      const blockId = await mkTemplateBlock(exec, A_SCOPE, slug);
+      const id = await mkAssignment(tx, { blockId, profileId: P, idx: place, activeFrom });
+      await tx
+        .insert(schema.programAssignmentWeekdays)
+        .values({ assignmentId: id, weekday: 1, ...period });
+      return id;
+    };
+    const dueOn = async (id: number, day: string) =>
+      (
+        await tx
+          .select({ id: schema.programAssignments.id })
+          .from(schema.programAssignments)
+          .where(and(eq(schema.programAssignments.id, id), assignmentDueOn(day)))
+      ).length === 1;
+    const fromD = await mondayRow(
+      '2026-09-01',
+      { effectiveFrom: D, effectiveTo: null },
+      'chunk-2w-2w4-from',
+    );
+    assert.equal(await dueOn(fromD, D), true, 'chunk 2w 2w4: a weekday row from D is due on D');
+    assert.equal(
+      await dueOn(fromD, addDays(D, -7)),
+      false,
+      'chunk 2w 2w4: a weekday row from D is not due on the same weekday a week before D',
+    );
+    const toD = await mondayRow(
+      '2026-09-01',
+      { effectiveFrom: '2026-09-07', effectiveTo: D },
+      'chunk-2w-2w4-to',
+    );
+    assert.equal(
+      await dueOn(toD, D),
+      true,
+      'chunk 2w 2w4: a weekday row whose last day is D is due on D (the last day is inclusive)',
+    );
+    assert.equal(
+      await dueOn(toD, addDays(D, 7)),
+      false,
+      'chunk 2w 2w4: a weekday row whose last day is D is not due on the same weekday a week after D',
+    );
+    // 🔴 The one deliberately UNDATED weekday row in these proofs: a row Put on wrote before chunk 2w
+    // 2w4 has no `effective_from`, and is due from its assignment's first day. Migration (f) refuses
+    // such a row and dates every old one, so it is written here in the state before (f): its CHECK is
+    // dropped inside this rolled-back transaction. The read keeps the fallback until a later change
+    // removes it. Every other fixture dates its rows, as Put on now writes them.
+    await withoutWeekdayFromCheck(tx);
+    const undated = await mondayRow(
+      D,
+      { effectiveFrom: null, effectiveTo: null },
+      'chunk-2w-2w4-undated',
+    );
+    assert.equal(
+      await dueOn(undated, D),
+      true,
+      'chunk 2w 2w4: a weekday row with no effective_from is due from its assignment’s first day',
+    );
+    assert.equal(
+      await dueOn(undated, addDays(D, 7)),
+      true,
+      'chunk 2w 2w4: a weekday row with no effective_from stays due after its assignment’s first day',
+    );
+    assert.equal(
+      await dueOn(undated, addDays(D, -7)),
+      false,
+      'chunk 2w 2w4: an undated weekday row is not due before its assignment starts (the assignment’s own bound)',
+    );
+  });
+  console.log(
+    '✓ chunk 2w 2w4: due on a day follows the weekday row’s dates, both ends inclusive; an undated row applies from its assignment’s first day',
   );
 
   // ── (d) the audits, each with positive and negative controls ───────────────────────────────────────
@@ -2840,9 +2947,12 @@ async function verifyStep5({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
         deletedAt: new Date(),
       })
       .returning({ id: schema.programAssignments.id });
-    await tx
-      .insert(schema.programAssignmentWeekdays)
-      .values({ assignmentId: a.id, weekday: 3, deletedAt: new Date() });
+    await tx.insert(schema.programAssignmentWeekdays).values({
+      assignmentId: a.id,
+      weekday: 3,
+      effectiveFrom: '2026-11-02',
+      deletedAt: new Date(),
+    });
     // Every row here is HIDDEN: a hidden row still holds its FK.
     await expectRejectedBy(
       'program_assignment_weekdays_assignment_fkey',
@@ -2891,6 +3001,21 @@ async function isValidated(table: string, conname: string): Promise<boolean | un
       WHERE conname = ${conname} AND conrelid = ${table}::regclass`),
   );
   return row?.convalidated;
+}
+
+/**
+ * A constraint is still NOT VALID. Use this, not a bare assertion: the migration that validates it runs
+ * under this code first (`./last-deploy`), and names `proof` in its file.
+ */
+export async function assertNotYetValidated(
+  proof: AcceptingProof,
+  table: string,
+  conname: string,
+  message: string,
+): Promise<void> {
+  const validated = await isValidated(table, conname);
+  if (accepts(proof, validated === true)) return;
+  assert.equal(validated, false, message);
 }
 
 async function verifyTechDebtChecks({ A_SCOPE }: VerifyContext): Promise<void> {
@@ -3374,15 +3499,19 @@ const BACKFILL_END = '-- backfill:weekday-effective-from:end';
 const WEEKDAY_BACKFILL_BOUND = 1000;
 
 /**
- * Migration (b)'s own text, found by its SLUG (the number is fixed at generation, so it is not named
- * here; the `verify/single-values.ts` precedent): the statements in order, the backfill between its
- * markers and the guard. 🔴 No TypeScript copy of either exists: a proof of a lookalike is not a
- * proof of the migration.
+ * A migration that carries the weekday backfill, found by its SLUG (the number is fixed at generation,
+ * so it is not named here; the `verify/single-values.ts` precedent): its statements in order, comments
+ * dropped, the backfill between its markers and its guard (the first `DO` block). (b) and (f) carry the
+ * same block. 🔴 No TypeScript copy of either exists: a proof of a lookalike is not a proof of the
+ * migration.
  */
-function chunk1bMigration(): { statements: string[]; backfill: string; guard: string } {
+function weekdayBackfillMigration(
+  slug: string,
+  label: string,
+): { statements: string[]; backfill: string; guard: string } {
   const dir = new URL('../../migrations/', import.meta.url);
-  const files = readdirSync(dir).filter((f) => f.endsWith('_beta1_g1_1b_weekday_dates.sql'));
-  assert.equal(files.length, 1, 'chunk 1 (b): exactly one weekday-dates migration ships');
+  const files = readdirSync(dir).filter((f) => f.endsWith(`_${slug}.sql`));
+  assert.equal(files.length, 1, `${label}: exactly one ${slug} migration ships`);
   const text = readFileSync(new URL(files[0], dir), 'utf8');
 
   const begins = text.split(BACKFILL_BEGIN).length - 1;
@@ -3390,7 +3519,7 @@ function chunk1bMigration(): { statements: string[]; backfill: string; guard: st
   assert.deepEqual(
     [begins, ends],
     [1, 1],
-    'chunk 1 (b): the backfill markers occur exactly once each',
+    `${label}: the backfill markers occur exactly once each`,
   );
   const backfill = text
     .slice(text.indexOf(BACKFILL_BEGIN) + BACKFILL_BEGIN.length, text.indexOf(BACKFILL_END))
@@ -3398,7 +3527,7 @@ function chunk1bMigration(): { statements: string[]; backfill: string; guard: st
   assert.match(
     backfill,
     /^UPDATE program_assignment_weekdays w SET effective_from = a\.active_from\b/,
-    'chunk 1 (b): the text between the markers is the backfill UPDATE',
+    `${label}: the text between the markers is the backfill UPDATE`,
   );
 
   const statements = text.split('--> statement-breakpoint').map((part) =>
@@ -3409,15 +3538,32 @@ function chunk1bMigration(): { statements: string[]; backfill: string; guard: st
       .trim(),
   );
   const guard = statements.find((st) => st.startsWith('DO $$'));
-  assert.ok(guard, 'chunk 1 (b): the migration ships its row guard');
+  assert.ok(guard, `${label}: the migration ships its row guard`);
+  return { statements, backfill, guard };
+}
+
+/** Migration (b)'s own text (§ (b)); its backfill is the file's last statement. */
+function chunk1bMigration(): { statements: string[]; backfill: string; guard: string } {
+  const migration = weekdayBackfillMigration('beta1_g1_1b_weekday_dates', 'chunk 1 (b)');
   // The last breakpoint chunk is exactly the marked text: a statement beside the markers would run in
   // production (node-postgres sends the chunk whole) and never here.
   assert.equal(
-    statements.at(-1),
-    backfill,
+    migration.statements.at(-1),
+    migration.backfill,
     'chunk 1 (b): the last statement is the marked backfill and nothing else',
   );
-  return { statements, backfill, guard };
+  return migration;
+}
+
+/**
+ * The state before migration (f): its CHECK dropped, inside the caller's {@link rolledBack}
+ * transaction, so a proof can store the NULL `effective_from` that (b), the undated read and (f)'s own
+ * catch-up meet. `IF EXISTS`, so mutation 773 (no CHECK at all) still reaches (f)'s own proof.
+ */
+async function withoutWeekdayFromCheck(tx: VerifyTx): Promise<void> {
+  await tx.execute(
+    sql`ALTER TABLE program_assignment_weekdays DROP CONSTRAINT IF EXISTS ${sql.identifier(WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK)}`,
+  );
 }
 
 /** The message and cause of a statement's failure, or `undefined` when it did not fail. */
@@ -3458,6 +3604,8 @@ async function verifyChunk1b({ A_SCOPE }: VerifyContext): Promise<void> {
 
   const { statements, backfill, guard } = chunk1bMigration();
   await rolledBack(async (tx) => {
+    // (b) met NULL rows; since (f) they are refused, so these proofs run in the state before it.
+    await withoutWeekdayFromCheck(tx);
     const exec = asTx(tx);
     const blocks: number[] = [];
     for (const n of [1, 2, 3, 4])
@@ -3552,14 +3700,15 @@ async function verifyChunk1b({ A_SCOPE }: VerifyContext): Promise<void> {
     const affected = async () =>
       ((await tx.execute(backfill)) as unknown as { affectedRows?: number }).affectedRows;
     const firstRun = await affected();
-    assert.ok(
-      (firstRun ?? 0) >= 4,
-      `chunk 1 (b): the first backfill run updates the four NULL probe rows at least (got ${firstRun})`,
-    );
     const after = await datesOf();
     for (const [what, id, expected] of cases) {
       assert.equal(after.get(id), expected, `chunk 1 (b): the backfill ${what}`);
     }
+    // After the cases: a backfill that skips one case fails on that case by name, not on this count.
+    assert.ok(
+      (firstRun ?? 0) >= 4,
+      `chunk 1 (b): the first backfill run updates the four NULL probe rows at least (got ${firstRun})`,
+    );
     assert.equal(
       [...after.values()].filter((d) => d === null).length,
       0,
@@ -3621,6 +3770,7 @@ async function verifyChunk1b({ A_SCOPE }: VerifyContext): Promise<void> {
   // The guard: at the bound it passes, one past it the migration raises. Every NULL row counts: the
   // first 1,000 are soft-deleted (the live-only weekday key allows them), the 1,001st is live.
   await rolledBack(async (tx) => {
+    await withoutWeekdayFromCheck(tx); // the state before (f), as above
     await tx.execute(backfill); // start from zero NULL rows: the fixtures' rows are dated first
     const block = await mkTemplateBlock(asTx(tx), A_SCOPE, 'chunk-1b-guard');
     const kid = await mkKid(tx, await householdOfBlock(tx, block), 'Weekday guard probe');
@@ -3664,7 +3814,7 @@ async function verifyChunk1b({ A_SCOPE }: VerifyContext): Promise<void> {
   );
 
   console.log(
-    "✓ chunk 1 (b): the four weekday columns are nullable with no default, and an insert that omits them stores NULL; the migration alters, guards, then backfills; its own backfill text gives a live or soft-deleted weekday of a live or soft-deleted assignment that assignment's active_from, keeps a set date, leaves no NULL and changes nothing on a second run; a single-day and a start-less period are accepted, a reversed one refused 23514 by name; the stamps store the UUID sent; a second run touches no row; the last statement is the marked backfill; the guard passes at 1000 NULL rows and raises at 1001 with a live row",
+    "✓ chunk 1 (b): the four weekday columns are nullable with no default, and an insert that omits them stores NULL; the migration alters, guards, then backfills; its own backfill text gives a live or soft-deleted weekday of a live or soft-deleted assignment that assignment's active_from, keeps a set date, leaves no NULL and changes nothing on a second run; a single-day period is accepted, and a start-less one too while (f)'s CHECK is dropped, a reversed one refused 23514 by name; the stamps store the UUID sent; a second run touches no row; the last statement is the marked backfill; the guard passes at 1000 NULL rows and raises at 1001 with a live row",
   );
 }
 
@@ -4065,5 +4215,214 @@ async function verifyChunk1e(): Promise<void> {
 
   console.log(
     '✓ chunk 1 (e): program_blocks.starter_slug is a nullable text with no default; its CHECK is STARTER_SLUGS both ways and refuses another slug; a second live copy of a starter in one household is refused, while another household, a copy made after the first was deleted, and blocks with no starter are storable',
+  );
+}
+
+// ── Beta 1 G1 chunk 1 (f): every weekday row has a first day ──────────────────────────────────────────
+
+/**
+ * Migration (f) (`docs/plans/beta1-g1-chunk-1-migrations.md` § (f), D5). Its CHECK refuses a NULL
+ * `effective_from` on insert and on update, by name, and is NOT VALID until (g). Then (f)'s own copy of
+ * the backfill, read from its file, against NULL rows written with the CHECK dropped inside the
+ * rolled-back transaction (the rows (f) meets in production): one assignment start per case, soft-deleted
+ * rows among them. Then the closing assertion, both ways; the statement order; and last, that (f)'s
+ * guard and backfill are (b)'s byte for byte. That comparison runs after the behaviour, because
+ * mutations 766, 778 and 784 break it too and must fail on the behaviour they break.
+ */
+async function verifyChunk1f({ A_SCOPE }: VerifyContext): Promise<void> {
+  const label = 'chunk 1 (f)';
+  const { statements, backfill, guard } = weekdayBackfillMigration(
+    'beta1_g1_1f_effective_from_not_null',
+    label,
+  );
+
+  // A row with no first day is refused, by name, on insert and on update (NOT VALID checks every write).
+  await rolledBack(async (tx) => {
+    const block = await mkTemplateBlock(asTx(tx), A_SCOPE, 'chunk-1f-refused');
+    const kid = await mkKid(tx, await householdOfBlock(tx, block), 'Weekday first day probe');
+    const assignmentId = await mkAssignment(tx, {
+      blockId: block,
+      profileId: kid,
+      activeFrom: '2026-06-01',
+    });
+    const undated = await failureOf(tx, (sp) =>
+      sp.insert(schema.programAssignmentWeekdays).values({ assignmentId, weekday: 1 }),
+    );
+    assert.deepEqual(
+      [undated?.code, undated?.constraint],
+      ['23514', WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK],
+      `${label}: a weekday row with no effective_from is refused with 23514 by its CHECK`,
+    );
+    const [dated] = await tx
+      .insert(schema.programAssignmentWeekdays)
+      .values({ assignmentId, weekday: 1, effectiveFrom: '2026-06-01' })
+      .returning({ id: schema.programAssignmentWeekdays.id });
+    const cleared = await failureOf(tx, (sp) =>
+      sp
+        .update(schema.programAssignmentWeekdays)
+        .set({ effectiveFrom: null })
+        .where(eq(schema.programAssignmentWeekdays.id, dated!.id)),
+    );
+    assert.deepEqual(
+      [cleared?.code, cleared?.constraint],
+      ['23514', WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK],
+      `${label}: clearing a stored effective_from is refused with 23514 by the same CHECK`,
+    );
+  });
+  await assertNotYetValidated(
+    'weekday-check-not-validated',
+    'program_assignment_weekdays',
+    WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK,
+    `${label}: the CHECK is added NOT VALID (migration (g) validates it)`,
+  );
+
+  // (f)'s own CHECK, catch-up and closing assertion, verbatim from its file and in its order, against
+  // the NULL rows it meets.
+  const addCheck = statements.find((st) => st.startsWith('ALTER TABLE'));
+  assert.equal(
+    addCheck,
+    `ALTER TABLE "program_assignment_weekdays" ADD CONSTRAINT "${WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK}" CHECK ("program_assignment_weekdays"."effective_from" is not null) NOT VALID;`,
+    `${label}: the migration's one ALTER adds the CHECK, NOT VALID, and does nothing else`,
+  );
+  const closing = statements.at(-1)!;
+  await rolledBack(async (tx) => {
+    await withoutWeekdayFromCheck(tx);
+    const exec = asTx(tx);
+    const kid = await mkKid(
+      tx,
+      await householdOfBlock(tx, await mkTemplateBlock(exec, A_SCOPE, 'chunk-1f-home')),
+      'Weekday catch-up probe',
+    );
+    const gone = new Date('2026-12-20T12:00:00Z');
+    // Four assignments, four different starts: two live, two soft-deleted.
+    const starts = ['2026-05-04', '2026-06-01', '2026-07-06', '2026-08-03'] as const;
+    const assignment: number[] = [];
+    for (const [i, activeFrom] of starts.entries()) {
+      assignment.push(
+        await mkAssignment(tx, {
+          blockId: await mkTemplateBlock(exec, A_SCOPE, `chunk-1f-${i}`),
+          profileId: kid,
+          idx: i,
+          activeFrom,
+          deletedAt: i >= 2 ? gone : null,
+        }),
+      );
+    }
+    const weekday = async (
+      assignmentId: number,
+      day: number,
+      v: Partial<typeof schema.programAssignmentWeekdays.$inferInsert> = {},
+    ) =>
+      (
+        await tx
+          .insert(schema.programAssignmentWeekdays)
+          .values({ assignmentId, weekday: day, ...v })
+          .returning({ id: schema.programAssignmentWeekdays.id })
+      )[0]!.id;
+    const cases = [
+      ['a live weekday of a live assignment', await weekday(assignment[0], 1), starts[0]],
+      [
+        'a soft-deleted weekday of a live assignment',
+        await weekday(assignment[1], 2, { deletedAt: gone }),
+        starts[1],
+      ],
+      ['a live weekday of a soft-deleted assignment', await weekday(assignment[2], 3), starts[2]],
+      [
+        'a soft-deleted weekday of a soft-deleted assignment',
+        await weekday(assignment[3], 4, { deletedAt: gone }),
+        starts[3],
+      ],
+    ] as const;
+    const kept = await weekday(assignment[0], 5, { effectiveFrom: '2026-09-07' });
+
+    await tx.execute(addCheck); // NOT VALID: it must accept the NULL rows above
+    await tx.execute(backfill);
+    const dates = new Map(
+      (
+        await tx
+          .select({
+            id: schema.programAssignmentWeekdays.id,
+            from: schema.programAssignmentWeekdays.effectiveFrom,
+          })
+          .from(schema.programAssignmentWeekdays)
+      ).map((r) => [r.id, r.from]),
+    );
+    for (const [what, id, expected] of cases) {
+      assert.equal(
+        dates.get(id),
+        expected,
+        `${label}: the catch-up dates ${what} from that assignment's active_from`,
+      );
+    }
+    assert.equal(dates.get(kept), '2026-09-07', `${label}: the catch-up keeps a date already set`);
+    assert.equal(
+      [...dates.values()].filter((d) => d === null).length,
+      0,
+      `${label}: after the catch-up no weekday row is left NULL (the fixtures' rows included)`,
+    );
+    assert.equal(
+      await failureOf(tx, (sp) => sp.execute(closing)),
+      undefined,
+      `${label}: the closing assertion passes right after the catch-up`,
+    );
+  });
+
+  // The closing assertion: silent while every row has a first day, P0004 while one does not.
+  assert.match(
+    closing,
+    /^DO \$\$ BEGIN\s+IF EXISTS \(SELECT 1 FROM program_assignment_weekdays WHERE effective_from IS NULL\) THEN\s+RAISE EXCEPTION '[^']+' USING ERRCODE = 'assert_failure';\s+END IF;\s+END \$\$;$/,
+    `${label}: the migration ends with its closing assertion, and nothing after it`,
+  );
+  await rolledBack(async (tx) => {
+    assert.equal(
+      await failureOf(tx, (sp) => sp.execute(closing)),
+      undefined,
+      `${label}: the closing assertion passes when every weekday row has a first day`,
+    );
+    await withoutWeekdayFromCheck(tx);
+    const block = await mkTemplateBlock(asTx(tx), A_SCOPE, 'chunk-1f-closing');
+    const kid = await mkKid(tx, await householdOfBlock(tx, block), 'Weekday closing probe');
+    const assignmentId = await mkAssignment(tx, { blockId: block, profileId: kid });
+    await tx
+      .insert(schema.programAssignmentWeekdays)
+      .values({ assignmentId, weekday: 6, deletedAt: new Date() });
+    const tripped = await failureOf(tx, (sp) => sp.execute(closing));
+    assert.deepEqual(
+      [tripped?.code, /remain after the catch-up/.test(tripped?.message ?? '')],
+      ['P0004', true],
+      `${label}: the closing assertion raises P0004 while a row, a soft-deleted one included, has no first day`,
+    );
+  });
+
+  // The order is the safety argument: the lock first, then the CHECK (no new NULL from here), then the
+  // guard and the catch-up under that lock, then the assertion. The timeouts and the lock are pinned whole.
+  assert.deepEqual(
+    statements.map((st) =>
+      st.startsWith('SET ') || st.startsWith('LOCK ') ? st : st.split(/\s+/).slice(0, 2).join(' '),
+    ),
+    [
+      "SET lock_timeout = '2s';",
+      "SET statement_timeout = '60s';",
+      'LOCK TABLE program_assignment_weekdays IN ACCESS EXCLUSIVE MODE;',
+      'ALTER TABLE',
+      'DO $$',
+      'UPDATE program_assignment_weekdays',
+      'DO $$',
+    ],
+    `${label}: the migration locks, adds the CHECK, guards, catches up, then asserts, in that order`,
+  );
+  assert.equal(
+    statements[5],
+    backfill,
+    `${label}: the marked catch-up is a statement of its own, with nothing beside it`,
+  );
+
+  // Last: (f) repeats (b)'s guard and backfill exactly, so the M8 rehearsal and (b)'s proofs cover both.
+  const b = chunk1bMigration();
+  assert.equal(guard, b.guard, `${label}: the guard is (b)'s, byte for byte`);
+  assert.equal(backfill, b.backfill, `${label}: the catch-up is (b)'s backfill, byte for byte`);
+
+  console.log(
+    "✓ chunk 1 (f): a weekday row with no effective_from is refused 23514 by name, on insert and on update, and the CHECK is NOT VALID; (f)'s own ALTER is that CHECK and nothing else, and it accepts the NULL rows already stored; its catch-up gives a live or soft-deleted weekday of a live or soft-deleted assignment that assignment's active_from, keeps a set date and leaves no NULL; the closing assertion passes right after it and raises P0004 on a soft-deleted NULL; the file locks, adds the CHECK, guards, catches up and asserts in that order; its guard and catch-up are (b)'s byte for byte",
   );
 }

@@ -1,5 +1,5 @@
 /**
- * **The caps of a program a household builds, and of a kept-weights list**, zod-free: this module
+ * **The caps of a program a household builds, of a day's extras, and of a kept-weights list**, zod-free: this module
  * imports nothing. `./program-shapes` and `../programming` re-export them, where their importers find
  * them; `@mat-plan/shared/values` has the kept list's two.
  */
@@ -34,6 +34,15 @@ export const MAX_WORKOUT_ITEMS = 30;
 export const MAX_HOUSEHOLD_ITEMS = 500;
 export const MAX_PROGRAM_WORKOUTS = 50;
 export const MAX_DAY_SLOTS = 30;
+
+/**
+ * **How many extras one athlete may have on one day** (maintainer, 2026-12-29). A day page loads all
+ * of them, so with no cap a script could fill a day until it no longer opens. Only listed ones count:
+ * a removed extra does not load. Each write that puts one on the day holds it, counting under the
+ * athlete's exclusive lock: Add and Undo answer `limit_reached`, and Restore all brings back what
+ * fits (`pastLimit`). Unlike the create caps above it is judged last, and a replay is never refused.
+ */
+export const MAX_DAY_EXTRAS = 70;
 
 /**
  * **How long a kept list Put on or Restore may send**: as many weights as a full program has cards,

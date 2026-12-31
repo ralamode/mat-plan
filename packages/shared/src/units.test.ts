@@ -12,6 +12,7 @@ import {
   convertWeight,
   isWholeNumber,
   LB_PER_KG,
+  LENGTH_UNITS,
   MASS_UNITS,
   UNIT_CODES,
   unitsOfDimension,
@@ -243,6 +244,10 @@ describe('isWholeNumber: reps as a person types them', () => {
   ])('refuses %j', (text) => {
     expect(isWholeNumber(text)).toBe(false);
   });
+});
+
+it('LENGTH_UNITS is every length unit', () => {
+  expect([...LENGTH_UNITS]).toEqual(unitsOfDimension(UNIT_DIMENSION.length));
 });
 
 describe('weights in two units', () => {

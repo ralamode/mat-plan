@@ -5,7 +5,10 @@ import type {
   DayRow,
   DayWorkout,
   ProgramActions,
+  RenameHousehold,
+  RenameHouseholdResult,
   SetupActions,
+  Weekday,
 } from '@mat-plan/shared';
 
 /**
@@ -56,8 +59,29 @@ export type StoredAdmission = {
   household: 'none' | 'the seed' | 'the caller’s' | 'another';
 };
 
+/** One stored move row (the real runner's direct read; re-typed, as {@link StoredSet} is). */
+export type StoredMove = {
+  /** The `clientId` of the move that wrote it. */
+  changeId: string;
+  firstDueDay: string;
+  fromDay: string;
+  toDay: string;
+  reason: string | null;
+  superseded: boolean;
+  /** The `clientId` of the move home that cleared it. */
+  clearedBy: string | null;
+};
+
 /** `SetupActions`' members: the one write a login with no household is meant to reach. */
 export const SETUP_MEMBERS = ['setupHousehold'] as const satisfies readonly (keyof SetupActions)[];
+
+/**
+ * Group settings' one write (`GROUP-1` PR 1). Declared here, not in the contract's action objects: no
+ * screen is handed one, because Group settings' form calls its Server Action itself.
+ */
+export type GroupActions = {
+  renameHousehold(input: RenameHousehold): Promise<RenameHouseholdResult>;
+};
 
 export type Transport = {
   /** The object a day screen is handed. */
@@ -67,6 +91,8 @@ export type Transport = {
    * the setup fake seeded with the signed-in login's state (`fake-runner.test.ts`).
    */
   setup: SetupActions;
+  /** Real only: the group's name has no fake. */
+  group?: GroupActions;
   /** Real only in PR 6: the day fake and the program fake share no state. */
   programs?: ProgramActions;
   /** Real only: a fixture program's public id, by its name. */
@@ -74,9 +100,19 @@ export type Transport = {
   /**
    * The case's athlete and day, as a screen reads them, **always as the household's owner**:
    * reading is how a case observes, whoever it is signed in as. Never null: a day that does not
-   * resolve fails here.
+   * resolve fails here. `day` reads another day of the same athlete's: **the fake holds one day**, so
+   * a case that also runs there reads another only behind `stored`.
    */
-  readDay(): Promise<DayPlan>;
+  readDay(day?: string): Promise<DayPlan>;
+  /** The public id of a workout of the athlete's program, by its name. */
+  workoutNamed(name: string): Promise<string>;
+  /** Real only: the day it is now, for every call after this one. */
+  setToday?(day: string): void;
+  /**
+   * Real only: take `workout` off `weekday` in program `program` through the week editor's own save.
+   * The runner puts the week back when the case ends, however it ends.
+   */
+  takeOffWeek?(program: string, workout: string, weekday: Weekday): Promise<void>;
   /** Real only: plain SQL on the ungated handle, never the app's read path. */
   stored?: {
     /** Whether the entry is hidden at exactly `token`, and its hide reason. */
@@ -91,8 +127,12 @@ export type Transport = {
      * an update in place; a refusal on another table needs that table counted first.
      */
     counts(): Promise<{ entries: number; assignments: number }>;
+    /** Every move row of the case's athlete, superseded and cleared ones included, in write order. */
+    moves(): Promise<StoredMove[]>;
     /** Every household, live or not (a setup case's "one household"). */
     households(): Promise<number>;
+    /** The name of the group the owner signs in to (the seed's). */
+    groupName(): Promise<string>;
     /** The admission the runner gave the signed-in login (an `invited` or `join-invited` case). */
     admission(): Promise<StoredAdmission>;
   };
@@ -111,7 +151,7 @@ export type Case = {
   /** `tick-read-untick` here; an RG id in PR 10's register. */
   id: string;
   /** The member the case is about. A setup call (Put on before a ✓) does not count. */
-  action: keyof DayActions | keyof ProgramActions | keyof SetupActions;
+  action: keyof DayActions | keyof ProgramActions | keyof SetupActions | keyof GroupActions;
   /** Only an action entry has a case (P70); a component or correction entry is its owner's test. */
   layer: 'action';
   /**
@@ -127,6 +167,12 @@ export type Case = {
    * fixtures (`app/design/program/fakes.test.ts`).
    */
   from: string;
+  /**
+   * Set by a case that moves workouts: the real runner gives it a new athlete, on the program of the
+   * source's athlete since the same day, with nothing logged, so what it moves and starts is no other
+   * case's. The fake is new for every case and needs none.
+   */
+  ownAthlete?: true;
   runners: readonly Runner[];
   /** Why a runner is left out; required when one is. */
   only?: string;

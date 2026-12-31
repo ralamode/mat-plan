@@ -9,6 +9,7 @@ import {
   foldName,
   hasStarted,
   householdItemsFull,
+  MAX_DAY_EXTRAS,
   MAX_DAY_SLOTS,
   MAX_PROGRAM_WORKOUTS,
   MONDAY_FIRST,
@@ -38,7 +39,9 @@ import {
   weekRepeatsAWorkout,
   ON_PROGRAM,
   showsOnlyLogged,
-  TRACKING_TYPE,
+  extraAmountFits,
+  extraUnit,
+  type AddExtra,
   type DayActions,
   type DayExtra,
   type DayItem,
@@ -167,7 +170,7 @@ function moveOn(facts: ScheduleFacts | undefined, input: MoveWorkout, today: str
 
 /**
  * What the starter's copy finds (P77): a copy made before, or `atCap`, the contract's
- * `limit_reached`. Which cap `copyStarter` checks is 2w's to name (`owed.test.ts`).
+ * `limit_reached`, which the real writer has no cap to answer today (`copyStarterResultSchema`).
  */
 export type FakeStarterState = { copiedBefore?: boolean; atCap?: boolean };
 
@@ -691,18 +694,20 @@ export function createFakeDayActions(
         }
         const item = seed?.items.find((i) => i.itemPublicId === add.itemPublicId);
         if (!item) return refuseExtra(ROW_REFUSAL.not_found);
-        if (add.amount !== undefined && !amountFits(item.trackingType, add.sets, add.amount)) {
+        if (!amountFits(item.trackingType, add)) {
           return refuseExtra(ROW_REFUSAL.bad_value);
         }
         if (plan.onProgram !== ON_PROGRAM.yes) return refuseExtra(ROW_REFUSAL.not_scheduled);
+        if ((plan.extras?.length ?? 0) >= MAX_DAY_EXTRAS) {
+          return refuseExtra(ROW_REFUSAL.limit_reached);
+        }
 
-        const { unit, ...display } = item;
         const extra: DayExtra = {
-          ...display,
+          ...item,
           entryPublicId: newId(),
           sets: add.sets ?? null,
           amount: add.amount ?? null,
-          unit: add.amount === undefined ? null : unit,
+          unit: add.amount === undefined ? null : extraUnit(item.trackingType, add.unit),
         };
         loggedAt.set(extra.entryPublicId, loggedAt.size);
         plan.extras = [...(plan.extras ?? []), extra];
@@ -743,6 +748,9 @@ export function createFakeDayActions(
         if (live) return extraDone(live);
         const gone = hiddenExtras.get(entryPublicId);
         if (!gone) return refuseExtra(ROW_REFUSAL.not_found);
+        if ((plan.extras?.length ?? 0) >= MAX_DAY_EXTRAS) {
+          return refuseExtra(ROW_REFUSAL.limit_reached);
+        }
 
         hiddenExtras.delete(entryPublicId);
         plan.extras = [...(plan.extras ?? []), gone.extra].sort(byLogged);
@@ -760,18 +768,12 @@ const extraDone = (extra: DayExtra, hiddenAt?: string): ExtraResult => {
 };
 
 /**
- * Whether an extra's amount is one its item's type takes (`dayExtraSchema`'s table): none on a
- * `check`, a whole number of reps or a count, and one value (`sets: 1`) for a `duration` or a `count`.
+ * Whether what an extra sends is what its item's type takes: the shared rule, so the fake refuses
+ * what the writer refuses. Nothing sent is a plain ✓, which every type takes.
  */
-function amountFits(type: TrackingType, sets: number | undefined, amount: number) {
-  if (type === TRACKING_TYPE.check) return false;
-  const single = type === TRACKING_TYPE.duration || type === TRACKING_TYPE.count;
-  if (single && sets !== 1) return false;
-  const whole =
-    type === TRACKING_TYPE.reps ||
-    type === TRACKING_TYPE.weight_reps ||
-    type === TRACKING_TYPE.count;
-  return !whole || Number.isInteger(amount);
+function amountFits(type: TrackingType, { sets, amount, unit }: AddExtra) {
+  if (sets === undefined || amount === undefined) return true;
+  return extraAmountFits(type, { sets, amount, unit });
 }
 
 /** What the program builder's screens read, held by the fake between calls. */

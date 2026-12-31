@@ -193,9 +193,12 @@ component changes. Two constraints that came out of building it:
 text-destructive-foreground`, 4.76:1 light / 6.19:1 dark) is for the one button that commits a
   removal after a confirmation, such as Clear this day's "Clear day". An outline button with red text
   is for an inline choice beside a safe default (the workout editor's Discard). Its focus is the
-  ✓'s offset outline, since `foreground` inside the dark fill is under 3:1. Inactive (`aria-disabled`, `PENDING_CLASS` at 60%) it is
-  only about 1.55:1 from its live fill in light, and its label about 3:1, so a screen that keeps it
-  inactive says why in words; the state alone does not carry it.
+  ✓'s offset outline, since `foreground` inside the dark fill is under 3:1. Inactive (`aria-disabled`) it goes
+  grey (`muted-foreground` on `muted`, 4.64:1 light / 5.83:1 dark), since red at 60% would leave its label at about
+  3:1. A screen that keeps it inactive still says why in words.
+- **An inactive button is dimmed by `Button` itself.** Any `Button` with `aria-disabled` is drawn at 60%, does not
+  move when pressed, keeps its resting fill on hover, and shows its focus ring in `foreground`. Give it full-strength text: muted text at 60%
+  is about 2.4:1. Pinned in `app/inactive-button-tokens.test.ts`, because axe skips `aria-disabled` elements.
 - **Density only goes up.** Tailwind derives the spacing scale from `--spacing`, and `min-h-11` — the
   44px tap-target bar — is `calc(var(--spacing) * 11)`. Below `0.25rem` every control drops under the
   bar.

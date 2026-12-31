@@ -1,13 +1,13 @@
 import {
   CHECK_WEIGHTS,
   keptProgramWeight,
-  keptWeight,
   CURRENT_AUDIENCE_STATEMENT_VERSION,
   addDays,
   copyName,
   dayPlanSchema,
   existingItem,
   hiddenAtSchema,
+  MAX_DAY_EXTRAS,
   MAX_DAY_SLOTS,
   MAX_HOUSEHOLD_ITEMS,
   MAX_PROGRAM_WORKOUTS,
@@ -25,6 +25,7 @@ import {
   type RowResult,
   type RowWrite,
   type SaveWorkoutResult,
+  type WorkoutDraft,
   type Weekday,
   WEEKDAYS,
   type AssignDraft,
@@ -77,6 +78,8 @@ import {
 } from '@mat-plan/shared/program/fixtures/pending';
 import { describe, expect, it } from 'vitest';
 
+import { toCards } from '@/components/program-builder/editor-draft';
+import { keptFrom, notesFromAnswer } from '@/components/program-builder/far-weight-note';
 import type { MovementOptionDTO } from '@/lib/movements/movement-option';
 import { appSources, code, WEB_DIR } from '@/test/source-scan';
 
@@ -1212,10 +1215,13 @@ describe('the fake ProgramActions: workouts and the week', () => {
       ),
     });
     const far = heavyAWith({ 'DB bench press': 200, 'Goblet squat': 80 });
-    /** What a person who keeps every weight asked about sends back. */
-    const keepAll = (result: SaveWorkoutResult): KeptWeight[] => {
+    /**
+     * What a person who keeps every weight asked about sends back: the editor's own notes and Keep
+     * (`notesFromAnswer`, `keptFrom`), so the fake's rule is run over what the screen sends.
+     */
+    const keepAll = (result: SaveWorkoutResult, sent: WorkoutDraft = far): KeptWeight[] => {
       if (result.ok || result.reason !== CHECK_WEIGHTS) throw new Error('the save did not ask');
-      return result.weights.map(keptWeight);
+      return notesFromAnswer(result.weights, sent, toCards(sent)).map(keptFrom);
     };
 
     it('answers the weights and saves nothing, then saves once they are kept', async () => {
@@ -1254,7 +1260,7 @@ describe('the fake ProgramActions: workouts and the week', () => {
       // Nothing was stored or minted by asking: the same save asks the same.
       expect(await actions.saveWorkout({ ...fresh, keptWeights: [] })).toEqual(asked);
 
-      const saved = await actions.saveWorkout({ ...fresh, keptWeights: keepAll(asked) });
+      const saved = await actions.saveWorkout({ ...fresh, keptWeights: keepAll(asked, fresh) });
       expect(saved.ok).toBe(true);
       // The replay changes no weight, so it answers the same workout and asks nothing.
       expect(await actions.saveWorkout({ ...fresh, keptWeights: [] })).toEqual(saved);
@@ -2906,6 +2912,32 @@ describe('the fake DayActions: extras (K9)', () => {
     expect(await fake.actions.addExtra(add(fake.plan()))).toEqual(EXTRA_RESULTS.refused);
   });
 
+  it('a full day refuses an Add and an Undo, answers a retry, and takes both again with room', async () => {
+    const fake = g1Day('extras-after-remove');
+    const full = { ok: false, reason: ROW_REFUSAL.limit_reached };
+    const extra = async (input = add(fake.plan())) =>
+      ((await fake.actions.addExtra(input)) as { entryPublicId: string }).entryPublicId;
+    const target = (entryPublicId: string) => ({
+      profilePublicId: fake.plan().profilePublicId,
+      day: TODAY,
+      entryPublicId,
+      clientId: newId(),
+    });
+    const removed = await extra();
+    await fake.actions.removeExtra(target(removed));
+    while (fake.plan().extras!.length < MAX_DAY_EXTRAS - 1) await extra();
+    const lastInput = add(fake.plan());
+    const last = await extra(lastInput);
+
+    expect(await fake.actions.addExtra(add(fake.plan()))).toEqual(full);
+    expect(await fake.actions.restoreExtra(target(removed))).toEqual(full);
+    expect(fake.plan().extras).toHaveLength(MAX_DAY_EXTRAS);
+    expect(await fake.actions.addExtra(lastInput)).toMatchObject({ ok: true, entryPublicId: last });
+
+    await fake.actions.removeExtra(target(last));
+    expect(await fake.actions.restoreExtra(target(removed))).toMatchObject({ ok: true });
+  });
+
   it('Undo of two removed extras puts each back where it was logged', async () => {
     const fake = g1Day('extras-after-remove');
     const first = (await fake.actions.addExtra(add(fake.plan()))) as { entryPublicId: string };
@@ -2960,11 +2992,33 @@ describe('the fake DayActions: extras (K9)', () => {
     }
     expect(
       await fake.actions.addExtra(add(fake.plan(), { itemPublicId: vest, sets: 1, amount: 2 })),
-    ).toMatchObject({ ok: true, sets: 1, amount: 2, unit: 'lb' });
+      // Its prescription is in lb; an extra of a count is a count.
+    ).toMatchObject({ ok: true, sets: 1, amount: 2, unit: 'count' });
     const neck = fixtureIds.item('neck');
     expect(
       await fake.actions.addExtra(add(fake.plan(), { itemPublicId: neck, sets: 3, amount: 30 })),
     ).toMatchObject({ ok: true, sets: 3, amount: 30, unit: 'sec' });
+  });
+
+  it('a distance is stored in the unit sent, never the item’s own, and is refused without one', async () => {
+    const fake = g1Day('extras-after-remove');
+    // Prescribed in yards in this world.
+    const sprint = (over: object) =>
+      fake.actions.addExtra(
+        add(fake.plan(), {
+          itemPublicId: fixtureIds.item('sprint'),
+          sets: 1,
+          amount: 150,
+          ...over,
+        }),
+      );
+    const refused = { ok: false, reason: ROW_REFUSAL.bad_value };
+    expect(await sprint({})).toEqual(refused);
+    expect(await sprint({ unit: 'mi' })).toEqual(refused);
+    expect(await fake.actions.addExtra(add(fake.plan(), { unit: 'm' }))).toEqual(refused);
+    expect(fake.plan().extras).toHaveLength(1);
+    expect(await sprint({ unit: 'm' })).toMatchObject({ ok: true, amount: 150, unit: 'm' });
+    expect(fake.plan().extras!.at(-1)).toMatchObject({ name: 'Sprints', unit: 'm' });
   });
 
   it('an athlete on no program that day is not_scheduled; on one, the same add succeeds (control)', async () => {

@@ -4,6 +4,7 @@
  * `freeProgramSlug`, `lostSlugRace`, `shiftIntoBand`) stay inside the package.
  */
 export { copyWorkout } from './copy-workout';
+export { copyStarter } from './copy-starter';
 export { createProgram } from './create-program';
 export { renameProgram } from './rename-program';
 export { newItem } from './new-item';
@@ -12,4 +13,5 @@ export { saveWorkout } from './save-workout';
 export { saveWeek } from './save-week';
 export { putOn } from './assign';
 export { takeOff } from './take-off';
+export { moveWorkout } from './move-workout';
 export { reorderPrograms } from './reorder-programs';

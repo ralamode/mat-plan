@@ -30,6 +30,7 @@ import {
   ROUTINE_COPY,
   SAVE_FAILED,
 } from '../lib/constants';
+import { EARLY_TAP_ATTRIBUTE } from '../lib/early-tap';
 import { LIFE_ACTIVITIES } from '../lib/life/life-activities';
 
 import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
@@ -171,6 +172,43 @@ test.describe('Morning habits rows', () => {
         'true',
       );
     }
+  });
+
+  /**
+   * Day-page.md invariant 33. The chunks are held, not aborted: the page is on screen with React
+   * absent, as on a slow network after a release, and then it arrives. Only here does the inline
+   * script run under the real CSP and nonce.
+   */
+  test('a ✓ tapped before the page’s scripts arrive waits, then saves', async ({ page }) => {
+    test.setTimeout(60_000);
+    const box = tick(page, ROWS.check);
+    await page.goto(routeFor(logDay()));
+    await expectHydrated(page);
+    if ((await box.getAttribute('aria-pressed')) === 'true') {
+      await box.click();
+      await settled(box, false);
+    }
+
+    let release = () => {};
+    const released = new Promise<void>((done) => (release = done));
+    await page.route('**/_next/static/chunks/**/*.js', async (route) => {
+      await released;
+      await route.continue();
+    });
+    await page.goto(routeFor(logDay()), { waitUntil: 'commit' });
+    await box.click();
+    await expect(box, 'the tap shows at once').toHaveAttribute(EARLY_TAP_ATTRIBUTE, '');
+    await expect(box, 'never as logged: nothing is sent yet').toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    release();
+    await settled(box, true);
+    await expect(box).not.toHaveAttribute(EARLY_TAP_ATTRIBUTE, '');
+
+    await page.unrouteAll({ behavior: 'wait' });
+    await page.reload();
+    await expect(box, 'the early ✓ was stored').toHaveAttribute('aria-pressed', 'true');
   });
 
   test('a ✓ in flight when the parent switches athlete is logged when they come back', async ({
@@ -419,6 +457,38 @@ test('tomorrow is look-ahead: Coming up, no ✓, no Bodyweight', async ({ page }
   await expect(page.getByText(CLOSED_DAY_NOTICE)).toHaveCount(0);
   await expect(ticks(page)).toHaveCount(0);
   await expect(bodyweightSection(page)).toHaveCount(0);
+});
+
+// The two round trips of a move, on a real page: the card leaves with the re-read, focus lands on the
+// line that says so, and Move back brings the card home, so the day is left as it was. Which day it can
+// go to and what each answer says are proven lower (`move-day-model.test.ts`, the case table).
+test('a workout moves to another day from its card, and Move back brings it home', async ({
+  page,
+}) => {
+  // The seeded week has nothing on a Sunday; a workout ahead is never started, so it can move.
+  const tomorrow = addDays(today(), 1);
+  const day = localWeekday(tomorrow) === 0 ? addDays(tomorrow, 1) : tomorrow;
+  await page.goto(`${SEED_PROFILE_ROUTE}?d=${day}`);
+  await expectHydrated(page);
+  const open = page.getByRole('button', { name: /^Move day: / }).first();
+  const label = (await open.getAttribute('aria-label'))!;
+  const card = page.getByRole('button', { name: label, exact: true });
+  await expect(card).toHaveCount(1);
+  await card.click();
+  const sheet = page.getByRole('dialog');
+  // The days come first in the sheet, the reasons after.
+  await sheet.getByRole('radio').first().check();
+  await sheet.getByRole('button', { name: /^Move to / }).click();
+
+  await expect(sheet).toHaveCount(0);
+  const back = page.getByRole('button', { name: /^Move back to / });
+  await expect(back).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('group').filter({ has: back })).toBeFocused();
+
+  await back.click();
+  await expect(card).toBeVisible();
+  await expect(back).toHaveCount(0);
 });
 
 test('more than the look-ahead ahead renders today', async ({ page }) => {
@@ -768,7 +838,11 @@ test.describe('Copied reps and held numbers on real data', () => {
  * day, the program (td-day-section-bands).
  */
 const workoutRegions = (page: Page) =>
-  page.getByRole('region', { name: DAY_COPY.heading, exact: true }).getByRole('region');
+  page
+    .getByRole('region', { name: DAY_COPY.heading, exact: true })
+    .getByRole('region')
+    // The day's extras are a section here too, and not a workout.
+    .filter({ hasNot: page.getByRole('heading', { name: EXTRA_COPY.heading, exact: true }) });
 /**
  * The programs line ("Programs:" then "A ›", "B ›"), whose names are links to their program pages
  * (D49): the label's container, which holds the list of links.
@@ -1183,6 +1257,8 @@ const READABLE_NAME_CH = 8;
 const EXTRAS_FIXTURE = 'extras-today';
 /** An extra with two fields (sets and reps) in the preview's picker. */
 const EXTRA_WITH_FIELDS = 'Push-ups';
+/** One with Distance and Unit side by side. */
+const EXTRA_WITH_UNIT = 'Sprints';
 const CLOSED_FIXTURE = 'closed-day-logged-only';
 /**
  * L4 (chunk 3a § L1-2): a weight × reps item with four unlogged sets (6 reps at 20 lb), where set 2
@@ -1514,6 +1590,32 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
         await expectSheetFits(page, details, `${size.name} · the extra's numbers`, size);
       });
 
+      await step('extras: a distance and its unit', async (tapUntil) => {
+        await openDayPreview(page, EXTRAS_FIXTURE, size.doubleText);
+        const sheet = page.getByRole('dialog');
+        await tapUntil(
+          page.getByRole('button', { name: EXTRA_COPY.add, exact: true }),
+          sheet.getByRole('searchbox'),
+        );
+        await sheet.getByRole('searchbox').fill(EXTRA_WITH_UNIT);
+        await sheet
+          .getByRole('button', { name: new RegExp(`^${escapeRegExp(EXTRA_WITH_UNIT)}\\b`) })
+          .first()
+          .click();
+        const distance = sheet.getByLabel(EXTRA_COPY.distance);
+        const unit = sheet.getByLabel(EXTRA_COPY.unit, { exact: true });
+        await distance.fill(WIDEST_LOAD);
+        // The longest label.
+        await unit.selectOption('cm');
+        await expectFieldsHoldWidest([distance]);
+        await expectFieldsHoldTheirText(sheet, `${size.name} · a distance`);
+        await expectSelectHoldsItsText(unit, `${size.name} · Unit`);
+        await expectSheetFits(page, sheet, `${size.name} · a distance`, size);
+        const [a, b] = [(await distance.boundingBox())!, (await unit.boundingBox())!];
+        expect(b.height, `${size.name}: Unit's height`).toBeGreaterThanOrEqual(MIN_TAP_TARGET_PX);
+        if (!size.doubleText) expect(Math.abs(a.y - b.y), `${size.name}: one row`).toBeLessThan(1);
+      });
+
       await step('extras: Remove, then Undo', async (tapUntil) => {
         await openDayPreview(page, EXTRAS_FIXTURE, size.doubleText);
         const main = page.getByRole('main');
@@ -1720,6 +1822,24 @@ async function expectFieldsHoldTheirText(root: Locator, label: string): Promise<
       ),
   );
   expect(clipped, `${label}: fields that clip their value`).toEqual([]);
+}
+
+/**
+ * The select is wide enough for the option it shows. A select never reports overflow (its
+ * `scrollWidth` is its `clientWidth` however much is cut), so it is measured against a copy of itself
+ * at its natural width, holding only that option.
+ */
+async function expectSelectHoldsItsText(select: Locator, label: string): Promise<void> {
+  const { has, needs } = await select.evaluate((el: HTMLSelectElement) => {
+    const twin = el.cloneNode(true) as HTMLSelectElement;
+    twin.replaceChildren(new Option(el.selectedOptions[0]!.text));
+    twin.style.cssText = 'position:absolute;visibility:hidden;width:max-content;min-width:0';
+    el.parentElement!.append(twin);
+    const width = twin.offsetWidth;
+    twin.remove();
+    return { has: el.offsetWidth, needs: width };
+  });
+  expect(has, `${label}: the select's width against its text's`).toBeGreaterThanOrEqual(needs);
 }
 
 /** An open sheet: nothing wider than its box, the page not scrolling sideways, 44px controls. */

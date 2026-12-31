@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/household.ts b/packages/db/src/writers/household.ts
+index 4e5e097cc..b97cf9c2d 100644
+--- a/packages/db/src/writers/household.ts
++++ b/packages/db/src/writers/household.ts
+@@ -59,7 +59,6 @@ export async function renameHousehold(
+     .set({ name, updatedAt: sql`now()` })
+     .where(
+       and(
+-        householdRowIs(owner),
+         isOwnerOf(owner),
+         isNull(schema.households.deletedAt),
+         eq(schema.households.name, seenName),
