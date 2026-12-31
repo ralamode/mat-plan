@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/progress/weight-series.ts b/packages/db/src/queries/progress/weight-series.ts
+--- a/packages/db/src/queries/progress/weight-series.ts
++++ b/packages/db/src/queries/progress/weight-series.ts
+@@ -68,7 +68,7 @@
+       newer: sql<string | null>`${exec
+         .select({ day: min(e.activityDate) })
+         .from(e)
+-        .where(and(weighIns(), gt(e.activityDate, toDay), lte(e.activityDate, today)))}`,
++        .where(and(weighIns(), gt(e.activityDate, toDay)))}`,
+     })
+     .from(p)
+     .where(isLiveProfile(profilePublicId, args.scope));

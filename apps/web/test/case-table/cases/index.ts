@@ -1,4 +1,5 @@
 import type { Case } from '../case';
+import { changeStale } from './change-stale';
 import { noHouseholdTick } from './no-household-tick';
 import { renameGroup } from './rename-group';
 import { renameGroupStale } from './rename-group-stale';
@@ -48,4 +49,5 @@ export const CASES: readonly Case[] = [
   rg48,
   renameGroup,
   renameGroupStale,
+  changeStale,
 ];

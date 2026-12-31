@@ -25,23 +25,30 @@ import { readLiveSets } from '../live-sets';
  * **What an extra is, as rows:** one `entries` row of the athlete on the day, naming a movement,
  * with no session and no prescription (so no workout), and no legacy `kind`; its sets are
  * `entry_sets` rows. A plain ✓ is one set with no number, as a program Check's ✓ is; "3 × 10" is
- * three sets of 10. `extraOf` is that predicate, and nothing else spells it.
+ * three sets of 10. `isExtraEntry` is that predicate, and nothing else spells it.
  */
 
 /**
- * **An extra of this athlete on this day**, live or hidden: a movement entry outside any session
- * and prescription. `kind IS NULL` keeps a legacy strength entry (V0's dual writer, which wrote
- * `kind = 'strength'` and no session) out, so no old row reads as an extra.
+ * **An extra, on any day:** a movement entry outside any session and prescription. `kind IS NULL` keeps
+ * a legacy strength entry (V0's dual writer, which wrote `kind = 'strength'` and no session) out, so no
+ * old row reads as an extra. Progress reads many days with it; one day is `extraOf`.
  */
-export function extraOf(profileId: number, day: string) {
+export function isExtraEntry() {
   return and(
-    eq(schema.entries.profileId, profileId),
-    eq(schema.entries.activityDate, day),
     isNotNull(schema.entries.movementId),
     isNull(schema.entries.sessionId),
     isNull(schema.entries.prescriptionId),
     isNull(schema.entries.prescriptionSet),
     isNull(schema.entries.kind),
+  );
+}
+
+/** **An extra of this athlete on this day**, live or hidden. */
+export function extraOf(profileId: number, day: string) {
+  return and(
+    eq(schema.entries.profileId, profileId),
+    eq(schema.entries.activityDate, day),
+    isExtraEntry(),
   );
 }
 

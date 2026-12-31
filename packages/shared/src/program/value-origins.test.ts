@@ -111,6 +111,14 @@ describe('no origin is taken from a write (test 3)', () => {
       }),
   };
 
+  it('rowAmendSchema returns none of them in `seenValues` either', () => {
+    const { schema, payload } = writes.rowAmendSchema;
+    expect(schema.parse({ ...payload, seenValues: valuesWithOrigins })).toHaveProperty(
+      'seenValues',
+      schema.parse(payload).values,
+    );
+  });
+
   for (const [name, { schema, payload }] of Object.entries(writes)) {
     it(`${name} returns none of them, at any of the three depths`, () => {
       const parsed = schema.parse(payload);

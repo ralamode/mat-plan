@@ -123,6 +123,7 @@ import {
   type VerifyContext,
   type VerifyTx,
 } from './harness';
+import { type AcceptingProof, accepts, indexIsGone, knownRows } from './last-deploy';
 import { legacyStrengthFixture } from './legacy-strength-fixture';
 
 /**
@@ -2289,17 +2290,21 @@ async function assignmentsWithoutWeekdays(tx: VerifyTx): Promise<number[]> {
  * athlete's as one with an FK to `profiles`.
  */
 export async function tablesReachableFromProfiles(): Promise<string[]> {
-  return rowsOf<{ t: string }>(
-    await db.execute(sql`
-      WITH RECURSIVE reach(t) AS (
-        SELECT 'profiles'::text
-        UNION
-        SELECT c.conrelid::regclass::text FROM pg_constraint c
-          JOIN reach r ON c.confrelid::regclass::text = r.t
-         WHERE c.contype = 'f'
-      )
-      SELECT t FROM reach ORDER BY t`),
-  ).map((r) => r.t);
+  const keys = knownRows(
+    rowsOf<{ fk: string; child: string; parent: string }>(
+      await db.execute(sql`
+      SELECT conname AS fk, conrelid::regclass::text AS child, confrelid::regclass::text AS parent
+        FROM pg_constraint
+       WHERE contype = 'f'`),
+    ),
+    (k) => ({ table: k.child, key: k.fk }),
+  );
+  // Filtered before the walk: a known table reached only through one this code cannot know is not reached.
+  const reached = new Set(['profiles']);
+  for (const parent of reached) {
+    for (const k of keys) if (k.parent === parent) reached.add(k.child);
+  }
+  return [...reached].sort();
 }
 
 /** A household of a template block just made (verify reads the household through the block). */
@@ -2614,8 +2619,11 @@ async function verifyStep5({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
       tx,
     );
     const [wd] = await weekday(atZero, 1);
+    const oldKey = 'uq_program_assignment_weekdays_assignment_weekday';
     await expectRejectedBy(
-      'uq_program_assignment_weekdays_assignment_weekday',
+      accepts('weekday-old-key-name', await indexIsGone(tx, oldKey))
+        ? 'uq_program_assignment_weekdays_period'
+        : oldKey,
       () => weekday(atZero, 1),
       tx,
     );
@@ -2993,6 +3001,21 @@ async function isValidated(table: string, conname: string): Promise<boolean | un
       WHERE conname = ${conname} AND conrelid = ${table}::regclass`),
   );
   return row?.convalidated;
+}
+
+/**
+ * A constraint is still NOT VALID. Use this, not a bare assertion: the migration that validates it runs
+ * under this code first (`./last-deploy`), and names `proof` in its file.
+ */
+export async function assertNotYetValidated(
+  proof: AcceptingProof,
+  table: string,
+  conname: string,
+  message: string,
+): Promise<void> {
+  const validated = await isValidated(table, conname);
+  if (accepts(proof, validated === true)) return;
+  assert.equal(validated, false, message);
 }
 
 async function verifyTechDebtChecks({ A_SCOPE }: VerifyContext): Promise<void> {
@@ -4246,9 +4269,10 @@ async function verifyChunk1f({ A_SCOPE }: VerifyContext): Promise<void> {
       `${label}: clearing a stored effective_from is refused with 23514 by the same CHECK`,
     );
   });
-  assert.equal(
-    await isValidated('program_assignment_weekdays', WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK),
-    false,
+  await assertNotYetValidated(
+    'weekday-check-not-validated',
+    'program_assignment_weekdays',
+    WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK,
     `${label}: the CHECK is added NOT VALID (migration (g) validates it)`,
   );
 

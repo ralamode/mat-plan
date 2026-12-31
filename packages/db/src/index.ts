@@ -85,6 +85,8 @@ export { type LiveSet, type LiveSetQuantity, readLiveSets } from './queries/live
 // builder's reads, each through the lane's own barrel, so the lane's helpers stay in the package.
 export * from './writers/program';
 export * from './queries/program';
+// Beta 1 gate 2, S4: Progress's reads.
+export * from './queries/progress';
 // Beta 1 G1 chunk 2w (2w1): setting up a household, and D8's point read for the screen resolver.
 // By NAME: the predicate fragment and the setup scope stay in the package.
 export * from './writers/setup';
