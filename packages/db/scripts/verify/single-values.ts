@@ -1417,6 +1417,11 @@ async function verifyClearDay(): Promise<void> {
     // Every clear in this one transaction shares one now() (as on any Postgres), and PGlite's is in
     // milliseconds, so the newer event gets its own six-digit token too.
     const NEWER = tokenDaysAgo(1, '12:00:00.000002');
+    assert.notEqual(
+      OLDER.slice(0, 10),
+      NEWER.slice(0, 10),
+      'B1-2 proof 11: the two clears fall on different UTC dates',
+    );
     await backDate(w11b, NEWER);
     const two = await events(D11);
     assert.deepEqual(
