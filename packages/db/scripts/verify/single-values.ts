@@ -1133,8 +1133,8 @@ async function verifyClearDay(): Promise<void> {
       assert.ok('hiddenAt' in r, 'B2-0: the clear answered an event');
       return r;
     };
-    // Two days back, not one: proof 11's NEWER is yesterday, so the two clears fall on different UTC
-    // dates and a read that keeps only the newest date's events fails it. Both stay inside the 30 days.
+    // OLDER is restored below, so it stays inside the 30 days a record can be put back. OLDEST is long
+    // past them: such a record is still there, and still read, until the clean-up erases it.
     const OLDER = tokenDaysAgo(2, '00:00:00.000001');
     const OLDEST = '2025-12-31T00:00:00.000001Z';
 
@@ -1176,11 +1176,12 @@ async function verifyClearDay(): Promise<void> {
     );
 
     // 3 · A clear is ONE event with the reason, over the day's LIVE entries only. A weigh-in hidden
-    //     earlier by a blank clear keeps its own token and no reason, and is not counted.
+    //     earlier by a blank clear keeps its own token and no reason, and is not counted. It is past its
+    //     30 days, and the read still returns it.
     const D3 = '2026-11-02';
     const earlier = await weighIn(athlete.id, D3, 79);
     await clearBodyweight(exec, { ...asAthlete, entryId: earlier, unit: 'lb', seenValue: 79 });
-    await backDate(earlier, OLDER);
+    await backDate(earlier, OLDEST);
     const w3 = await weighIn(athlete.id, D3, 81);
     const p3 = await practice(athlete.id, D3, 90);
     const sib3 = await practice(sibling.id, D3, 60);
@@ -1195,7 +1196,7 @@ async function verifyClearDay(): Promise<void> {
     }
     assert.deepEqual(
       await stateOf(earlier),
-      { hiddenAt: OLDER, reason: null },
+      { hiddenAt: OLDEST, reason: null },
       'B2-0 proof 3: an entry hidden before the clear keeps its own token and no reason',
     );
     assert.deepEqual(
@@ -1275,7 +1276,7 @@ async function verifyClearDay(): Promise<void> {
     }
     assert.equal(
       (await stateOf(earlier)).hiddenAt,
-      OLDER,
+      OLDEST,
       "B2-0 proof 5: Restore all brings back the clear's entries, not an earlier hide's",
     );
 
@@ -1404,45 +1405,61 @@ async function verifyClearDay(): Promise<void> {
       "B1-2 proof 10: a day's clear is one event with its count; other hides are not events",
     );
 
-    // 11 · Two clears of one day: two events, newest first, the older one's six-digit token VERBATIM.
-    //      Restore all by the READ's token brings back exactly that event; the other is left.
+    // 11 · Four clears of one day: four events, newest first, each six-digit token VERBATIM. Two share a
+    //      UTC date, one is on another, and one is past its 30 days: a read that keeps one event per
+    //      date, only the newest date, or only what can still be restored fails here. Restore all by the
+    //      READ's token brings back exactly that event; the others are left.
     const D11 = '2026-11-11';
+    // Every clear in this one transaction shares one now() (as on any Postgres), and PGlite's is in
+    // milliseconds, so each event gets its own six-digit token.
+    const SAME_DATE = `${OLDER.slice(0, 10)}T12:00:00.000002Z`;
+    const NEWER = tokenDaysAgo(1, '12:00:00.000002');
+    assert.notEqual(
+      OLDER.slice(0, 10),
+      NEWER.slice(0, 10),
+      'B1-2 proof 11: the newest clear is on another UTC date',
+    );
+    const expired11 = await weighIn(athlete.id, D11, 81);
+    tokenOf(await clear(D11));
+    await backDate(expired11, OLDEST);
     const w11 = await weighIn(athlete.id, D11, 82);
     const p11 = await practice(athlete.id, D11, 45);
     tokenOf(await clear(D11));
     await backDate(w11, OLDER);
     await backDate(p11, OLDER);
-    const w11b = await weighIn(athlete.id, D11, 83);
+    const same11 = await weighIn(athlete.id, D11, 83);
     tokenOf(await clear(D11));
-    // Every clear in this one transaction shares one now() (as on any Postgres), and PGlite's is in
-    // milliseconds, so the newer event gets its own six-digit token too.
-    const NEWER = tokenDaysAgo(1, '12:00:00.000002');
-    assert.notEqual(
-      OLDER.slice(0, 10),
-      NEWER.slice(0, 10),
-      'B1-2 proof 11: the two clears fall on different UTC dates',
-    );
+    await backDate(same11, SAME_DATE);
+    const w11b = await weighIn(athlete.id, D11, 84);
+    tokenOf(await clear(D11));
     await backDate(w11b, NEWER);
-    const two = await events(D11);
+    const four = await events(D11);
     assert.deepEqual(
-      two,
+      four,
       [
         { hiddenAt: NEWER, count: 1 },
+        { hiddenAt: SAME_DATE, count: 1 },
         { hiddenAt: OLDER, count: 2 },
+        { hiddenAt: OLDEST, count: 1 },
       ],
-      'B1-2 proof 11: two clears are two events, newest first, each token as hide.ts prints it',
+      'B1-2 proof 11: any two clears are two events, newest first, each token as hide.ts prints it',
     );
-    const r11 = await restore(D11, two[1]!.hiddenAt);
+    const r11 = await restore(D11, four[2]!.hiddenAt);
     assert.ok(
       'items' in r11 &&
         r11.items.length === 2 &&
         r11.items.every((i) => i.reason === RESTORE_REASON.ok),
       "B1-2 proof 11: Restore all by the read's token restores that event's entries",
     );
+    const left11 = [
+      { hiddenAt: NEWER, count: 1 },
+      { hiddenAt: SAME_DATE, count: 1 },
+      { hiddenAt: OLDEST, count: 1 },
+    ];
     assert.deepEqual(
       await events(D11),
-      [{ hiddenAt: NEWER, count: 1 }],
-      'B1-2 proof 11: once restored, only the other event is left',
+      left11,
+      'B1-2 proof 11: once restored, only the other events are left',
     );
 
     // 12 · The token is tied to its day: the right athlete, another day, this day's token → notFound,
@@ -1452,9 +1469,9 @@ async function verifyClearDay(): Promise<void> {
       { notFound: true },
       "B1-2 proof 12: Restore all on another day with this day's token answers notFound",
     );
-    assert.equal(
-      (await events(D11))[0]?.count,
-      1,
+    assert.deepEqual(
+      await events(D11),
+      left11,
       "B1-2 proof 12: the other day's clear is untouched by a restore on the wrong day",
     );
 
@@ -1581,7 +1598,7 @@ async function verifyClearDayProgramRows(): Promise<void> {
       'B2-0 proof 4: an un-tick writes no reason',
     );
     // Back-dated so the clear's token differs from the un-tick's (one transaction, one `now()`).
-    const OLDER = tokenDaysAgo(1, '00:00:00.000001');
+    const OLDER = '2026-01-01T00:00:00.000001Z';
     await tx
       .update(schema.entries)
       .set({ deletedAt: sql`${OLDER}::timestamptz` })
