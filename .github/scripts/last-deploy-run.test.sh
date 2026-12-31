@@ -180,6 +180,12 @@ go '' run "$tmp/base" && first=$code
 go '' run "$tmp/base"
 [ "$first$code" = 00 ] && [ ! -e "$tmp/base/$M/.DS_Store" ] && ok "a second run on the same base works" || bad "second run: $first, $code" "$out"
 
+setup
+echo '0002_*' >>"$tmp/base/.git/info/exclude"
+go '' run "$tmp/base"
+red "a new migration that the base ignores is refused" "git ignores 0002_b.sql in the base"
+[ ! -s "$tmp/log" ] && clean base || bad "a suite ran without it, or the base was left changed" "$(cat "$tmp/log")"
+
 # An ignored file somebody saves there while a run is going stays, whichever command is running.
 for mode in run selftest probe-table; do
   setup

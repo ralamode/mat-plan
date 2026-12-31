@@ -71,7 +71,7 @@ tags() { node -p 'require(process.argv[1]).entries.map((e) => e.tag).join("\n")'
 # swap <base> <migrations dir>: the base's migrations become that directory's, proved, not assumed. A
 # swap that did nothing would test the old code on its own schema, and be green.
 swap() {
-  local base="$1" from="$2" last
+  local base="$1" from="$2" last tag
   last="$(tags "$from" | tail -n 1)"
   if tags "$base/$MIGRATIONS" | grep -qxF -- "$last"; then
     fail "the newest migration, $last, is already in the base: nothing new to test"
@@ -82,6 +82,9 @@ swap() {
   # Ignored files copied in with them go now, while every file there is a copy: `restore` leaves ignored
   # files alone, because by then one could be somebody's own.
   git -C "$base" clean -fdXq -- "$MIGRATIONS"
+  for tag in $(tags "$from"); do
+    [ -e "$base/$MIGRATIONS/$tag.sql" ] || fail "git ignores $tag.sql in the base, so it can't be tested there"
+  done
 }
 
 # add_migration <migrations dir> <tag> <sql>: a file and its journal entry, newer than every other.
