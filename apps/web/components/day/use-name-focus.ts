@@ -72,9 +72,13 @@ export function useControlGone(
 ) {
   const day = useDay();
   const latest = useRef({ r, change, name, day });
+  // The row as it was when the ✕ was pressed: while its line is held, a button on it goes only at the
+  // end of the press, after the change that took it away.
+  const atPress = useRef<typeof latest.current | null>(null);
   const here = useRef(false);
   useLayoutEffect(() => {
     latest.current = { r, change, name, day };
+    atPress.current = change.holding ? (atPress.current ?? latest.current) : null;
   });
   useLayoutEffect(() => {
     here.current = true;
@@ -85,7 +89,7 @@ export function useControlGone(
   return useCallback(
     (control: GoneControl) => {
       // Called from a layout cleanup, so this is still the row as it was with the control on screen.
-      const before = latest.current;
+      const before = (control === 'status' && atPress.current) || latest.current;
       queueMicrotask(() => {
         if (!here.current || !focusName(nameRef)) return;
         const now = latest.current;

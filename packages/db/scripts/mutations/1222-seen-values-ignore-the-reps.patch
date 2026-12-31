@@ -1,0 +1,13 @@
+diff --git a/packages/shared/src/program/pieces.ts b/packages/shared/src/program/pieces.ts
+index 0a032867e..7c9d7efeb 100644
+--- a/packages/shared/src/program/pieces.ts
++++ b/packages/shared/src/program/pieces.ts
+@@ -214,7 +214,7 @@ export type RowValues = z.infer<typeof rowValuesSchema>;
+ 
+ /** Two rows hold the same numbers: `5` and `5.0` are one value. Order of quantities is ignored. */
+ export function sameRowValues(a: RowValues, b: RowValues): boolean {
+-  if (a.reps !== b.reps || a.quantities.length !== b.quantities.length) return false;
++  if (a.quantities.length !== b.quantities.length) return false;
+   return a.quantities.every((q) =>
+     b.quantities.some((p) => p.slot === q.slot && p.unit === q.unit && p.value === q.value),
+   );

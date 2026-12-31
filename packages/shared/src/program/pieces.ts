@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { hiddenAtSchema } from '../hide';
+import { ACTIVITY_MINUTES } from '../history/words';
 import { uuidSchema } from '../id';
 import { searchMovementOptions, type MatchableMovement } from '../movement-search';
 import { TRACKING_TYPES, type TrackingType } from '../movements';
@@ -145,6 +147,32 @@ export const nullableNoteSchema = freeTextNoteSchema
   .nullable()
   .transform((v) => v ?? null);
 
+/** An activity's minutes where it was timed. Practice's higher floor is `activityMinutesFit`'s. */
+export const activityMinutesSchema = z
+  .number()
+  .int()
+  .min(ACTIVITY_MINUTES.min)
+  .max(ACTIVITY_MINUTES.max);
+
+/**
+ * **A note's words, as an adult left them on one item of one workout** (Beta 1 gate 2, D31): one line,
+ * 1 to `FREE_TEXT_NOTE_MAX`. Free text about an athlete, often a minor, so its key is `noteWords` and
+ * nothing else, and it reaches no log and no error report.
+ */
+export const noteWordsSchema = shortTextSchema(FREE_TEXT_NOTE_MAX);
+
+/**
+ * A note as the day read gives it. `itemKey` is its address: the prescription's public id or, with
+ * none, the movement's. `version` is the note's own saved time, in the hide token's form; a change or
+ * a Remove sends back the one it showed. Never the id of the save that wrote it.
+ */
+export const itemNoteSchema = z.object({
+  itemKey: lowerCaseUuidSchema,
+  noteWords: noteWordsSchema,
+  version: hiddenAtSchema,
+});
+export type ItemNote = z.infer<typeof itemNoteSchema>;
+
 /**
  * The text a prescription renders to (`prescribedText`, the `./prescribed-text` subpath), live on an
  * item and frozen on a logged row. `''` is a real value: a Check has no prescribed numbers.
@@ -211,6 +239,14 @@ export const rowValuesSchema = z.object({
   quantities: z.array(loggedQuantitySchema).max(MAX_QUANTITIES),
 });
 export type RowValues = z.infer<typeof rowValuesSchema>;
+
+/** Two rows hold the same numbers: `5` and `5.0` are one value. Order of quantities is ignored. */
+export function sameRowValues(a: RowValues, b: RowValues): boolean {
+  if (a.reps !== b.reps || a.quantities.length !== b.quantities.length) return false;
+  return a.quantities.every((q) =>
+    b.quantities.some((p) => p.slot === q.slot && p.unit === q.unit && p.value === q.value),
+  );
+}
 
 /**
  * An item's place in a superset, or `null` for an item on its own. One name everywhere: the editor,

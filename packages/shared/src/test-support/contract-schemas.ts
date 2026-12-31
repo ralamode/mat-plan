@@ -25,6 +25,65 @@ import {
   restoreReasonSchema,
 } from '../hide';
 import {
+  ADD_FORGOTTEN_SETS_RESULTS,
+  AMEND_ACTIVITY_RESULTS,
+  AMEND_UNPLANNED_SET_RESULTS,
+  deletedRecordsForOwner,
+  HIDE_ENTRIES_RESULTS,
+  historyPageFirst,
+  lastTimeDetailBlocks,
+  lastTimeToday,
+  LOG_ACTIVITY_RESULTS,
+  LOG_UNPLANNED_SET_RESULTS,
+  REMOVE_ITEM_NOTE_RESULTS,
+  RESTORE_HIDDEN_RESULTS,
+  SET_ITEM_NOTE_RESULTS,
+} from '../history/fixtures';
+import {
+  recordCursorSchema,
+  historyCursorSchema,
+  historyPageSchema,
+  loggedRecordSchema,
+  lastTimeSchema,
+  lastTimeDetailSchema,
+  deletedRecordsSchema,
+} from '../history/shapes';
+import {
+  addForgottenSetsSchema,
+  forgottenSetResultSchema,
+  addForgottenSetsResultSchema,
+  logUnplannedSetSchema,
+  logUnplannedSetResultSchema,
+  logActivitySchema,
+  logActivityResultSchema,
+  amendUnplannedSetSchema,
+  amendUnplannedSetResultSchema,
+  amendActivitySchema,
+  amendActivityResultSchema,
+  setItemNoteSchema,
+  setItemNoteResultSchema,
+  removeItemNoteSchema,
+  removeItemNoteResultSchema,
+  hideEntriesResultSchema,
+  restoreEntryResultSchema,
+  restoreHiddenResultSchema,
+} from '../history/writes';
+import {
+  bestsPullUps,
+  movementHistoryGoblet,
+  movementsLoggedTwo,
+  weightSeriesThreeMonths,
+} from '../progress/fixtures';
+import {
+  movementsCursorSchema,
+  movementsLoggedSchema,
+  movementHistoryCursorSchema,
+  movementHistorySchema,
+  bestsSchema,
+  weightSeriesSchema,
+} from '../progress/shapes';
+import { activityMinutesSchema, itemNoteSchema, noteWordsSchema } from '../program/pieces';
+import {
   editPracticeSchema,
   logPracticeSchema,
   PRACTICE_AMEND_REFUSAL,
@@ -284,6 +343,7 @@ const AN_OCCURRENCE = {
 const AN_UNTICK = { profilePublicId: A_PROFILE, day: A_DAY, entryPublicId: AN_ENTRY };
 
 const AN_EXCUSAL = fixtureIds.excusal(1);
+const A_NOTE = { itemKey: AN_ITEM, noteWords: 'Used the red kettlebell.', version: A_HIDE_TOKEN };
 const EXCUSED_DAYS = { fromDay: A_DAY, toDay: A_DAY, excusalReason: MOVE_REASON.travel } as const;
 
 export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
@@ -422,7 +482,12 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     name: 'rowAmendSchema',
     schema: rowAmendSchema,
     class: 'input',
-    example: { profilePublicId: A_PROFILE, entryPublicId: AN_ENTRY, values: { quantities: [] } },
+    example: {
+      profilePublicId: A_PROFILE,
+      entryPublicId: AN_ENTRY,
+      values: { quantities: [] },
+      seenValues: { quantities: [] },
+    },
   },
   {
     name: 'addExtraSchema',
@@ -902,6 +967,240 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     schema: revokeExcusalResultSchema,
     class: 'result',
     example: REVOKE_EXCUSAL_RESULTS.revoked,
+  },
+  // Beta 1 gate 2, F0 group 2: History, Last time, Progress and their writes.
+  { name: 'activityMinutesSchema', schema: activityMinutesSchema, class: 'piece', example: 45 },
+  {
+    name: 'noteWordsSchema',
+    schema: noteWordsSchema,
+    class: 'piece',
+    example: 'Used the red kettlebell.',
+  },
+  { name: 'itemNoteSchema', schema: itemNoteSchema, class: 'piece', example: A_NOTE },
+  {
+    name: 'recordCursorSchema',
+    schema: recordCursorSchema,
+    class: 'piece',
+    example: { at: A_HIDE_TOKEN, publicId: AN_ENTRY },
+  },
+  {
+    name: 'historyCursorSchema',
+    schema: historyCursorSchema,
+    class: 'piece',
+    example: { day: A_DAY, after: { at: A_HIDE_TOKEN, publicId: AN_ENTRY } },
+  },
+  {
+    name: 'historyPageSchema',
+    schema: historyPageSchema,
+    class: 'read',
+    example: historyPageFirst,
+  },
+  {
+    name: 'loggedRecordSchema',
+    schema: loggedRecordSchema,
+    class: 'piece',
+    example: { kind: 'extra', sets: 3, amount: 10, unit: null },
+  },
+  { name: 'lastTimeSchema', schema: lastTimeSchema, class: 'read', example: lastTimeToday },
+  {
+    name: 'lastTimeDetailSchema',
+    schema: lastTimeDetailSchema,
+    class: 'read',
+    example: lastTimeDetailBlocks,
+  },
+  {
+    name: 'deletedRecordsSchema',
+    schema: deletedRecordsSchema,
+    class: 'read',
+    example: deletedRecordsForOwner,
+  },
+  {
+    name: 'movementsCursorSchema',
+    schema: movementsCursorSchema,
+    class: 'piece',
+    example: { itemPublicId: AN_ITEM },
+  },
+  {
+    name: 'movementsLoggedSchema',
+    schema: movementsLoggedSchema,
+    class: 'read',
+    example: movementsLoggedTwo,
+  },
+  {
+    name: 'movementHistoryCursorSchema',
+    schema: movementHistoryCursorSchema,
+    class: 'piece',
+    example: present(movementHistoryGoblet.next, 'the history fixture has no next page'),
+  },
+  {
+    name: 'movementHistorySchema',
+    schema: movementHistorySchema,
+    class: 'read',
+    example: movementHistoryGoblet,
+  },
+  { name: 'bestsSchema', schema: bestsSchema, class: 'read', example: bestsPullUps },
+  {
+    name: 'weightSeriesSchema',
+    schema: weightSeriesSchema,
+    class: 'read',
+    example: weightSeriesThreeMonths,
+  },
+  {
+    name: 'addForgottenSetsSchema',
+    schema: addForgottenSetsSchema,
+    class: 'input',
+    example: {
+      profilePublicId: A_PROFILE,
+      day: A_DAY,
+      workoutPublicId: A_WORKOUT,
+      sets: [
+        {
+          clientId: A_CLIENT_ID,
+          prescriptionPublicId: AN_ITEM,
+          set: 1,
+          values: { reps: 10, quantities: [] },
+        },
+      ],
+    },
+  },
+  {
+    name: 'forgottenSetResultSchema',
+    schema: forgottenSetResultSchema,
+    class: 'result',
+    example: { ok: false, reason: 'not_started' },
+  },
+  {
+    name: 'addForgottenSetsResultSchema',
+    schema: addForgottenSetsResultSchema,
+    class: 'result',
+    example: ADD_FORGOTTEN_SETS_RESULTS.each,
+  },
+  {
+    name: 'logUnplannedSetSchema',
+    schema: logUnplannedSetSchema,
+    class: 'input',
+    example: {
+      clientId: A_CLIENT_ID,
+      profilePublicId: A_PROFILE,
+      day: A_DAY,
+      sessionClientId: A_CLIENT_ID,
+      itemPublicId: AN_ITEM,
+      values: { reps: 10, quantities: [] },
+    },
+  },
+  {
+    name: 'logUnplannedSetResultSchema',
+    schema: logUnplannedSetResultSchema,
+    class: 'result',
+    example: LOG_UNPLANNED_SET_RESULTS.logged,
+  },
+  {
+    name: 'logActivitySchema',
+    schema: logActivitySchema,
+    class: 'input',
+    example: {
+      clientId: A_CLIENT_ID,
+      profilePublicId: A_PROFILE,
+      day: A_DAY,
+      activity: 'walk',
+      minutes: null,
+    },
+  },
+  {
+    name: 'logActivityResultSchema',
+    schema: logActivityResultSchema,
+    class: 'result',
+    example: LOG_ACTIVITY_RESULTS.logged,
+  },
+  {
+    name: 'amendUnplannedSetSchema',
+    schema: amendUnplannedSetSchema,
+    class: 'input',
+    example: {
+      clientId: A_CLIENT_ID,
+      profilePublicId: A_PROFILE,
+      entryPublicId: AN_ENTRY,
+      values: { reps: 10, quantities: [] },
+    },
+  },
+  {
+    name: 'amendUnplannedSetResultSchema',
+    schema: amendUnplannedSetResultSchema,
+    class: 'result',
+    example: AMEND_UNPLANNED_SET_RESULTS.saved,
+  },
+  {
+    name: 'amendActivitySchema',
+    schema: amendActivitySchema,
+    class: 'input',
+    example: {
+      clientId: A_CLIENT_ID,
+      profilePublicId: A_PROFILE,
+      entryPublicId: AN_ENTRY,
+      minutes: 30,
+      seenMinutes: null,
+    },
+  },
+  {
+    name: 'amendActivityResultSchema',
+    schema: amendActivityResultSchema,
+    class: 'result',
+    example: AMEND_ACTIVITY_RESULTS.saved,
+  },
+  {
+    name: 'setItemNoteSchema',
+    schema: setItemNoteSchema,
+    class: 'input',
+    example: {
+      clientId: A_CLIENT_ID,
+      profilePublicId: A_PROFILE,
+      sessionPublicId: AN_ENTRY,
+      itemKey: AN_ITEM,
+      noteWords: A_NOTE.noteWords,
+      seenVersion: null,
+    },
+  },
+  {
+    name: 'setItemNoteResultSchema',
+    schema: setItemNoteResultSchema,
+    class: 'result',
+    example: SET_ITEM_NOTE_RESULTS.saved,
+  },
+  {
+    name: 'removeItemNoteSchema',
+    schema: removeItemNoteSchema,
+    class: 'input',
+    example: {
+      clientId: A_CLIENT_ID,
+      profilePublicId: A_PROFILE,
+      sessionPublicId: AN_ENTRY,
+      itemKey: AN_ITEM,
+      seenVersion: A_HIDE_TOKEN,
+    },
+  },
+  {
+    name: 'removeItemNoteResultSchema',
+    schema: removeItemNoteResultSchema,
+    class: 'result',
+    example: REMOVE_ITEM_NOTE_RESULTS.removed,
+  },
+  {
+    name: 'hideEntriesResultSchema',
+    schema: hideEntriesResultSchema,
+    class: 'result',
+    example: HIDE_ENTRIES_RESULTS.hidden,
+  },
+  {
+    name: 'restoreEntryResultSchema',
+    schema: restoreEntryResultSchema,
+    class: 'result',
+    example: { ok: false, reason: 'expired' },
+  },
+  {
+    name: 'restoreHiddenResultSchema',
+    schema: restoreHiddenResultSchema,
+    class: 'result',
+    example: RESTORE_HIDDEN_RESULTS.each,
   },
 ];
 

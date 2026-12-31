@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
+index 2bb79e2aa..e0da681cd 100644
+--- a/packages/db/src/writers/hide.ts
++++ b/packages/db/src/writers/hide.ts
+@@ -582,7 +582,6 @@ async function restoreOne(
+       and(
+         eq(schema.entries.id, item.id),
+         hiddenUnder(args.hiddenAt),
+-        sql`not ${keptDaysOverSql(schema.entries.deletedAt)}`,
+       ),
+     )
+     .returning({ id: schema.entries.id });

@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/progress/movements-logged.ts b/packages/db/src/queries/progress/movements-logged.ts
+--- a/packages/db/src/queries/progress/movements-logged.ts
++++ b/packages/db/src/queries/progress/movements-logged.ts
+@@ -54,7 +54,7 @@
+       )}`,
+     })
+     .from(p)
+-    .where(isLiveProfile(args.profilePublicId, args.scope));
++    .where(eq(p.publicId, args.profilePublicId));
+   if (!athlete) return null;
+ 
+   const logged = await exec

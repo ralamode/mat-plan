@@ -114,7 +114,7 @@ function SingleItem({
   const change = useChange(r, item, row, rowId, tickRef);
   const nameRef = useRef<HTMLHeadingElement>(null);
   const controlGone = useControlGone(r, change, item.name, nameRef);
-  const status = hasRowStatus(r, change);
+  const status = hasRowStatus(change);
   const isCheck = item.trackingType === TRACKING_TYPE.check;
   const previous = row.previous ? slotQuantity(item, row.previous.quantities) : null;
   useFocusRefusedField(r, fields, fieldsOf(item)[0], rowId);

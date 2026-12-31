@@ -8,10 +8,10 @@ import { uuidSchema } from './id';
  * V1-9b — the wire contract for hiding entries and restoring them (ADR 0008's "delete").
  *
  * 🔴 **"Hide", never "delete", in every name here.** `deleted_at` is a tombstone the row keeps: the
- * entry is still present, still holds its `client_id` (non-partial since B0), and is still
- * restorable — **indefinitely**, since nothing purges a hidden row and `PRIV-3`, which owns the
- * purge, has no plan yet. Naming these `delete*` would invite the next author to assume the row is
- * gone, which is the assumption ADR 0008 exists to forbid.
+ * entry is still present and still holds its `client_id` (non-partial since B0). It can be put back for
+ * 30 days (`./records-kept`), and nothing erases it yet: the purge is S3's R6 and R8. Naming these
+ * `delete*` would invite the next author to assume the row is gone, which is the assumption ADR 0008
+ * exists to forbid.
  */
 
 /**
@@ -111,15 +111,19 @@ function isRealInstant(token: string): boolean {
  *   a day that now holds another one. For a weigh-in the holder is named (`heldBy`) so the screen
  *   can offer "Use {value} instead"; a practice names none.
  * - `changed` — the item is hidden under a **different** token, so something happened between the
- *   read and the tap. Maps to `AMEND_ERROR_COPY.staleWrite`.
+ *   read and the tap, and that delete is still inside its own 30 days. Maps to
+ *   `AMEND_ERROR_COPY.staleWrite`.
+ * - `expired` — its 30 days are over (`./records-kept`). ⚠️ **No screen can reach it yet:** every
+ *   restore a screen offers is for today or yesterday. It ships to people with the purge and the
+ *   notice (ADR 0008, Amendment 3, point 8).
  * - `not_found` — not an owned entry of that athlete on that day. One answer for foreign, stale and
  *   wrong-day, exactly as the shipped amends do.
  *
- * ⚠️ **There is no `expired`.** The restore window (`N`) belongs to `PRIV-3`, which introduces the
- * window, the purge and the dated copy together (decision A). Adding a reason here for a rule that
- * does not exist yet would be a contract this PR cannot honour.
+ * **The order,** the first that fits: `ok`, `changed`, `expired`, `slot_taken`. An item that is not
+ * there is judged by the day in the token alone, so the answer is the same before and after a purge, and
+ * the same for another group's id as for a made-up one.
  */
-export const RESTORE_REASONS = ['ok', 'slot_taken', 'changed', 'not_found'] as const;
+export const RESTORE_REASONS = ['ok', 'slot_taken', 'changed', 'expired', 'not_found'] as const;
 export const RESTORE_REASON = keyBySelf(RESTORE_REASONS);
 export const restoreReasonSchema = z.enum(RESTORE_REASONS);
 export type RestoreReason = z.infer<typeof restoreReasonSchema>;

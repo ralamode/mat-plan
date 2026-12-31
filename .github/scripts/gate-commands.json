@@ -38,6 +38,7 @@
           "bash .github/scripts/hold-the-bar.test.sh",
           "bash .github/scripts/check-status-touched.test.sh",
           "bash .github/scripts/resolve-pr-base.test.sh",
+          "bash .github/scripts/last-deploy-run.test.sh",
           "bash .github/scripts/review-prefetch.test.sh",
           "bash .github/scripts/review-post.test.sh",
           "bash .github/scripts/open-or-comment-issue.test.sh",

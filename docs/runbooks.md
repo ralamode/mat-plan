@@ -384,6 +384,28 @@ starts, so no gate can watch pooled traffic pick it up ([plan](./plans/scale-3-s
       pooled string uses the same role as the migrator, so the default reaches the app.
 - [x] Step 2: `0` backends started before 22:59:40Z, so every live backend is bounded.
 
+## Before a migration merges
+
+**When:** every PR that adds a file under `packages/db/migrations/`. Its `migrate-upgrade` check ran the base's code on the new
+schema ([plan](./plans/beta1-g2-cd5-last-deploy-run.md)), which says something about production only if production runs that code.
+
+1. The commit CI tested: in the PR's last `migrate-upgrade` run, the line `last-deploy: code of <sha> on <migration>`.
+2. The commit production serves: Vercel → the project → **Production Deployment** → its source commit.
+3. **The same:** merge. **Production is behind:** promote `main`'s latest deployment first. **Production is ahead:** merge `main` into the
+   PR and wait for a new run.
+
+**`main` can't be promoted, because it is the broken build, and this migration is part of the fix:** test the commit production
+serves by hand, from the PR's checkout, then put the result on the PR:
+
+```bash
+git worktree add --detach .claude/worktrees/served <served-sha> && (cd .claude/worktrees/served && pnpm install --frozen-lockfile)
+# starts and deletes its own Postgres; an exported Neon string is not used
+pnpm --filter web db:concurrency:local --last-deploy "$PWD/.claude/worktrees/served"
+git worktree remove .claude/worktrees/served
+```
+
+It needs a served commit that has `packages/db/scripts/verify/last-deploy.ts`.
+
 ## A pending migration wedges prod and the seed with it
 
 **When:** a `migrate.yml` run failed and left a migration **pending**. Promoted to its own heading at
@@ -1282,8 +1304,8 @@ a legacy seed `public_id`, never by slug, with their equipment and muscle rows. 
 already seeded stay. The dry run always exits 0 and prints every count: the three to delete, the
 references from each table that points at `movements` (read from the catalog, hidden rows included),
 and a `would refuse --apply: …` line when `--apply` would refuse. `--apply` refuses while any reference
-is non-zero, on a foreign key into `movements` it cannot count or that does not abort a delete, and
-when `M`, `E` or `U` differs from what it finds under its lock: each rolls back and deletes nothing.
+is non-zero, on a foreign key into `movements` it cannot count or that does not abort a delete (but for the one from a kept copy of a day,
+`KEPT_DAY_KEY`, whose rows it counts), and when `M`, `E` or `U` differs from what it finds under its lock: each rolls back and deletes nothing.
 **First read the report's "NOT curated" count** (`movements-ownership-2026-10-11`, the `global rows:`
 line): those rows go too when nothing references them, and one may hold a name a household typed
 before `TEN-2b` (`data-inventory.md` §5). The three numbers are a restatement of the current counts,

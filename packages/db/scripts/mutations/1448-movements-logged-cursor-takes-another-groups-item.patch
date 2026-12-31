@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/queries/progress/movements-logged.ts b/packages/db/src/queries/progress/movements-logged.ts
+--- a/packages/db/src/queries/progress/movements-logged.ts
++++ b/packages/db/src/queries/progress/movements-logged.ts
+@@ -100,6 +100,6 @@
+   const [row] = await exec
+     .select({ itemPublicId: m.publicId, name: m.name })
+     .from(m)
+-    .where(and(eq(m.publicId, itemPublicId), movementIsReadableBy(scope)));
++    .where(eq(m.publicId, itemPublicId));
+   return row;
+ }
