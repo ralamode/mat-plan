@@ -229,7 +229,7 @@ async function verifyRecords(f: Fixture, tx: VerifyTx) {
     'S4 1: an old entry’s sets are records of their own, an extra is one, and no number is invented',
   );
   assert.equal(page?.next, null, 'S4 1: one page holds them all');
-  assert.ok(!JSON.stringify(page).includes(note), 'S4 1: no note is read');
+  assert.ok(!JSON.stringify(page).includes(note), 'S4 1: no note leaves');
 }
 
 async function verifyOnlyLiveRecords(f: Fixture) {
@@ -241,6 +241,12 @@ async function verifyOnlyLiveRecords(f: Fixture) {
     idsOf(await f.history()),
     [live],
     'S4 2: a hidden entry, a hidden set, a skipped entry and a sibling’s entry are not listed',
+  );
+  await f.log({ movementId: f.moves.reps });
+  assert.deepEqual(
+    idsOf(await f.history()),
+    [live],
+    'S4 2: the athlete’s live entry of another movement is not listed',
   );
 
   // A session of the sibling's, older than the athlete's own, lends its place to nothing.
@@ -403,6 +409,7 @@ async function verifyMovementsLogged(f: Fixture, tx: VerifyTx) {
     await named('Apple Picker'),
   ];
   const early = addDays(DAY, -9);
+  await f.log({ movementId: pull, activityDate: addDays(DAY, -12) }); // an earlier live day is not its last
   await f.log({ movementId: pull, activityDate: early });
   await f.log({ movementId: pull, deletedAt: new Date() }); // a hidden later one is not its last day
   await f.log({ movementId: row });
@@ -430,9 +437,13 @@ async function verifyMovementsLogged(f: Fixture, tx: VerifyTx) {
   assert.equal((await f.logged({ search: 'zzz' }))?.total, 0, 'S4 6: a search that finds nothing');
   assert.equal(await f.logged({ scope: f.F_SCOPE }), null, 'S4 6: another group reads no list');
 
-  // Past one page, with two movements of one name to tie on.
+  // Past one page, with two movements of one name to tie on. "Mid Name" sorts after Apple Picker and the
+  // 48 Lifts and before Pull-Ups, so the pair takes places 50 and 51: the tie falls on the page's end.
+  const tied: string[] = [];
   for (let i = 0; i < MOVEMENTS_PAGE_SIZE; i++) {
-    await f.log({ movementId: await named(i < 2 ? 'Same Name' : `Lift ${i}`) });
+    const movementId = await named(i < 2 ? 'Mid Name' : `Lift ${i}`);
+    await f.log({ movementId });
+    if (i < 2) tied.push(await f.publicIdOf(movementId));
   }
   const walked: string[] = [];
   let cursor: MovementsCursor | null = null;
@@ -445,6 +456,11 @@ async function verifyMovementsLogged(f: Fixture, tx: VerifyTx) {
   } while (cursor !== null && walked.length < 200);
   assert.equal(walked.length, MOVEMENTS_PAGE_SIZE + 3, 'S4 6: the pages hold every movement');
   assert.equal(new Set(walked).size, walked.length, 'S4 6: each once');
+  assert.deepEqual(
+    new Set(walked.slice(MOVEMENTS_PAGE_SIZE - 1, MOVEMENTS_PAGE_SIZE + 1)),
+    new Set(tied),
+    'S4 6: the two of one name end one page and start the next',
+  );
   // Its name sorts last, so a page that started after it would be empty.
   const fromTheirs = await f.logged({
     cursor: { itemPublicId: await f.publicIdOf(f.foreignMove) },
