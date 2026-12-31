@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { newId } from '@mat-plan/shared';
+import { CURRENT_AUDIENCE_STATEMENT_VERSION, newId, SETUP_REFUSAL } from '@mat-plan/shared';
 import { inArray, sql } from 'drizzle-orm';
 
 import { schema } from '../../src/client';
@@ -15,7 +15,10 @@ import {
   holdsEligibleCreateAdmission,
 } from '../../src/queries/setup/admission';
 import { admitStepOne } from '../../src/admit/core';
-import { asTx, rolledBack, type VerifyContext } from './harness';
+import { householdScopeForScript } from '../../src/writers/household-scope-script';
+import { admissionInHousehold } from '../../src/writers/ownership';
+import { setupHousehold } from '../../src/writers/setup';
+import { asTx, orFail, rolledBack, type VerifyContext } from './harness';
 import { accepts } from './last-deploy';
 import { joinAdmissionValues } from './test-database';
 
@@ -104,8 +107,9 @@ export async function verifyAdmissionPurge(_ctx: VerifyContext): Promise<void> {
 /**
  * ⏳ **Until `docs/plans/beta1-join.md`'s PR 1b:** the database takes an unused admission with a
  * household and neither `public_id` nor `invited_by_member_id`. No writer makes one, and every
- * other fixture fills all three, so only this row shows that each predicate reads the HOUSEHOLD: one
- * that read `public_id` instead would let this address set up a group.
+ * other fixture fills all three, so only this row shows that setup, the admit's join check, the create
+ * key and the erasure read the HOUSEHOLD: a setup that read `public_id` instead would let this address
+ * set up a group. The purge is shown to treat the row as it does any other.
  *
  * PR 1b's CHECK refuses the row. Its CI runs this code on that migration, so the proof accepts the CHECK
  * when that PR names it (`../last-deploy/README.md`); the PR then removes this function and its id.
@@ -131,6 +135,29 @@ export async function verifyHouseholdOnlyAdmission(): Promise<void> {
       .insert(schema.admissions)
       .values({ email, expiresAt: sql`now() + interval '7 days'`, householdId: household!.id })
       .returning({ id: schema.admissions.id });
+
+    const erased = await tx
+      .select({ id: schema.admissions.id })
+      .from(schema.admissions)
+      .where(admissionInHousehold(householdScopeForScript(household!.id)));
+    assert.deepEqual(
+      erased,
+      [row],
+      'PRIV-3: erasing a household reaches an unused admission by its household alone',
+    );
+    assert.deepEqual(
+      await orFail('RG48: a setup on a household-only admission', () =>
+        setupHousehold(exec, {
+          clerkUserId: 'user_verifyhouseholdonly',
+          verifiedPrimaryEmail: email,
+          clientId: newId(),
+          name: 'Refused',
+          audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+        }),
+      ),
+      { ok: false, reason: SETUP_REFUSAL.no_admission },
+      'RG48: setup refuses an address whose only admission has a household',
+    );
 
     assert.deepEqual(
       [
@@ -166,8 +193,8 @@ export async function verifyHouseholdOnlyAdmission(): Promise<void> {
       [0, 1],
       'K13 purge: a household-only admission is due 30 days past its expiry, as any unused one',
     );
+    console.log(
+      '✓ RG48: an unused admission with a household, and no public id or sender, is a join by its household alone: refused by setup, left by an admit, beside a create admission for its address, erased with its household, purged as any unused one',
+    );
   });
-  console.log(
-    '✓ RG48: an unused admission with a household, and no public id or sender, is a join by its household alone: never eligible for setup, left by an admit, beside a create admission for its address, purged as any unused one',
-  );
 }

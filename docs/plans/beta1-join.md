@@ -531,13 +531,13 @@ address, so neither can collide under a key without it. It states the rule and k
 
 ### PR 1b — `db`: the CHECK on an invite's shape
 
-| Path                                                         | Change     | What & why                                                                                                                                                      |
-| ------------------------------------------------------------ | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/db/src/schema.ts` + generated migration            | EDIT       | `admissions_join_shape_check` (J1), with its timeouts and Squawk reason                                                                                         |
-| `packages/db/scripts/verify/schema.ts`                       | EDIT       | Each of the six mixes on an unused row, and a used row that names a sender, is refused by the CHECK                                                             |
-| `packages/db/scripts/mutations/`                             | EDIT       | `1230`–`1232`, one per half of the CHECK; `935` is cut again, since its row would trip the CHECK first                                                          |
-| `scripts/last-deploy/`, `verify/{admissions,last-deploy}.ts` | NEW + EDIT | The entry `admission-household-only`; `verifyHouseholdOnlyAdmission` and its id go: PR 1 proves each predicate reads the household, on a row this CHECK refuses |
-| `docs/runbooks.md`, the notes that say "until PR 1b"         | EDIT       | The migration's failure entry, with the `23514` case; the `admissions` docblock, `test-database.ts` and `program-writers.md` say the CHECK exists               |
+| Path                                                                     | Change     | What & why                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/db/src/schema.ts` + generated migration                        | EDIT       | `admissions_join_shape_check` (J1), with its timeouts and Squawk reason                                                                                                                                        |
+| `packages/db/scripts/verify/schema.ts`                                   | EDIT       | Each of the six mixes on an unused row, and a used row that names a sender, is refused by the CHECK                                                                                                            |
+| `packages/db/scripts/mutations/`                                         | EDIT       | `1230`–`1232`, one per half of the CHECK; `935` is cut again, since its row would trip the CHECK first                                                                                                         |
+| `scripts/{verify.ts,last-deploy/}`, `verify/{admissions,last-deploy}.ts` | NEW + EDIT | The entry `admission-household-only`; `verifyHouseholdOnlyAdmission`, its call and its id go. PR 1 proves on a row this CHECK refuses that setup, the admit, the create key and the erasure read the household |
+| `docs/runbooks.md`, the notes that say "until PR 1b"                     | EDIT       | The migration's failure entry, with the `23514` case; the `admissions` docblock, `test-database.ts` and `program-writers.md` say the CHECK exists                                                              |
 
 **Merge gates.** (1) PR 1's migration is applied, and production serves PR 1's code. (2) On the day, on
 production and on preview, no row breaks the rule: the count `WHERE NOT (<the CHECK's expression>)` is 0,
