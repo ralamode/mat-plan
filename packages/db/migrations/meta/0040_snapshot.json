@@ -1,5 +1,5 @@
 {
-  "id": "fdb8342c-ce38-4c00-bf16-0fb82465c408",
+  "id": "87238a92-6278-4538-97cc-7f399ba0815e",
   "prevId": "4f3702b0-b2d8-4a5b-b786-f7ab79340f8c",
   "version": "7",
   "dialect": "postgresql",
@@ -435,10 +435,6 @@
         "admissions_used_before_expiry_check": {
           "name": "admissions_used_before_expiry_check",
           "value": "\"admissions\".\"used_at\" IS NULL OR \"admissions\".\"used_at\" <= \"admissions\".\"expires_at\""
-        },
-        "admissions_join_shape_check": {
-          "name": "admissions_join_shape_check",
-          "value": "(\"admissions\".\"used_at\" IS NOT NULL AND \"admissions\".\"invited_by_member_id\" IS NULL) OR (\"admissions\".\"used_at\" IS NULL AND (\"admissions\".\"household_id\" IS NULL) = (\"admissions\".\"public_id\" IS NULL) AND (\"admissions\".\"household_id\" IS NULL) = (\"admissions\".\"invited_by_member_id\" IS NULL))"
         }
       },
       "isRLSEnabled": false

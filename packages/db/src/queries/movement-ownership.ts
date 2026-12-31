@@ -204,7 +204,8 @@ export type MovementForeignKey = {
 /**
  * Every foreign key into `public.movements`, read from `pg_constraint` (`CAT-3` R1, plan D2), the
  * join tables included. The caller decides what a key it cannot count means: the fresh start's
- * deletion refuses a multi-column key, a key onto another column and one that does not abort.
+ * deletion refuses a multi-column key, a key onto another column and one that does not abort,
+ * but for the one its gate names (`KEPT_DAY_KEY`).
  */
 export async function foreignKeysIntoMovements(exec: Reads): Promise<MovementForeignKey[]> {
   const rows = rowsOf<{
@@ -264,8 +265,8 @@ export type MovementReferenceCount = {
  * For each countable key outside `MOVEMENT_JOIN_TABLES`, the rows pointing at a movement `movements`
  * selects. Built with `sql.identifier`, never `sql.raw`: the names come from the catalog.
  *
- * 🔴 **No `deleted_at` conjunct**, as this module's census: a hidden row still holds its FK, so it
- * still aborts the delete. A key this cannot count is not counted here; the caller refuses it.
+ * 🔴 **No `deleted_at` conjunct**, as this module's census: a hidden row still holds its FK, so the
+ * delete would still abort on it, or clear it. A key this cannot count is not counted here; the caller refuses it.
  */
 export async function movementReferenceCounts(
   exec: Reads,

@@ -13,6 +13,7 @@ import {
   LedgerClearance,
   LedgerRefusal,
   parseLedger,
+  RECORDED_ONLY_GRAINS,
   type RestoreExtractIds,
   type RestoreRequest,
 } from './ledger';
@@ -32,13 +33,15 @@ const PROGRAM = '0193a6f0-1c2d-7e3f-8a4b-5c6d7e8f9a03';
 const OTHER_HOUSEHOLD = '0193a6f0-1c2d-7e3f-8a4b-5c6d7e8f9a04';
 const OUTSIDE = '0193a6f0-1c2d-7e3f-8a4b-5c6d7e8f9a05';
 const WORKOUT = '0193a6f0-1c2d-7e3f-8a4b-5c6d7e8f9a06';
+/** A membership's public id: no extract holds one. */
+const MEMBER = '0193a6f0-1c2d-7e3f-8a4b-5c6d7e8f9a07';
 const SOURCE = 'ep-quiet-meadow-482913';
 const OLDER_SOURCE = 'ep-quiet-meadow-117204';
 const PROSE = 'confirmed at the owner sign-in address';
 /** The requester's address a household entry holds until its held branch is deleted. */
 const ADDRESS = 'owner@example.com';
 
-const IDS = [H, ATHLETE, PROGRAM, OTHER_HOUSEHOLD, OUTSIDE, WORKOUT];
+const IDS = [H, ATHLETE, PROGRAM, OTHER_HOUSEHOLD, OUTSIDE, WORKOUT, MEMBER];
 const VALUES = [...IDS, SOURCE, OLDER_SOURCE, PROSE, ADDRESS];
 
 function entry(...lines: string[]): string {
@@ -135,7 +138,7 @@ describe('parseLedger', () => {
 
   it('reads every grain in every state it may hold, and CRLF line ends', () => {
     const householdOnly: readonly string[] = HOUSEHOLD_ONLY_STATES;
-    for (const grain of LEDGER_GRAINS) {
+    for (const grain of [...LEDGER_GRAINS, ...RECORDED_ONLY_GRAINS]) {
       for (const state of LEDGER_STATES) {
         if (grain !== 'household' && householdOnly.includes(state)) continue;
         const parsed = parseLedger(
@@ -231,6 +234,8 @@ target: athlete ${OUTSIDE} removed
     ['a capital', `Target: household ${H} removed`],
     ['a misspelled state', `target: household ${H} remvoed`],
     ['an unknown grain', `target: family ${H} removed`],
+    ['a misspelled member grain', `target: memebr ${H} removed`],
+    ['the plural of the member grain', `target: members ${H} removed`],
     ['no colon', `target household ${H} removed`],
     ['a list bullet', `- target: household ${H} removed`],
     ['an ordered-list marker', `1. target: household ${H} removed`],
@@ -298,9 +303,9 @@ target: athlete ${OUTSIDE} removed
   });
 
   it.each(
-    LEDGER_GRAINS.filter((grain) => grain !== 'household').flatMap((grain) =>
-      HOUSEHOLD_ONLY_STATES.map((state) => [grain, state] as const),
-    ),
+    [...LEDGER_GRAINS, ...RECORDED_ONLY_GRAINS]
+      .filter((grain) => grain !== 'household')
+      .flatMap((grain) => HOUSEHOLD_ONLY_STATES.map((state) => [grain, state] as const)),
   )("refuses a %s line in state %s: only the household's own line may be", (grain, state) => {
     // #985's reviews, P2 outside its diff: the reader once cleared `target: athlete <id> reversed`.
     const line = `target: ${grain} ${ATHLETE} ${state}`;
@@ -765,6 +770,43 @@ describe('clearRestore', () => {
       entry(`target: ${householdOnly.includes(s) ? 'household' : 'athlete'} ${OUTSIDE} ${s}`),
     );
     expect(clearRestore(ledger(H_ENTRY, ...lines), request()).entry).toBe(1);
+  });
+
+  it('pins the grains a restore compares, and the one it only records', () => {
+    // A contract pin (AGENTS.md), MEMBER-1 D6: `member` in the first list would make the copy look
+    // for membership ids no extract holds.
+    expect(LEDGER_GRAINS).toEqual(['household', 'athlete', 'program', 'workout', 'item']);
+    expect(RECORDED_ONLY_GRAINS).toEqual(['member']);
+  });
+
+  it.each(['pending', 'removed'] as const)(
+    "is not stopped by a member line that is %s, the restored household's own adult included",
+    (state) => {
+      const line = `- Household: ${H}`;
+      const text = ledger(
+        H_ENTRY,
+        entry(`target: member ${MEMBER} ${state}`, line, '- Requester: self'),
+      );
+      const clearance = clearRestore(text, request());
+      expect(clearance.entry).toBe(1);
+      expect(Object.keys(clearance.extract)).toEqual([...LEDGER_GRAINS]);
+      // The entry's household field is a mention of the household, reported like any other.
+      expect(clearance.mentions).toEqual([{ entry: 2, line: lineOf(text, line) }]);
+    },
+  );
+
+  it('refuses a member line naming an id the restore brings back: the grain is wrong', () => {
+    // Ignoring it would let a mistyped grain hide an athlete's deletion.
+    for (const id of [ATHLETE, PROGRAM, WORKOUT]) {
+      refusal(
+        () => clearRestore(ledger(H_ENTRY, entry(`target: member ${id} removed`)), request()),
+        /^ledger: entry 2: a member line names an id in the extract, which holds no membership$/,
+      );
+    }
+    refusal(
+      () => clearRestore(ledger(H_ENTRY, entry(`target: member ${H} removed`)), request()),
+      /^ledger: entry 2 names the household at member grain$/,
+    );
   });
 
   it("refuses a source that is on another household's entry", () => {

@@ -2128,7 +2128,7 @@ const expectLine = (found: LegacyMovementCounts) =>
  *   stays usable after step 7 as R4's remedy if old seed code writes the old rows back.
  * - **The guard is the references, read from the catalog** (`foreignKeysIntoMovements`), counted with
  *   no `deleted_at` filter: any refuses, as does a key it cannot count or one that does not abort a
- *   delete (`movement-gates.ts`). There is no household refusal (R4 keeps step 5 as the remedy after
+ *   delete (`movement-gates.ts`; its `KEPT_DAY_KEY` is the one exception, and its rows are counted). There is no household refusal (R4 keeps step 5 as the remedy after
  *   the household is back) and, on purpose, no database gate: against a local or preview database it
  *   deletes unreferenced legacy rows, which the seed puts back.
  * - **The dry run always prints every count**, and any "would refuse" reason, and exits 0.

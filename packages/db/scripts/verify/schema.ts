@@ -76,7 +76,6 @@ import {
 } from '../../src/queries/program-assignments';
 import { programDayRows } from '../../src/queries/program-day';
 import {
-  ADMISSION_JOIN_SHAPE_CHECK,
   ADMISSION_LIVE_CREATE_EMAIL_UNIQUE_INDEX,
   ADMISSION_LIVE_JOIN_UNIQUE_INDEX,
   ADMISSION_PUBLIC_ID_UNIQUE_INDEX,
@@ -126,6 +125,7 @@ import {
   type VerifyContext,
   type VerifyTx,
 } from './harness';
+import { type AcceptingProof, accepts, indexIsGone, knownRows } from './last-deploy';
 import { joinAdmissionValues } from './test-database';
 import { legacyStrengthFixture } from './legacy-strength-fixture';
 
@@ -2294,17 +2294,21 @@ async function assignmentsWithoutWeekdays(tx: VerifyTx): Promise<number[]> {
  * athlete's as one with an FK to `profiles`.
  */
 export async function tablesReachableFromProfiles(): Promise<string[]> {
-  return rowsOf<{ t: string }>(
-    await db.execute(sql`
-      WITH RECURSIVE reach(t) AS (
-        SELECT 'profiles'::text
-        UNION
-        SELECT c.conrelid::regclass::text FROM pg_constraint c
-          JOIN reach r ON c.confrelid::regclass::text = r.t
-         WHERE c.contype = 'f'
-      )
-      SELECT t FROM reach ORDER BY t`),
-  ).map((r) => r.t);
+  const keys = knownRows(
+    rowsOf<{ fk: string; child: string; parent: string }>(
+      await db.execute(sql`
+      SELECT conname AS fk, conrelid::regclass::text AS child, confrelid::regclass::text AS parent
+        FROM pg_constraint
+       WHERE contype = 'f'`),
+    ),
+    (k) => ({ table: k.child, key: k.fk }),
+  );
+  // Filtered before the walk: a known table reached only through one this code cannot know is not reached.
+  const reached = new Set(['profiles']);
+  for (const parent of reached) {
+    for (const k of keys) if (k.parent === parent) reached.add(k.child);
+  }
+  return [...reached].sort();
 }
 
 /** A household of a template block just made (verify reads the household through the block). */
@@ -2619,8 +2623,11 @@ async function verifyStep5({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
       tx,
     );
     const [wd] = await weekday(atZero, 1);
+    const oldKey = 'uq_program_assignment_weekdays_assignment_weekday';
     await expectRejectedBy(
-      'uq_program_assignment_weekdays_assignment_weekday',
+      accepts('weekday-old-key-name', await indexIsGone(tx, oldKey))
+        ? 'uq_program_assignment_weekdays_period'
+        : oldKey,
       () => weekday(atZero, 1),
       tx,
     );
@@ -2998,6 +3005,21 @@ async function isValidated(table: string, conname: string): Promise<boolean | un
       WHERE conname = ${conname} AND conrelid = ${table}::regclass`),
   );
   return row?.convalidated;
+}
+
+/**
+ * A constraint is still NOT VALID. Use this, not a bare assertion: the migration that validates it runs
+ * under this code first (`./last-deploy`), and names `proof` in its file.
+ */
+export async function assertNotYetValidated(
+  proof: AcceptingProof,
+  table: string,
+  conname: string,
+  message: string,
+): Promise<void> {
+  const validated = await isValidated(table, conname);
+  if (accepts(proof, validated === true)) return;
+  assert.equal(validated, false, message);
 }
 
 async function verifyTechDebtChecks({ A_SCOPE }: VerifyContext): Promise<void> {
@@ -3473,9 +3495,9 @@ async function verifyChunk1d(): Promise<void> {
 // ── JOIN-1 PR 1: an invite's public id, its sender, and one live row per address ─────────────────
 
 /**
- * `docs/plans/beta1-join.md`, J1 and PR 1. Each bad row breaks the shape CHECK alone, and the same row
- * with that one column put right is stored first, so no refusal can come from anything else. Then the
- * three keys. That an erasure deletes an invite before its sender is `verify/erasure.ts`'s P2.
+ * `docs/plans/beta1-join.md`, J1 and PR 1: the four rows a writer will store, then the three keys. That
+ * an erasure deletes an invite before its sender is `verify/erasure.ts`'s P2. ⏳ PR 1b adds the CHECK that
+ * refuses every other mix of the three columns, and its proofs here.
  */
 async function verifyJoinInvites(): Promise<void> {
   for (const [column, type] of [
@@ -3504,8 +3526,6 @@ async function verifyJoinInvites(): Promise<void> {
     const add = (v: Partial<typeof schema.admissions.$inferInsert>) =>
       tx.insert(schema.admissions).values({ expiresAt, ...v });
     const used = () => ({ usedAt: new Date(), usedClientId: newId(), householdId });
-    const refusesShape = (v: Partial<typeof schema.admissions.$inferInsert>) =>
-      expectRejectedBy(ADMISSION_JOIN_SHAPE_CHECK, () => add(v), tx);
 
     await assert.doesNotReject(
       tx.transaction(async () => {
@@ -3517,19 +3537,8 @@ async function verifyJoinInvites(): Promise<void> {
       'JOIN-1 1: an invite, a create, a used create and a used invite (its public id kept, its sender cleared) are each storable',
     );
 
-    // Unused: the three together or none. Every mix of them is refused.
     const { publicId, invitedByMemberId } = { ...join, publicId: newId() };
-    const email = 'mixed@example.test';
-    await refusesShape({ email, householdId });
-    await refusesShape({ email, publicId });
-    await refusesShape({ email, invitedByMemberId });
-    await refusesShape({ email, householdId, publicId });
-    await refusesShape({ email, householdId, invitedByMemberId });
-    await refusesShape({ email, publicId, invitedByMemberId });
-    // Used: the sender is cleared, with or without a public id.
-    await refusesShape({ ...used(), invitedByMemberId });
-    await refusesShape({ ...used(), publicId, invitedByMemberId });
-
+    const email = 'keys@example.test';
     // The sender is a membership that exists, and its key does not cascade or clear (NO ACTION).
     await expectRejectedBy(
       'admissions_invited_by_member_id_household_members_id_fk',
@@ -3582,7 +3591,7 @@ async function verifyJoinInvites(): Promise<void> {
   });
 
   console.log(
-    '✓ JOIN-1 1: admissions.public_id and invited_by_member_id are nullable with no default; an unused row holds a household, a public id and a sender together or none of them (each of the six mixes refused), and a used row names no sender; the sender is a real membership, which cannot be deleted while an invite names it; a public id names one row, a used one included; one household has one unused invite per address, an expired one included, and two households may invite one address',
+    '✓ JOIN-1 1: admissions.public_id and invited_by_member_id are nullable with no default; an invite, a create and both used rows are storable; the sender is a real membership, which cannot be deleted while an invite names it; a public id names one row, a used one included; one household has one unused invite per address, an expired one included, and two households may invite one address',
   );
 }
 
@@ -4373,9 +4382,10 @@ async function verifyChunk1f({ A_SCOPE }: VerifyContext): Promise<void> {
       `${label}: clearing a stored effective_from is refused with 23514 by the same CHECK`,
     );
   });
-  assert.equal(
-    await isValidated('program_assignment_weekdays', WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK),
-    false,
+  await assertNotYetValidated(
+    'weekday-check-not-validated',
+    'program_assignment_weekdays',
+    WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK,
     `${label}: the CHECK is added NOT VALID (migration (g) validates it)`,
   );
 

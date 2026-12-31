@@ -2,7 +2,7 @@
 
 > **Status: reviewed, round 1 reconciled (log at the end).** Backlog: [plan.md](../plan.md) →
 > `JOIN-1`. Decided in the [G1 spec](../specs/beta-1-g1-first-invited-family.md) § Delta 9 item 4
-> and § Delta 10 items 3–4 _(maintainer, 2026-12-16)_. One plan for seven PRs. No code ships with
+> and § Delta 10 items 3–4 _(maintainer, 2026-12-16)_. One plan for eight PRs. No code ships with
 > it.
 
 ## Where this sits
@@ -77,14 +77,14 @@ The migration adds to `admissions`:
   UUIDv7, made by the app.
 - `invited_by_member_id bigint`, a foreign key to `household_members`, indexed. Set while a join is
   unused, cleared when it is used.
-- `admissions_join_shape_check`. Unused: `household_id`, `public_id` and `invited_by_member_id` are
+- `admissions_join_shape_check`, **in a second migration (PR 1b)**. Unused: `household_id`, `public_id` and `invited_by_member_id` are
   all set or all NULL. Used: `invited_by_member_id` is NULL.
 - `uq_admissions_live_join`, unique on `(household_id, email)` where unused and `household_id` is
   set.
 
 `public_id` stays after use, so **a used row with a public id was a join**. A replay reads that to
 answer `joined: true`, and no kind column is needed. Production should hold no unused join row, and
-the CHECK's scan fails if it does, so that count is a merge gate (PR 1).
+the CHECK's scan fails if it does, so that count is a merge gate (PR 1b).
 
 **Why the sender is kept** (decision 3). The invited adult is asked to join only if they know who
 invited them, and most groups are called "Home", setup's default. Without the sender the screen asks
@@ -477,7 +477,7 @@ with a live invite to `/p`.
 to two or three lines. A bordered invite row leaves 294px, and its one button fits on its own line.
 Every target is at least 44px tall.
 
-## The seven PRs
+## The eight PRs
 
 Each is strict. Lens lists follow "Review by risk"; the screens' three-lens UX panel ran on this
 plan.
@@ -505,16 +505,15 @@ The operator allowlist stays in the Admit screen's PR 2, which then uses this ch
 | `packages/db/scripts/mutations/`                                                                             | EDIT   | One patch per constraint; the patches whose context moved are cut again and still go red                                                                                                               |
 | `docs/privacy/data-inventory.md`, `docs/architecture.md`                                                     | EDIT   | The two columns; the ERD                                                                                                                                                                               |
 
-**Merge gate.** On the day, on production and on preview, the count of unused rows with a
-`household_id` is 0. Unlike 0037's, this CHECK reads a column that already exists, so its scan can
-fail: the `squawk-ignore` reason cites that dated count and the table's size, not "every value is
-NULL". The indexes and the foreign key cite the size; the key's column is new and empty. No
-`NOT VALID` split is needed at this size. **If it fails** (`23514`), the whole file rolls back and
-every later migration waits behind it: `admit --remove <address>` for the row, then run the
-migration workflow again.
+**The CHECK is not here (2026-12-31).** Since #1363, CI runs the proofs of the code in production on each
+new migration, and older fixtures insert an unused join with no public id, which the CHECK refuses. So
+this PR brings the columns, the keys and the new fixtures, and PR 1b the CHECK. The indexes and the
+foreign key cite the table's size in their Squawk reasons; the key's column is new and empty.
+`packages/db/scripts/last-deploy/` names the new key: the code before this PR deletes members before
+admissions, and no row fills the key until PR 3.
 
 **Deploy window.** The code live during the migration keeps working: setup and the admit correction
-write only rows the CHECK accepts, name their columns, and never select every column. A new scan
+write no invite, name their columns, and never select every column. A new scan
 test pins that for `admissions`. Nobody runs `admit` between the merge and a green `migrate.yml`,
 because the new checkout names columns the database does not have yet (`42703`); `admit --remove`
 still works. If the Admit screen's PR 3 is on `main` first, that covers the screen too. **PR 2 merges only
@@ -526,9 +525,27 @@ holds for this PR; the admit core it waited for is on `main` (#1295). Beyond the
 `joinAdmissionValues` (`verify/test-database.ts`) is the one helper that makes a valid invite for every fixture;
 `src/admit/core.test.ts` uses it too; the scan test is
 `apps/web/test/admissions-name-their-columns.test.ts`; `runbooks.md` and the erasure guide carry the new
-delete order; patches `1230`–`1237` prove the constraints and the order, and `794` and `935` were cut again. The
+delete order; patches `1233`–`1237` prove the keys and the order, and `794` was cut again. The
 live-invite key's `WHERE` is not proved by a patch: a create has no household and a used row no
 address, so neither can collide under a key without it. It states the rule and keeps the index small.
+
+### PR 1b — `db`: the CHECK on an invite's shape
+
+| Path                                              | Change | What & why                                                                                             |
+| ------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------ |
+| `packages/db/src/schema.ts` + generated migration | EDIT   | `admissions_join_shape_check` (J1), with its timeouts and Squawk reason                                |
+| `packages/db/scripts/verify/schema.ts`            | EDIT   | Each of the six mixes on an unused row, and a used row that names a sender, is refused by the CHECK    |
+| `packages/db/scripts/mutations/`                  | EDIT   | `1230`–`1232`, one per half of the CHECK; `935` is cut again, since its row would trip the CHECK first |
+
+**Merge gates.** (1) PR 1's migration is applied, and production serves PR 1's code. (2) On the day, on
+production and on preview, the count of unused rows with a `household_id` is 0. The CHECK reads a column
+that already exists, so its scan can fail: the `squawk-ignore` reason cites that dated count and the
+table's size. No `NOT VALID` split is needed at this size. **If it fails** (`23514`), the file rolls back
+and every later migration waits behind it: `admit --remove <address>` for the row, then run the
+migration workflow again.
+
+**It is on `main` and applied before PR 3 merges.** PR 3 is the first code that writes an invite, so until
+then no row can break the rule. PR 2 does not wait for it.
 
 ### PR 2 — `feat(db)`: joining and declining, with no screen
 
@@ -559,6 +576,8 @@ address, so neither can collide under a key without it. It states the rule and k
   sender and a deleted group together (`1244`); each has its own proof.
 
 ### PR 3 — `feat(db)`: sending and cancelling, with no screen
+
+**Merges only after a green `migrate.yml` run that contains PR 1b's CHECK.**
 
 | Path                                                                                | Change | What & why                                                                                                                                                                                      |
 | ----------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -78,6 +78,7 @@ const programHtml = (program: ProgramView) => {
  * - `movedAway`: the old day's "moved to" line (chunk 3a L1-3, spec P4).
  * - `workouts[].moved`: the new day's "Moved here from", and the Move day slot's `firstDueDay`
  *   (chunk 3a L1-3, spec P4; crossing 1).
+ *   Both moves' `reason` is shown beside the line (chunk 2w 2w6).
  * - `extras`: the day's Extras section, each extra's card (chunk 3a L1-4, spec L11).
  * - `rows[].logged.origins`: a logged set's reps copied from another set read "as set n" or
  *   "copied" (chunk 3a L1-2, spec L4). Only the reps' origin; the quantities' stay unread below.
@@ -93,7 +94,7 @@ const DAY_SCREEN_READS = [
  * Below a read key, what the screen still does not read: stripped and asserted absent like any G1
  * path (an exemption by prefix would otherwise excuse it too). `unticked.origins` is read only by
  * a ✓ (L1-2: a reps sent as held keeps a held copy's set), so no first render reads it; a logged
- * row's quantity origins are not shown; the moves' `reason` for the shared reason labels; an away move's `fromDay` and `firstDueDay`, and
+ * row's quantity origins are not shown; an away move's `fromDay` and `firstDueDay`, and
  * a moved-in one's `toDay`, are not shown at all. The moves' `canMoveBack` is read only after a
  * move, by the line's Move back (L1-3b, `components/day/move-back-line.test.tsx`), so no first
  * render reads it and it stays stripped here. An extra's `itemPublicId` is not shown (its card names
@@ -104,10 +105,8 @@ const DAY_UNREAD_BELOW = [
   'workouts[].items[].rows[].logged.origins.quantities',
   'movedAway[].fromDay',
   'movedAway[].firstDueDay',
-  'movedAway[].reason',
   'movedAway[].canMoveBack',
   'workouts[].moved.toDay',
-  'workouts[].moved.reason',
   'workouts[].moved.canMoveBack',
   'extras[].itemPublicId',
 ];

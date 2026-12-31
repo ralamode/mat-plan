@@ -1,6 +1,6 @@
 'use client';
 
-import { isoDayDiff, type DayActions, type DayPlan } from '@mat-plan/shared';
+import { isoDayDiff, MOVE_REASON_LABELS, type DayActions, type DayPlan } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
 import {
   useCallback,
@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Ref,
 } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
@@ -56,10 +57,19 @@ export type DayScreenProps = {
   actions: DayActions;
   /**
    * **The card's Move day control** (Beta 1 crossing 1; chunk 3a L1-3): one element, which each
-   * card that can move renders inside `WorkoutOccurrenceContext` (`./workout-occurrence`). Omitted
-   * until `moveWorkout`'s integration PR hands lane P's sheet in; then no card shows the line.
+   * card that can move renders inside `WorkoutOccurrenceContext` (`./workout-occurrence`). The day
+   * page hands it in (`app/p/[profileId]/move-day-control.tsx`); omitted, no card shows the line.
    */
   moveControl?: ReactNode;
+  /** Today's page only: the way to a workout missed on an earlier day, above the first card. */
+  missedControl?: ReactNode;
+  /** The section's heading, where focus goes when the control a sheet opened from has left. */
+  headingRef?: Ref<HTMLHeadingElement>;
+  /**
+   * Whether a workout's card offers `moveControl` at all. The page says no for one that is already on
+   * every other day it could move to (due every day), whose sheet would list no choice. Omitted, all do.
+   */
+  offersMove?: (workoutPublicId: string) => boolean;
   /**
    * **Reads what "Add an extra"'s picker lists** (Beta 1 crossing 3; BETA1-G1 2w8): the household's
    * movements, as the program builder's picker lists them, on the first tap of Add. A read and not
@@ -141,6 +151,9 @@ function DayBody({
   plan,
   actions,
   moveControl,
+  missedControl,
+  headingRef,
+  offersMove,
   loadItems,
   howTo,
   copiesReps = false,
@@ -264,7 +277,7 @@ function DayBody({
 
   // P2: the line after a move from a card, with Move back (L1-3b). Its writes are the day's.
   const { announce, reload, actions: dayActions } = day;
-  const move = useMoveToast({ plan, actions: dayActions, readOnly, announce, reload });
+  const move = useMoveToast({ plan, actions: dayActions, announce, reload });
 
   const many = plan.programs.length > 1;
   const rest = restNotice(plan);
@@ -283,7 +296,7 @@ function DayBody({
     <DayContext value={day}>
       <DayMoveContext value={move.context}>
         <section aria-labelledby={headingId} className="flex flex-col gap-4">
-          <h2 id={headingId} className="sr-only">
+          <h2 id={headingId} ref={headingRef} tabIndex={-1} className="sr-only">
             {DAY_COPY.heading}
           </h2>
           {closed ? (
@@ -305,6 +318,7 @@ function DayBody({
           ) : null}
           {/* The notice box, as the all-rest line: it is then the only thing in the section. */}
           {nothingLogged ? <p className={NOTICE_CLASS}>{nothingLogged}</p> : null}
+          {missedControl}
           {plan.workouts.map((workout, index) => {
             const key = workoutKeyOf(workout, index);
             // Numbers, not an object, so the memoised card re-renders only when they change.
@@ -325,11 +339,18 @@ function DayBody({
                 busy={busyIn(key)}
                 stored={storedIn(key)}
                 firstDueDay={workout.moved?.firstDueDay ?? plan.day}
-                moveControl={moveControl}
+                moveControl={
+                  !offersMove || (workout.workoutPublicId && offersMove(workout.workoutPublicId))
+                    ? moveControl
+                    : undefined
+                }
                 staysText={staysText}
                 movedHere={
                   workout.moved
-                    ? DAY_COPY.movedHere(dayOnPage(workout.moved.firstDueDay, plan))
+                    ? DAY_COPY.movedHere(
+                        dayOnPage(workout.moved.firstDueDay, plan),
+                        workout.moved.reason && MOVE_REASON_LABELS[workout.moved.reason],
+                      )
                     : null
                 }
               />

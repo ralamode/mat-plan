@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/progress/movement-history.ts b/packages/db/src/queries/progress/movement-history.ts
+--- a/packages/db/src/queries/progress/movement-history.ts
++++ b/packages/db/src/queries/progress/movement-history.ts
+@@ -58,7 +58,7 @@ export async function movementHistory(
+     .innerJoin(m, eq(m.publicId, args.itemPublicId))
+     .where(
+       and(
+-        isLiveProfile(args.profilePublicId, args.scope),
++        eq(p.publicId, args.profilePublicId),
+         movementIsReadableBy(args.scope),
+         // Hidden ones count: "you deleted them all" is not "never logged". One only ever skipped does not.
+         // ⚠️ Not `exists`: Postgres answers that by reading every group's entries. Newest first

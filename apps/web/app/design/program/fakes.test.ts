@@ -2992,11 +2992,33 @@ describe('the fake DayActions: extras (K9)', () => {
     }
     expect(
       await fake.actions.addExtra(add(fake.plan(), { itemPublicId: vest, sets: 1, amount: 2 })),
-    ).toMatchObject({ ok: true, sets: 1, amount: 2, unit: 'lb' });
+      // Its prescription is in lb; an extra of a count is a count.
+    ).toMatchObject({ ok: true, sets: 1, amount: 2, unit: 'count' });
     const neck = fixtureIds.item('neck');
     expect(
       await fake.actions.addExtra(add(fake.plan(), { itemPublicId: neck, sets: 3, amount: 30 })),
     ).toMatchObject({ ok: true, sets: 3, amount: 30, unit: 'sec' });
+  });
+
+  it('a distance is stored in the unit sent, never the item’s own, and is refused without one', async () => {
+    const fake = g1Day('extras-after-remove');
+    // Prescribed in yards in this world.
+    const sprint = (over: object) =>
+      fake.actions.addExtra(
+        add(fake.plan(), {
+          itemPublicId: fixtureIds.item('sprint'),
+          sets: 1,
+          amount: 150,
+          ...over,
+        }),
+      );
+    const refused = { ok: false, reason: ROW_REFUSAL.bad_value };
+    expect(await sprint({})).toEqual(refused);
+    expect(await sprint({ unit: 'mi' })).toEqual(refused);
+    expect(await fake.actions.addExtra(add(fake.plan(), { unit: 'm' }))).toEqual(refused);
+    expect(fake.plan().extras).toHaveLength(1);
+    expect(await sprint({ unit: 'm' })).toMatchObject({ ok: true, amount: 150, unit: 'm' });
+    expect(fake.plan().extras!.at(-1)).toMatchObject({ name: 'Sprints', unit: 'm' });
   });
 
   it('an athlete on no program that day is not_scheduled; on one, the same add succeeds (control)', async () => {
@@ -4049,6 +4071,24 @@ describe('the fake DayActions: un-ticked sets, replays and origins (P78–P81)',
     );
     expect(await actions.logRow(write)).toEqual(ROW_RESULTS.replayed);
     parses(plan());
+  });
+
+  it('`ROW_RESULTS.staleChange`: 1101 at 30, changed to 35 elsewhere, then to 45 from a screen showing 30', async () => {
+    const start = PENDING_DAY_PLAN_FIXTURES['unticked-set'];
+    const { actions, plan } = g1Day('unticked-set');
+    const at30 = { quantities: [sec(30)] };
+    const { entryPublicId } = succeeded(await actions.logRow(tickSet(start, NECK, 1, at30)));
+    const { profilePublicId } = start;
+    const change = (n: number) => ({
+      profilePublicId,
+      entryPublicId,
+      values: { quantities: [sec(n)] },
+      seenValues: at30,
+    });
+    succeeded(await actions.amendRow(change(35)));
+    const before = structuredClone(plan());
+    expect(await actions.amendRow(change(45))).toEqual(ROW_RESULTS.staleChange);
+    expect(plan()).toEqual(before);
   });
 
   it('P81 `origins-and-marked-weight`: a ✓ derives typed and prescribed; an amend of one field leaves the other origins and the mark', async () => {

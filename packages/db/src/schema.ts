@@ -284,8 +284,6 @@ export const ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX = 'uq_admissions_used_client_
 export const ADMISSION_PUBLIC_ID_UNIQUE_INDEX = 'uq_admissions_public_id';
 /** At most one unused join admission per household and email (Beta 1 join plan, J1). */
 export const ADMISSION_LIVE_JOIN_UNIQUE_INDEX = 'uq_admissions_live_join';
-/** An unused join names its household, public id and sender together; a used row names no sender. */
-export const ADMISSION_JOIN_SHAPE_CHECK = 'admissions_join_shape_check';
 
 /**
  * Beta 1 G1 chunk 1 (d) — who may set up a household, or join one (spec K13, § Delta 4). **Ships
@@ -294,8 +292,9 @@ export const ADMISSION_JOIN_SHAPE_CHECK = 'admissions_join_shape_check';
  *
  * **Two kinds, told apart by state, with no kind column.** A _create_ admission is unused with
  * `household_id` NULL: its email may set up a new household. A _join_ admission, an invite, is issued
- * with `household_id`, `public_id` and `invited_by_member_id` all set (`admissions_join_shape_check`;
- * `docs/plans/beta1-join.md` J1). **Nothing makes a join yet:** that plan's PR 3 does.
+ * with `household_id`, `public_id` and `invited_by_member_id` all set
+ * (`docs/plans/beta1-join.md` J1). **Nothing makes a join yet:** that plan's PR 3 does. ⏳ **No CHECK holds
+ * the three together until that plan's PR 1b, which is applied before PR 3 merges.**
  *
  * **`public_id` is what a screen sends** to cancel, join or decline an invite; a create has none. It
  * stays after use, so a used row with a public id was a join: that is how a replay tells them apart.
@@ -365,11 +364,6 @@ export const admissions = pgTable(
     check(
       'admissions_used_before_expiry_check',
       sql`${t.usedAt} IS NULL OR ${t.usedAt} <= ${t.expiresAt}`,
-    ),
-    // Every arm is an IS NULL test, so the CHECK is never NULL (which would pass).
-    check(
-      ADMISSION_JOIN_SHAPE_CHECK,
-      sql`(${t.usedAt} IS NOT NULL AND ${t.invitedByMemberId} IS NULL) OR (${t.usedAt} IS NULL AND (${t.householdId} IS NULL) = (${t.publicId} IS NULL) AND (${t.householdId} IS NULL) = (${t.invitedByMemberId} IS NULL))`,
     ),
     // An expired, unused admission still holds the key, deliberately: the correction's fresh-admission
     // flag replaces it in one transaction (K13), and a partial index cannot name now().
@@ -2037,16 +2031,18 @@ export const WORKOUT_MOVES_CHANGE_ID_UNIQUE_INDEX = 'uq_workout_moves_change_id'
  * back), so the table has no `deleted_at`.
  *
  * - `change_id` is the move's `clientId` (UUIDv7), unique and NOT partial, like every new client id.
- * - `moved_by` is the member who moved it, from the session, never the body: the first record of who
- *   did what. `ON DELETE SET NULL` fires only on a hard delete: removing a member hides the row, so
- *   their moves keep naming them until the household's erasure deletes them first. Erasing a
- *   household is refused first by pre-flight (j) while another household's move names one of its
- *   members (`NON_ABORTING_EDGES`).
+ * - `moved_by` would name the member who moved it. **No writer fills it**: `moveWorkout` leaves it
+ *   NULL (Beta 1 G1 chunk 2w 2w6; the maintainer, 2026-12-28: nothing shows or reads it). A writer
+ *   that fills it owes the data inventory and the notice first, and takes it from the session, never
+ *   the body. `ON DELETE SET NULL` fires only on a hard delete; erasing a household is refused first
+ *   by pre-flight (j) while another household's move names one of its members
+ *   (`NON_ABORTING_EDGES`).
  * - No `household_id` (plan D3): the household is reached through `profile_id` and the assignment.
  * - ADR 0010 §5's last-write-wins does not apply: a move is a fact that is superseded or cleared, never
  *   overwritten by a later sync.
  *
- * No writer stores a row yet (chunk 2w). Not exported (a schedule fact, not a logged value; K6).
+ * `moveWorkout` (`writers/program/move-workout.ts`, chunk 2w) is the one writer; every schedule write
+ * runs the purge (`purge-schedule.ts`). Not exported (a schedule fact, not a logged value; K6).
  */
 export const workoutMoves = pgTable(
   'workout_moves',

@@ -1,11 +1,11 @@
 diff --git a/packages/db/src/queries/day/extras.ts b/packages/db/src/queries/day/extras.ts
 --- a/packages/db/src/queries/day/extras.ts
 +++ b/packages/db/src/queries/day/extras.ts
-@@ -31,7 +31,6 @@
-  */
+@@ -46,7 +46,6 @@ export function isExtraEntry() {
+ /** **An extra of this athlete on this day**, live or hidden. */
  export function extraOf(profileId: number, day: string) {
    return and(
 -    eq(schema.entries.profileId, profileId),
      eq(schema.entries.activityDate, day),
-     isNotNull(schema.entries.movementId),
-     isNull(schema.entries.sessionId),
+     isExtraEntry(),
+   );

@@ -43,6 +43,7 @@ import {
   movedText,
   moveLeadText,
   moveSheetTitle,
+  notHereToMoveText,
   notListedYetText,
   nothingToMoveText,
   onlyThisText,
@@ -51,11 +52,16 @@ import {
   staysOnText,
   tooOldText,
   whichLabel,
+  dueAgainText,
+  missedSheetTitle,
+  noMissedLeftText,
 } from '../move-copy';
 import {
   homeMarkKey,
   isHome,
   isMoved,
+  isDueAgain,
+  isLastDayToMove,
   NO_REFUSALS,
   occurrenceKey,
   stillOn,
@@ -78,7 +84,7 @@ export type MoveDaySheetProps = {
   today: string;
   /** The athlete's whole list, every program: a destination row counts the whole day. Absent: not known yet. */
   occurrences: readonly Occurrence[] | undefined;
-  /** One program's entries (program page), or one occurrence, fixed (the day card). */
+  /** One program's entries (program page), one occurrence, fixed (the day card), or what was missed. */
   from: MoveFrom;
   moveWorkout: (input: MoveWorkout) => Promise<MoveWorkoutResult>;
   /**
@@ -87,6 +93,8 @@ export type MoveDaySheetProps = {
    * Move back (`moveBackOffer`) and to word its own line (P2b).
    */
   onDone(done: SheetDone): void;
+  /** The sheet closed with nothing to say (Cancel, Escape), once focus is back. */
+  onCancelled?(): void;
 };
 
 /** A success that moved the workout: the request's occurrence, its name and the receipt's days. */
@@ -130,7 +138,7 @@ const TEXT_ROW_CLASS = `text-muted-foreground rounded-lg px-3 py-2 text-sm ${NAM
 /**
  * **Move day** (BETA1-G1 P2a; spec P2, P3; the prototype's `moveSheet`): move one of an athlete's
  * coming workouts to another day this week or next. One component, crossing 1's interface: the
- * program page opens it from an athlete's row with a program's `from`; the day card will open it
+ * program page opens it from an athlete's row with a program's `from`; the day card opens it
  * with one occurrence fixed. The rules are `./move-day-model`; the guide's invariants say which.
  *
  * - **It offers no choice the write is sure to refuse**: such an entry or day is text saying why
@@ -151,6 +159,7 @@ export function MoveDaySheet({
   from,
   moveWorkout,
   onDone,
+  onCancelled,
 }: MoveDaySheetProps) {
   const router = useRouter();
   const ids = useId();
@@ -206,16 +215,21 @@ export function MoveDaySheet({
     }
   }
 
-  const fixed = !('programPublicId' in from);
+  const fixed = 'workoutPublicId' in from;
+  const missed = 'missedOnPrograms' in from;
+  const needWhich = missed ? MOVE_SHEET_COPY.missedNeedWhich : MOVE_SHEET_COPY.needWhich;
   const entries = occurrences ? whichEntries(occurrences, from, today) : [];
   const movable = entries.flatMap((e) => (e.kind === 'movable' ? [e.occurrence] : []));
-  // With exactly one entry that can move, and none picked yet, it is picked already. A pick the
+  // Not once a re-read has emptied the list: there is nothing left to pick.
+  const showWhichError = whichError && movable.length > 0;
+  // With exactly one entry that can move, and none picked yet, it is picked already (never a missed
+  // one: which workout was missed is the person's to say). A pick the
   // rows no longer offer (the data changed under the open sheet) is dropped, never replaced by
   // another entry: that would send another workout under the same `clientId` and day.
   const picked =
     pickedKey !== null
       ? movable.find((o) => occurrenceKey(o) === pickedKey)
-      : movable.length === 1
+      : movable.length === 1 && !missed
         ? movable[0]
         : undefined;
   const rows = occurrences && picked ? targetRows(occurrences, picked, today, refused) : [];
@@ -254,6 +268,7 @@ export function MoveDaySheet({
           ? { kind: entry.kind, workout: entry.occurrence.name }
           : { kind: 'gone' },
         movable.length > 0,
+        needWhich,
       );
       setDroppedKey(pickedKey);
       setToDay(null);
@@ -309,9 +324,22 @@ export function MoveDaySheet({
     focusGroup(lost.group);
   });
 
-  const title = fixed
-    ? moveSheetTitle({ workout: entries[0]?.occurrence.name ?? '' })
-    : moveSheetTitle({ name: athlete.name });
+  const title =
+    'workoutPublicId' in from
+      ? moveSheetTitle({ workout: entries[0]?.occurrence.name ?? from.name ?? 'this workout' })
+      : missed
+        ? missedSheetTitle(athlete.name)
+        : moveSheetTitle({ name: athlete.name });
+
+  const dueAgain = (o: Occurrence) => isDueAgain(occurrences ?? [], o, today);
+  /** Under a missed entry: its program when there are several, then what helps to choose. */
+  const missedHints = (o: Occurrence) => [
+    'missedOnPrograms' in from && from.missedOnPrograms.length > 1 && o.programName !== o.name
+      ? o.programName
+      : null,
+    dueAgain(o) ? MOVE_SHEET_COPY.dueAgain : null,
+    isLastDayToMove(o, today) ? MOVE_SHEET_COPY.lastDay : null,
+  ];
 
   function pickWorkout(key: string) {
     setPickedKey(key);
@@ -343,7 +371,7 @@ export function MoveDaySheet({
     if (pending) return;
     if (!picked) {
       setWhichError(true);
-      setMessage(MOVE_SHEET_COPY.needWhich);
+      setMessage(needWhich);
       return focusField(firstRadio(whichRef.current));
     }
     if (!to) {
@@ -481,6 +509,7 @@ export function MoveDaySheet({
         const done = said.current;
         said.current = null;
         if (done) onDone(done);
+        else onCancelled?.();
       }}
       footer={
         showFooter ? (
@@ -523,6 +552,7 @@ export function MoveDaySheet({
             void move();
           }}
         >
+          {missed ? <p className="text-sm">{MOVE_SHEET_COPY.missedIntro}</p> : null}
           <p className="text-muted-foreground text-sm">{MOVE_SHEET_COPY.skip}</p>
 
           {fixed ? (
@@ -539,10 +569,12 @@ export function MoveDaySheet({
             <fieldset
               ref={whichRef}
               className="flex flex-col gap-2"
-              aria-invalid={whichError || undefined}
-              aria-describedby={whichError ? whichErrorId : undefined}
+              aria-invalid={showWhichError || undefined}
+              aria-describedby={showWhichError ? whichErrorId : undefined}
             >
-              <legend className="mb-2 text-sm font-medium">{MOVE_SHEET_COPY.which}</legend>
+              <legend className="mb-2 text-sm font-medium">
+                {missed ? MOVE_SHEET_COPY.missedWhich : MOVE_SHEET_COPY.which}
+              </legend>
               {lineIn('which')}
               {entries.map((e) => {
                 const o = e.occurrence;
@@ -559,7 +591,13 @@ export function MoveDaySheet({
                 // Named by its own words only: the wrapping label would add the hint to the name.
                 const labelId = `${hintId}-label`;
                 // One value drives the hint and its description, so neither shows without the other.
-                const hint = isMoved(o) ? movedFromText(o.firstDueDay, today) : null;
+                const hint =
+                  [
+                    ...(missed ? missedHints(o) : []),
+                    isMoved(o) ? movedFromText(o.firstDueDay, today) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || null;
                 return (
                   <label key={key} className={RADIO_ROW_CLASS}>
                     <input
@@ -585,19 +623,21 @@ export function MoveDaySheet({
               })}
               {!movable.length ? (
                 <p className={NAME_WRAP_CLASS}>
-                  {nothingToMoveText(athlete.name, entries.length > 0)}
+                  {missed
+                    ? noMissedLeftText(athlete.name)
+                    : nothingToMoveText(athlete.name, entries.length > 0)}
                 </p>
               ) : null}
-              {whichError ? (
+              {showWhichError ? (
                 <p id={whichErrorId} className="text-destructive text-sm">
-                  {MOVE_SHEET_COPY.needWhich}
+                  {needWhich}
                 </p>
               ) : null}
             </fieldset>
           )}
 
-          {fixed && !entries.length ? (
-            <p className={NAME_WRAP_CLASS}>{nothingToMoveText(athlete.name, false)}</p>
+          {'workoutPublicId' in from && !entries.length ? (
+            <p className={NAME_WRAP_CLASS}>{notHereToMoveText(from.name)}</p>
           ) : null}
 
           {picked ? (
@@ -607,6 +647,7 @@ export function MoveDaySheet({
                   ? alreadyMovedText(picked.name, picked.firstDueDay, picked.onDay, today)
                   : onlyThisText(picked.onDay, today, athlete.name, picked.name)}
               </p>
+              {missed && dueAgain(picked) ? <p>{dueAgainText(picked.name)}</p> : null}
               {isMoved(picked) && picked.reason ? <p>{earlierReasonText(picked.reason)}</p> : null}
             </div>
           ) : null}

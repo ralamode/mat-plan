@@ -1,0 +1,6 @@
+[
+  {
+    "key": "admissions_invited_by_member_id_household_members_id_fk",
+    "why": "The old erasure deletes household_members before admissions, and this key stops that delete only while an unused invite names one of those members. Nothing writes an invite, old code or new, until JOIN-1 PR 3, so every row holds NULL; the erasure in this PR deletes admissions first."
+  }
+]

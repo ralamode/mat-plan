@@ -194,6 +194,6 @@ export async function usableInvitesFor(
     )
     .where(isUsableJoinAdmission(verifiedPrimaryEmail))
     .orderBy(asc(schema.admissions.expiresAt), asc(schema.admissions.id));
-  // `admissions_join_shape_check`: an unused row with a household has a public id.
+  // An invite is made with its public id (J1); the database holds it to that from JOIN-1 PR 1b.
   return rows.map((row) => ({ ...row, publicId: row.publicId! }));
 }

@@ -1,8 +1,8 @@
 diff --git a/packages/db/migrations/0040_beta1_join_invites.sql b/packages/db/migrations/0040_beta1_join_invites.sql
-index 2d375ae..c90ea6c 100644
+index 90ae4f3..50c47d6 100644
 --- a/packages/db/migrations/0040_beta1_join_invites.sql
 +++ b/packages/db/migrations/0040_beta1_join_invites.sql
-@@ -45,7 +45,7 @@ ALTER TABLE "admissions" ADD CONSTRAINT "admissions_invited_by_member_id_househo
+@@ -50,7 +50,7 @@ ALTER TABLE "admissions" ADD CONSTRAINT "admissions_invited_by_member_id_househo
  -- A handful of rows, and ACCESS EXCLUSIVE is already held to the commit, so the build's own SHARE lock
  -- adds nothing. CONCURRENTLY cannot run inside drizzle's transaction. The same holds for the next two.
  -- squawk-ignore require-concurrent-index-creation

@@ -351,8 +351,8 @@ branch was already excluded for the adjacent reason — a rail pointing at the p
 ## 2h. Hide and restore — what "delete" does to a row (V1-9b B1-1)
 
 `deleted_at` is a tombstone, not a deletion: the row keeps its values, its `public_id`, its
-`created_at` and its `client_id`, and stays restorable until `PRIV-3`'s purge. The invariants and the
-full reader audit are in [delete-and-restore.md](./features/delete-and-restore.md); this is the shape.
+`created_at` and its `client_id`. It can be put back for 30 days (delete-and-restore.md invariant 8), and
+nothing erases it until the purge ships. The invariants and the full reader audit are in [delete-and-restore.md](./features/delete-and-restore.md); this is the shape.
 
 🔴 **Two things decide everything else here.** A hide event is `(profile, day, deleted_at)` carried
 as **fixed-format UTC text** — one transaction shares one clock, read after its first hide's lock,
@@ -398,15 +398,19 @@ sequenceDiagram
   P->>W: restore [ids] under token, keepInsteadOf?
   loop per item, in its own SAVEPOINT
     W->>DB: lock the item (FOR UPDATE), scoped
-    alt already live
+    alt not there, for this athlete and day
+      W-->>P: expired if the token is past day 30, else not_found
+    else already live
       W-->>P: ok (replay)
+    else its 30 days are over
+      W-->>P: expired — the holder is NEVER touched
     else hidden under a DIFFERENT token
       W-->>P: changed — the holder is NEVER touched
     else the day's weigh-in slot is held, no swap asked
       W-->>P: slot_taken + heldBy
     else swap
       W->>DB: hide the holder (owned · same slot · live)
-      W->>DB: restore the item (guarded by the token)
+      W->>DB: restore the item (guarded by the token and the 30 days)
       W-->>P: ok — or ROLLBACK TO SAVEPOINT
     end
   end
@@ -504,9 +508,8 @@ sequenceDiagram
   W->>DB: workout: templateBlockIn(scope) ∧ programBlockOfProfile
   W->>DB: prescription IN that workout + live quantities
   W->>DB: movement available to the household, FOR KEY SHARE (its name is copied)
-  W->>DB: scheduledOn(block, workout, weekday of the day)
-  W->>DB: on the program that day (onProgramOn) → else program_changed
-  W->>DB: due that day: a weekday row in effect (assignmentDueOn) → else not_scheduled
+  W->>DB: due that day (scheduleFacts, then workoutDueOn): its own weekday and not moved away, or moved here
+  Note over W: not due → not_scheduled, or program_changed when off the program that day
   opt reps left empty, past set 1
     W->>DB: the item's logged earlier sets that day (rowCopy picks the nearest)
   end
@@ -528,12 +531,31 @@ sequenceDiagram
 changed answers as the first call did. A refusal is thrown as `RowRefused` and caught at the
 transaction's edge, so a session the call created is never left behind. Un-tick and re-tick are the
 same profile and window steps, then `hideEntries` / `restoreHidden` (§2h) on a program row of that
-athlete and day only. Step 8, "on the program that day", is `isOnProgramThatDay`, on the same
-`onProgramOn` conjunct the day resolver reads (§2d), so the page and the ✓ agree. Step 8b, "due that
-day" (Beta 1 P1), is `isDueThatDay`: a weekday row in effect on the day, the predicate the resolver's
-`dueOnDay` reads. Every row write (✓, un-tick, re-tick, Change) takes the athlete's profile `FOR SHARE`
+athlete and day only. "Due that day" (Beta 1 P1, P2) is `isDueThatDay`: the contract's `workoutDueOn` over
+`scheduleFacts`, which the day resolver reads too (§2d), so the page and the ✓ agree. A set of a
+workout moved to the day saves; one on the day it left does not. Every row write (✓, un-tick, re-tick, Change) takes the athlete's profile `FOR SHARE`
 first, under `lock_timeout`, so it never interleaves with a schedule write for that athlete
 ([day-writers.md](./features/day-writers.md) invariant 38).
+
+**Change (`amendRow`) carries the numbers the screen showed,** so one from an out-of-date phone never
+replaces a newer number (day-writers.md invariant 23):
+
+```mermaid
+sequenceDiagram
+  participant P as Phone showing 30
+  participant W as amendRow
+  participant DB as Postgres (one transaction)
+  P->>W: values 32, seenValues 30
+  W->>DB: the entry, FOR UPDATE · then every refusal a Change has
+  W->>DB: the row as stored
+  alt stored is 30, or already 32
+    W->>DB: write 32, mark the entry amended
+    W-->>P: ok, 32
+  else stored is 35, from another phone
+    W-->>P: ok, applied false, 35 (nothing written)
+    Note over P: shows 35 and says it was not saved
+  end
+```
 
 ## 2d. Program read path — the day resolver, `resolveDayPlan` (FAM-1 12a)
 
@@ -590,9 +612,10 @@ fixtures with ids mapped exactly.
 
 ## 2j. The fold: where a moved workout is due (BETA1-G1)
 
-**Decided, not built.** The rule is [ADR 0007](./decisions/0007-scheduling-model.md) Amendment 6,
+**Built** (chunk 2w 2w6). The rule is [ADR 0007](./decisions/0007-scheduling-model.md) Amendment 6,
 point 3, and the two must agree. The `workout_moves` table exists since migration `0036` (BETA1-G1
-chunk 1 (c)) and its writers arrive with chunk 2w ([spec](./specs/beta-1-g1-first-invited-family.md#workout-occurrences-k14)).
+chunk 1 (c)); `moveWorkout` writes it, `scheduleFacts` reads it, and both pages, the move and the ✓
+judge it by one set of pure rules (`packages/shared/src/program/dueness.ts`, `schedule-rules.ts`) ([spec](./specs/beta-1-g1-first-invited-family.md#workout-occurrences-k14)).
 
 A workout occurrence is `(profile, assignment, workout, first_due_day)`, and **home** is that first
 due day. Each move of the occurrence is a row, and the rows are a chain. The fold reads the chain
@@ -609,7 +632,7 @@ stateDiagram-v2
     MovedActive --> Cleared: a move home
     Superseded --> Cleared: the same move home (the row had no marker yet)
     Cleared --> Home: the occurrence is due at home again
-    Cleared --> [*]: purged after 48 hours
+    Cleared --> [*]: purged at a later schedule write, 48 hours on
 ```
 
 **`Home` is the occurrence's state; the other three are a row's.**

@@ -9,7 +9,7 @@
 
 Every G2 slice reads the same shapes, rules and pictures. F0 writes them down once, so that the slices
 after it can run beside each other: three decision records, the write and read shapes with a named example
-of each, the 28 expected streak results, two guards that read both specs, and a prototype the maintainer
+of each, the 38 expected streak results, two guards that read both specs, and a prototype the maintainer
 says yes to before anything in G2 is built. Nothing a person using the app sees changes in F0.
 
 ## Where this sits
@@ -25,7 +25,7 @@ says yes to before anything in G2 is built. Nothing a person using the app sees 
 
 1. Each action and read in the spec's § Writes and § Reads, as Delta 1 corrects them, has a zod schema, a
    registered example and at least one named fixture. A read with an owner's and a member's form has two.
-2. The 28 vectors are JSON, each with both policies, and were approved by someone who builds none of
+2. The 38 vectors are JSON, each with both policies, and were approved by someone who builds none of
    `judgeDay`.
 3. ADR 0007 Amendment 7 and ADR 0008 Amendment 3 are signed by the maintainer. ADR 0010 has its Delta.
 4. Both lane guards read both specs, and each fails on a planted crossing between them.
@@ -77,7 +77,7 @@ spec. **No row is a conflict, and none needs a column now.** PR 1 runs
 | 2   | Prototype: Today, the picker, the zone question | `docs/prototypes/beta-1/g2/`                                                                                                                                 | UX panel, then the maintainer's yes                 | ~900  |
 | 3   | Lane guards read both specs                     | `check-feature-guides.mjs`, its self-test, `lane-imports.test.ts`                                                                                            | The maintainer (a verifier path)                    | ~150  |
 | 4   | Shapes: the streak and the training day         | The registry's hole closed first; § Shape group 1                                                                                                            | 1, 11; the privacy lens                             | ~450  |
-| 5   | The 28 vectors                                  | JSON, and the test that holds its form                                                                                                                       | 4; an approver who is not a builder                 | ~350  |
+| 5   | The 38 vectors                                  | JSON, and the test that holds its form                                                                                                                       | 4; an approver who is not a builder                 | ~350  |
 | 6   | ADR 0008 Amendment 3                            | Corrections and deletes at any age; restore for 30 days, then purge; who deleted it                                                                          | The maintainer's signature; the privacy lens        | ~120  |
 | 7   | ADR 0010 Delta, and `RETIRE-1`'s plan amended   | § ADR 0010; Restore brings back the program only                                                                                                             | 1                                                   | ~150  |
 | 8   | Shapes: History, Last time and Progress         | § Shape group 2                                                                                                                                              | 4, 6; the privacy lens                              | ~400  |
@@ -143,13 +143,13 @@ own package subpath and stays out of the barrel.** If that takes PR 4 past about
 answers it, with the edits to `use-row.ts` and `log-row.ts` that needs.
 
 **One helper for results.** `resultOf(success, words, carries)` builds a result schema from its success, its
-refusal words and what each word carries, so the five data-carrying words are written one way. It starts
+refusal words and what each word carries, so the six data-carrying words are written one way. It starts
 in PR 4 with `settled` and `overlaps`.
 
 | Group | Module (`packages/shared/src/`)                          | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ----- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1     | `streak/shapes.ts`, `streak/facts.ts`                    | `DayFacts`, outcome, finality and the ten `because` words, one per line of the verdict table; `streakFor`, `streakCalendar`, `streakSettings`; `setTrainingZone`, `setStreakPolicy`, `setHideCounters`; the three excusal writes and `excusalsOf`; `not_owner`, `confirm_again`, the list of owner actions and the list that needs a recent sign-in; `dayFinal` on the row, extra, practice and clear-day results                                                                                                                          |
-| 2     | `history-shapes.ts`, `progress-shapes.ts`                | `historyPage`, `lastTime`, `movementHistory`, `bests`, `weightSeries`, `deletedRecords`; `addForgottenSets`, `logUnplannedSet`, `logActivity`, `amendUnplannedSet`, `amendActivity`; the day read's keys for these (Delta 1, item 14); the item note; hide and restore widened                                                                                                                                                                                                                                                             |
+| 2     | `history/`, `progress/`                                  | `historyPage`, `lastTime`, `movementHistory`, `bests`, `weightSeries`, `deletedRecords`; `addForgottenSets`, `logUnplannedSet`, `logActivity`, `amendUnplannedSet`, `amendActivity`; the day read's keys for these (Delta 1, item 14); the item note; hide and restore widened                                                                                                                                                                                                                                                             |
 | 3     | `program/library-writes.ts`, `program/library-shapes.ts` | `programLibrary`; copy, copy-and-switch, archive and restore; rotation, its slots and the starting slot; switching to turns and back, its preview, the day it starts for each athlete and what it refuses; `editVersion` and `saveClientId`; counting and optional; targets; replacement; movement archive and withdrawal; the day read's replaced, optional and withdrawn marks; `cancelReplacement`. **Put on and an athlete's restore, with `check_weights`, are already on `main` by then** (G1b's R20 (a)), and are not defined again |
 | 4     | `group-shapes.ts`                                        | `GROUP_REFUSALS`, with `last_owner`; roles, removal and leaving; `groupPeople`; `confirm_again` on athlete archive and restore, added to R20 (a)'s restore answer, which is the page's `ActionState` and not a result union; audit event names and their typed columns; asking for an export                                                                                                                                                                                                                                               |
 
@@ -182,7 +182,7 @@ in PR 4 with `settled` and `overlaps`.
 
 `packages/shared/src/streak/vectors.json`: per row its number, the situation, the facts, and for each policy
 the outcome, the `because` word, and `soFar` when pending. Its test parses every row with `DayFacts`, pins
-the count at 28, and checks that every `because` word is reached at least once. It runs no evaluator.
+the count at 38, and checks that every `because` word is reached at least once. It runs no evaluator.
 
 **Who approves:** the session that builds `judgeDay` neither writes nor approves them. The contract owner
 reads each row against the spec's two tables and records it on the PR. S1's evaluator then has to match, and
@@ -227,7 +227,7 @@ the web's word for § 6's `forbidden`, with `confirm_again` beside it.
 | No fixture holds a login id                                                    | The value scan                                                                          | a string shaped like one is planted                                                                                    |
 | No read or result returns a save's id                                          | The same walk, for `saveClientId` and `sessionClientId`                                 | either is added to `stale`'s draft                                                                                     |
 | Every fixture parses, and older ones are unchanged                             | `fixtures.test.ts`, `fixtures.snapshot.test.ts`                                         | a digest moves                                                                                                         |
-| The vectors are whole                                                          | The form test: 28, both policies, every `because`                                       | a row or a policy is dropped                                                                                           |
+| The vectors are whole                                                          | The form test: 38, both policies, every `because`                                       | a row or a policy is dropped                                                                                           |
 | The guards read both specs                                                     | `check-feature-guides.test.sh`; `lane-imports.test.ts`'s controls                       | a path in lane L is planted in lane H; the lane count is not five; an empty lane is not named, or a named one has code |
 
 Two connections, `db:verify` and end-to-end tests are owed by the slices: F0 has no writer, table or

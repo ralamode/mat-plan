@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/queries/progress/logged-records.ts b/packages/db/src/queries/progress/logged-records.ts
+--- a/packages/db/src/queries/progress/logged-records.ts
++++ b/packages/db/src/queries/progress/logged-records.ts
+@@ -42,7 +42,6 @@
+     eq(schema.entries.status, ENTRY_STATUS.done),
+     isNotNull(schema.entries.valueNum),
+     isNull(schema.entries.valueText),
+-    isNull(schema.entries.deletedAt),
+   );
+ }
+ 

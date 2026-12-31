@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/queries/records-kept.ts b/packages/db/src/queries/records-kept.ts
+index 03bceb1be..83b388e18 100644
+--- a/packages/db/src/queries/records-kept.ts
++++ b/packages/db/src/queries/records-kept.ts
+@@ -20,5 +20,5 @@ export function keptDaysOverSql(
+ ): SQL<boolean | null> {
+   return sql<
+     boolean | null
+-  >`((${deletedAt}) < ((((${now}) at time zone 'UTC')::date - ${RECORDS_KEPT_DAYS}::int)::timestamp at time zone 'UTC'))`;
++  >`((${deletedAt}) < ((((${now}) at time zone 'UTC')::date - ${RECORDS_KEPT_DAYS}::int)::timestamptz))`;
+ }

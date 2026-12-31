@@ -171,10 +171,10 @@ It crosses groups with nobody signed in. The spec gave S2 the scheduler's scope,
 
 - **It is a named job, not a scoped read.** It has an entry with its reason in the list of unscoped functions, and an import pin: only the route and the command may call it.
 - **It doesn't call `bringUpToDate`,** a named exemption with its own proof (decision 5). It erases only records already deleted, and the one live thing it hides is a workout with no live record. A verdict reads only live sets, so nothing it does can change one. A `db:verify` case judges the same days before and after, **with an emptied live workout on a day due and not yet settled, a day whose date has come, whose verdict isn't stored and whose every record is purged,** and one on an open day. Then a job with nobody signed in never copies a target or settles a day, which keeps "no nightly job" true. The spec allows it (Delta 3, item 10), and ST17 holds it to that proof.
-- **What it may write is a list in the code:** hide an emptied workout; delete entries, sets, quantities, supersets and sessions.
+- **What it may write is a list in the code:** hide an emptied workout; delete entries, sets, quantities, supersets and sessions, and from S5 a deleted session's notes and removed-note marks with it.
 - S1's scanner reads `src/purge/**` too, either way.
 
-**A deleted note cannot be written again by a late copy of its save,** which the amendment leaves to this plan. S5's save names the version it saw, so a late change to a removed note answers `stale`. A note on a deleted session answers `not_started`, and on a purged one `not_found`. **The limit S5 already records stays:** a first save whose answer was lost, sent again by hand after someone removed the note, stores it again.
+**A deleted note cannot be written again by a late copy of its save,** which the amendment leaves to this plan. S5's save names the version it saw, so a late change to a removed note answers `stale`. A note on a deleted session answers `not_started`, and on a purged one `not_found`. **A first save is covered too** (the spec's Delta 4, item 5): removing a note keeps the id of the save that made it as a mark, so a first save whose answer was lost, sent again after someone removed the note, answers `stale` and is never written again. The mark goes with its session, so the purge erases it with the session.
 
 ### Who runs it, and who hears when it fails
 
@@ -250,7 +250,7 @@ In this order, and each is checked before the next:
 | GR4, GR10  | A membership ended between the request and the write, for today's un-tick, delete and restore as well as an old day's; a planted `deleted_by` after each erasure                                                                                                                                                                                                                                                |
 | CD5        | The last deploy's writers **and proofs** against R1 and R10. Also the last deploy's ✓, re-tick and restore against what the new one leaves: a hidden session, and a hidden record with `deleted_by`                                                                                                                                                                                                             |
 
-**CD5 has nothing to run it yet.** No job runs one deploy's proofs against the next one's schema. It becomes a CI PR of its own, before S1's first migration merges, and R1 waits for it.
+**[CD5's run](./beta1-g2-cd5-last-deploy-run.md)** runs the last deploy's proofs on R1 and R10 in CI. R1's file names its two `deleted_by` links, each with what the old erasure does when it meets one. The proof that pins them `NOT VALID` uses `assertNotYetValidated`, and R10's file names it. The rows only the new deploy writes stay this plan's own tests.
 
 **Mutations, each of which must go red:** the second test in the purge's `DELETE`; the end of day 30, in the purge and in the restore; `AT TIME ZONE 'UTC'`; the purge's switch; the athlete's lock on a hide; the lookup of a deleted session; `bringUpToDate` in `openOldDay`; the membership check in today's hide; `deleted_by` in the session's hide; the clear in `UNHIDE`; the archived check, on a delete and on a change; one planted link the purge doesn't know.
 
