@@ -146,7 +146,7 @@ Unique on `(session_id, item_key)`, which also covers `session_id`.
   - **The version is the one shown when the field, or Remove's question, opened.** Every ✓ refreshes the page, so a newer note can arrive while someone types. It does not move the version: only showing that note and asking does.
   - **The stored version differs, or the note a save saw is gone:** nothing is written and the answer is `stale`. It carries no words, so LT6 holds as written. The action refreshes the page in the same response, as an `ok` does, and the note that is there now arrives through the day read, which never returns a hidden one.
   - **The screen keeps what was typed,** shows the newer note, and offers to replace it or keep it. Replacing is a new save that sends the version just shown, so a third person's change asks again. If the note was removed meanwhile, it says so and offers to save anyway. The item stays listed while its field is open; where a new note can't be made, the words stay there to copy.
-  - **Remove asks again in the same way.** Its `stale` always means the note still exists. If the page then has none, its workout's entries were deleted, and the screen says the note is hidden with them and comes back with them.
+  - **Remove asks again in the same way.** Its `stale` always means the note still exists. If the page then has none, its workout's entries were deleted, and the screen says the note is hidden with them, comes back if anything in that workout is logged again, and is erased after 30 days if nothing is.
   - **Each write takes `clock_timestamp()` once** for `updated_at`, so two saves never share a version. No column is added.
 - **The order:** a lock timeout; the athlete `FOR SHARE`; the movement `FOR KEY SHARE`; the session `FOR NO KEY UPDATE`; **then a repeat; then, for a save, the live-record check; then the version.** A stronger lock on the session would hold up every ✓ in it.
 - **A repeat** is the last save's id with the same words: `ok`, and nothing is written, even if the workout has been un-ticked since. The same id with other words is a new save. Trying again with unchanged words keeps the id, so nobody is shown their own words as someone else's.
@@ -187,7 +187,7 @@ Unique on `(session_id, item_key)`, which also covers `session_id`.
 - **A typed movement removed on request:** a note on it refuses the removal, as a log does. That needs more than `ITEM_EDGES`: the item pre-flight's count, the census of who refers to a movement (`queries/movement-ownership.ts`) and the household pre-flight built on it all learn to count notes. Otherwise the removal stops on a raw database error.
 - **The restore tool** (`packages/db/scripts/restore/plan.ts`) must name every graph table. It puts notes and their marks back with their sessions: it exists to undo an erasure made in error.
 - **Both by-hand procedures** (a typed item removed, a name replaced) count notes in live and in hidden sessions apart, and say whose. The group edits or removes a live one in the app, and the dry run is repeated. A hidden one waits for the purge, or takes the next bullet's way.
-- **A note in a deleted workout** can be erased sooner: restore or log anything in that workout, press Remove, then delete again. The clear and delete dialogs say that notes come back.
+- **A note in a deleted workout** can be erased sooner: restore or log anything in that workout, press Remove, then delete again. The clear and delete dialogs say the whole rule: notes come back, or are erased after 30 days (LT7).
 - **A program or a workout removed:** the note stays, on the removed item, and keeps the prescription's id.
 - **Restoring the whole database** brings back notes removed since the copy, and nothing recorded which. The runbook's restore section gains a step: tell each group.
 - **Moving an athlete to another household:** the note follows its session, and is one more row pointing at the old household's typed movements. `ID-1` owns that question.
@@ -209,7 +209,7 @@ Unique on `(session_id, item_key)`, which also covers `session_id`.
 
 **In "How long we keep it", a new row:**
 
-> | A note on an exercise | Until someone removes it, or the athlete or the group is deleted. Removing it deletes it from the database at once, and the app cannot bring it back. A database backup can still hold it for up to 7 days. If we ever had to restore the whole database from one, a note removed since would come back, and we would tell you. An export or full copy made earlier still has it. If everything logged in that workout is deleted, its notes are hidden with it, and nobody can read or remove them. They come back if anything in that workout is restored or logged again; to erase one sooner, do that, remove the note, and delete the workout again. If nothing in it is, they are erased after 30 days. |
+> | A note on an exercise | Until someone removes it, or the athlete or the group is deleted. Removing it deletes it from the database at once, and the app cannot bring it back. A database backup can still hold it for up to 7 days. If we ever had to restore the whole database from one, a note removed since would come back, and we would tell you. An export or full copy made earlier still has it. If everything logged in that workout is deleted, its notes are hidden with it, and nobody can read or remove them. They come back if anything in that workout is restored or logged again; to erase one sooner, do that, remove the note, and delete the workout again. If nothing in that workout is, its notes are erased after 30 days. |
 
 **The dated entry, which is what each adult is sent before notes start:**
 
@@ -221,16 +221,16 @@ Unique on `(session_id, item_key)`, which also covers `session_id`.
 
 **Sentences already in the notice that the note makes untrue or incomplete:**
 
-| Where                                          | What it must also say                                                                                 |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| "The only ways anything comes out…"            | Removing a note on an exercise is one                                                                 |
-| "No way to permanently remove one single…"     | A note on an exercise is the exception                                                                |
-| "Clear this day": workout names and notes stay | Notes on exercises are hidden with the entries, and come back with them                               |
-| "The text boxes have no filter"                | A note on an exercise is one of them                                                                  |
-| The export's list of files                     | Notes on exercises, in a file of their own                                                            |
-| Ids a device makes                             | One for each save of a note                                                                           |
-| What stays when an athlete is erased           | "Notes on other athletes' exercises stay, even if they mention the erased athlete. Ask, and we look." |
-| What a program's removal keeps                 | Notes on its exercises, each with an id from the removed program                                      |
+| Where                                          | What it must also say                                                                                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "The only ways anything comes out…"            | Removing a note on an exercise is one                                                                                                             |
+| "No way to permanently remove one single…"     | A note on an exercise is the exception                                                                                                            |
+| "Clear this day": workout names and notes stay | Notes on exercises are hidden with the entries, come back if anything in that workout is logged again, and are erased after 30 days if nothing is |
+| "The text boxes have no filter"                | A note on an exercise is one of them                                                                                                              |
+| The export's list of files                     | Notes on exercises, in a file of their own                                                                                                        |
+| Ids a device makes                             | One for each save of a note                                                                                                                       |
+| What stays when an athlete is erased           | "Notes on other athletes' exercises stay, even if they mention the erased athlete. Ask, and we look."                                             |
+| What a program's removal keeps                 | Notes on its exercises, each with an id from the removed program                                                                                  |
 
 - **The field says the spec's sentence exactly** (LT5), **then "Not for injuries or illness."** (§ Decided, 4). Both are there before typing, and the field is described by both.
 - **"Nothing automatically removes a hidden row"** becomes false when S3's purge runs. That edit is S3's, and PR 5 waits for it.
@@ -290,14 +290,14 @@ result only.
 - Settled by the prototype: last time's note is in the sheet only, under "Note that day".
 - An exercise that is only ticked gets More, so it can have a note. G1b's W3 gives it none.
 - Which types get the button: a duration card already reads "Last time 5 min".
-- The words for `not_started`, for a note changed or removed meanwhile (on a save and on Remove), for Remove, and for un-ticking the last set: that line speaks of the **workout's** notes, not one item's, and covers a note still being typed. The clear and delete dialogs say notes come back.
+- The words for `not_started`, for a note changed or removed meanwhile (on a save and on Remove), for Remove, and for un-ticking the last set: that line speaks of the **workout's** notes, not one item's, and covers a note still being typed. The clear and delete dialogs say the whole rule (§ Erasing).
 - The closed day's card in § Where it shows.
 
 **When G1b's R1, R3 and R18 land:** that the fill skips what LT2 lists and gives its day; whether an extra's weight is ever offered.
 
 **When chunk 2w's extras land:** answered on `main`: an extra has no session (`packages/db/src/queries/day/extras.ts`), so it takes no note, and More on it doesn't offer one.
 
-**When S3's plan is written:** that a ✓ or a restore un-hides the same session row; that deleting takes entries, then the session; that the purge deletes sessions; how often it runs, for the notice; the delete dialog's line.
+**When S3's plan is written:** that a ✓ or a restore un-hides the same session row; that deleting takes entries, then the session; that the purge deletes sessions; the delete dialog's line.
 
 **When S1's plans land:** the runbook step that records when adults were told. If it isn't there, PR 6 adds it.
 
@@ -387,3 +387,7 @@ One lens, correctness, read the plan against `feel-first.html` at `2f4cdddba`, t
 | P2-6 | The header cited Delta 1 only                                                            | Deltas 1 and 2                                                                |
 
 The re-check of these fixes, by the same lens: the P1 closed, P0 0, P1 0, P2 4. All four are fixed in a line each and checked by the author: three questions the prototype answers are marked settled; Remove on a hidden note is described, with the notice's one untrue case listed for the maintainer; Previous after a replacement is taken off has a test; the typed-numbers test fails only while the line is owed.
+
+### The two answers of 2026-12-30
+
+The notice's 30 days for a hidden note, and how long a removed note's mark stays _(maintainer, 2026-12-30)_. One lens, privacy, read the edit: P0 0, P1 0, P2 4. All hold and are fixed in a line each: the new row's last sentence, "Clear this day" and the dialogs now carry the 30 days, and the wait on how often the purge runs is gone.
