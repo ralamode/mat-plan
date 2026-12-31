@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/queries/progress/logged-records.ts b/packages/db/src/queries/progress/logged-records.ts
+--- a/packages/db/src/queries/progress/logged-records.ts
++++ b/packages/db/src/queries/progress/logged-records.ts
+@@ -18,7 +18,6 @@
+     eq(schema.entries.profileId, profileId),
+     isNotNull(schema.entries.movementId),
+     isNull(schema.entries.deletedAt),
+-    ne(schema.entries.status, ENTRY_STATUS.skipped),
+   );
+ }
+ 

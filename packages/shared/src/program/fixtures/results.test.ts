@@ -89,4 +89,8 @@ describe('each family covers its inventory row', () => {
   it('a replayed row says so: `applied: false`', () => {
     expect(ROW_RESULTS.replayed).toMatchObject({ ok: true, applied: false });
   });
+
+  it('so does a Change from an out-of-date screen', () => {
+    expect(ROW_RESULTS.staleChange).toMatchObject({ ok: true, applied: false });
+  });
 });

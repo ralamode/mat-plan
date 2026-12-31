@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/hide.ts b/packages/db/src/writers/hide.ts
+index 2bb79e2aa..056378f4e 100644
+--- a/packages/db/src/writers/hide.ts
++++ b/packages/db/src/writers/hide.ts
+@@ -493,7 +493,7 @@ async function restoreOne(
+       metricKey: schema.entries.metricKey,
+       deletedAt: schema.entries.deletedAt,
+       hiddenAt: hiddenAtText,
+-      over: keptDaysOverSql(schema.entries.deletedAt),
++      over: keptDaysOverSql(sql`${args.hiddenAt}::timestamptz`),
+     })
+     .from(schema.entries)
+     .innerJoin(schema.profiles, eq(schema.entries.profileId, schema.profiles.id))

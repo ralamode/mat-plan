@@ -42,8 +42,7 @@ export const WITHOUT_A_CASE: Readonly<Record<string, string>> = {
   archiveAthleteAction: form,
   restoreAthleteAction: form,
   addAthleteAction: form,
-  // `app/p/[profileId]/row-actions.ts`: `logRowAction` and `untickRowAction` have cases.
-  amendRowAction: earlier,
+  // `app/p/[profileId]/row-actions.ts`: `logRowAction`, `amendRowAction` and `untickRowAction` have cases.
   retickRowAction: earlier,
   addExtraAction: apart,
   removeExtraAction: apart,

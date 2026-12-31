@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MovementForeignKey } from '../../src/queries/movement-ownership';
+import { movementFkTable, type MovementForeignKey } from '../../src/queries/movement-ownership';
 import {
   deletedCountIssue,
+  KEPT_DAY_KEY,
   legacyMovementDeletionIssue,
   legacyMovementTargetIssue,
   parseExpectedLegacyCounts,
@@ -75,6 +76,67 @@ describe('step 5 deletes legacy movements only while nothing references them (CA
     expect(issue({ foreignKeys: [...TODAY, key] })).toMatch(
       new RegExp(`from ${key.table} into movements is not one column onto movements\\.id`),
     );
+  });
+
+  describe('the key from a kept copy of a day, which clears its rows', () => {
+    const kept = fk(KEPT_DAY_KEY.table, { ...KEPT_DAY_KEY });
+    const counted = (rows: number) => [
+      ...UNREFERENCED,
+      { table: kept.table, column: 'movement_id', rows },
+    ];
+
+    // The literals on purpose: the key the migration makes has this name, and nothing else ties them.
+    it('is this one key', () => {
+      expect(KEPT_DAY_KEY).toEqual({
+        name: 'captured_rows_movement_id_movements_id_fk',
+        schemaName: 'public',
+        table: 'captured_rows',
+        deleteRule: 'n',
+      });
+    });
+
+    it('is accepted while no kept row names a found movement', () => {
+      expect(issue({ foreignKeys: [...TODAY, kept], references: counted(0) })).toBeNull();
+    });
+
+    it('is refused when nobody counted its rows', () => {
+      expect(issue({ foreignKeys: [...TODAY, kept] })).toMatch(
+        /from captured_rows into movements does not abort a delete/,
+      );
+    });
+
+    it('refuses once a kept row does, as any reference', () => {
+      expect(
+        issue({
+          foreignKeys: [...TODAY, kept],
+          references: counted(1),
+        }),
+      ).toMatch(/captured_rows\.movement_id: 1 row\(s\) still reference/);
+    });
+
+    it.each([
+      ['another name', { name: 'captured_rows_other_fk' }],
+      ['another table', { table: 'other_rows' }],
+      ['another schema', { schemaName: 'scratch' }],
+      ['a cascade', { deleteRule: 'c' }],
+      ['a set default', { deleteRule: 'd' }],
+    ])('is accepted for that one key only, not with %s', (_what, over) => {
+      const other = { ...kept, ...over };
+      // Counted under its own name, so only the identity check is left to refuse it.
+      const references = [
+        ...UNREFERENCED,
+        { table: movementFkTable(other), column: 'movement_id', rows: 0 },
+      ];
+      expect(issue({ foreignKeys: [...TODAY, other], references })).toMatch(
+        /does not abort a delete/,
+      );
+    });
+
+    it('is refused when it is not one column onto movements.id', () => {
+      expect(issue({ foreignKeys: [...TODAY, { ...kept, referencedColumns: ['slug'] }] })).toMatch(
+        /not one column onto movements\.id/,
+      );
+    });
   });
 
   it('names a key outside public with its schema', () => {

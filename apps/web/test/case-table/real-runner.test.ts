@@ -507,6 +507,7 @@ describe('coverage, by name, from the registry (E5)', () => {
     const real = [...covered()];
     expect(real.filter((name) => !registered.includes(name))).toEqual([]);
     expect(real.sort()).toEqual([
+      'amendRowAction',
       'logRowAction',
       'moveWorkoutAction',
       'renameHouseholdAction',
