@@ -1133,7 +1133,9 @@ async function verifyClearDay(): Promise<void> {
       assert.ok('hiddenAt' in r, 'B2-0: the clear answered an event');
       return r;
     };
-    const OLDER = tokenDaysAgo(1, '00:00:00.000001');
+    // Two days back, not one: proof 11's NEWER is yesterday, so the two clears fall on different UTC
+    // dates and a read that keeps only the newest date's events fails it. Both stay inside the 30 days.
+    const OLDER = tokenDaysAgo(2, '00:00:00.000001');
     const OLDEST = '2025-12-31T00:00:00.000001Z';
 
     // 2 · The CHECKs refuse: a reason that is not a HIDE_REASONS value; a reason on a live row; an
