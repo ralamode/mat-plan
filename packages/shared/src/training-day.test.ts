@@ -139,6 +139,20 @@ describe('trainingDay (TD1)', () => {
       ],
     ],
     [
+      'a long way west and back within the hour: the held day still lasts until the west has left it',
+      [
+        [LONG_AGO, EAST],
+        ['2027-01-01T11:00Z', WEST],
+        ['2027-01-01T12:00Z', EAST],
+      ],
+      ['2027-01-01T10:00Z', '2027-01-05T00:00Z'],
+      [
+        ['2027-01-02', '2027-01-01T10:00Z'],
+        ['2027-01-04', '2027-01-03T11:00Z'],
+        ['2027-01-05', '2027-01-04T10:00Z'],
+      ],
+    ],
+    [
       'there and back within the hour: as if nothing had changed',
       [
         [LONG_AGO, NEW_YORK],
@@ -224,6 +238,17 @@ describe('trainingDay (TD1)', () => {
       const expected = at < Date.parse(`2010-11-07T${begins}Z`) ? '2010-11-06' : '2010-11-07';
       expect(trainingDay(history, new Date(at)), new Date(at).toISOString()).toBe(expected);
     }
+  });
+
+  it('counts the clocks going back to the day before as leaving the held day', () => {
+    // Changed in the one minute St John's first read 7 November: from 02:31Z it follows London.
+    const history = zones(
+      ['2010-01-01T00:00Z', 'America/St_Johns'],
+      ['2010-11-07T02:30:30Z', LONDON],
+    );
+    expect(trainingDay(history, new Date('2010-11-07T02:31Z'))).toBe('2010-11-07');
+    expect(trainingDay(history, new Date('2010-11-07T23:59Z'))).toBe('2010-11-07');
+    expect(trainingDay(history, new Date('2010-11-08T00:00Z'))).toBe('2010-11-08');
   });
 
   it('holds the day when the old zone’s clocks go back at midnight itself, before the date changes', () => {
