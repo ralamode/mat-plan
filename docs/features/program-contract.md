@@ -1217,7 +1217,8 @@ file; this is where to find it.
   correction entry is its owner's test, titled with the id.
 - **The lane blocks** (`packages/shared/src/program/fixtures/lanes.ts`, `LANE_BLOCKS`): each lane's
   patch numbers, fixture ordinals and test athletes. Blocks only grow, by appending a range. A new
-  lane adds its own block in the PR that uses the first number (`g2-history`, 1290–1299, the latest).
+  lane adds its own block in the PR that uses the first number (`g2-history`, 1290–1299; `g2-progress`,
+  1280–1289, the latest).
   `fixtures.test.ts` holds every fixture id in the read maps, the named results and the items to one
   block (`parseFixtureId`; an id minted in a lane's own test or seed file is a review);
   `packages/db/scripts/mutations-readme.test.ts` holds every patch number to one block from 640, and
