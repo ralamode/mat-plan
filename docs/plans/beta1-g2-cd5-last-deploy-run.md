@@ -67,7 +67,10 @@ In `migrate-upgrade`, which already installs the base in a worktree. After its s
 
 The Vitest files are found, not listed: every `*.test.ts` in the base that names `migratePglite`, `createPglite` or drizzle's
 PGlite migrator (five today). Vitest ignores a file name that matches nothing and still exits 0 (tried), so the script reads
-its JSON report and fails when a file it found is not in it, or when it found none.
+its JSON report and fails when a file it found has no test there that passed, or when it found none.
+
+It replaces files only where git can bring every one of them back: the folder is the root of a git checkout, `git status`
+answers, and nothing under `packages/db/migrations` is changed, untracked or ignored. Otherwise it refuses, and changes nothing.
 
 **The base is the PR's base** (`resolve-pr-base.sh`: the `main` the checked-out merge was built from). It is the last deploy
 only when production serves that same commit, and nothing checks that today. So this PR adds a rule to the runbook and the
@@ -306,5 +309,16 @@ No P0. Every finding was checked against the code first.
 | Architecture re-check: a migration that drops a foreign key on purpose has no way through             | holds, P2 | Said in § Out of scope and the README; a tech-debt row                                    |
 | Architecture: the journal edit repeats `upgrade-selftest.sh`'s                                        | holds, P2 | A tech-debt row                                                                           |
 | Independent bar read (Codex) P1: one entry excuses two new keys that share a name on two tables       | holds, P2 | Red when a name that is declared or in the file is on two keys; both were already printed |
+
+### The Codex read at high effort, after the diff review
+
+The first and the last are fixed in a PR of their own. The other two are tech-debt rows.
+
+| Finding                                                                                 | Verdict    | What changed                                                    |
+| --------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------- |
+| P1: on a folder that isn't a git checkout, the run by hand lost the folder's migrations | held at P2 | § 1: refused before anything changes; a test for each such case |
+| P2: a new table's key can stand in for a renamed one                                    | holds, P2  | A tech-debt row                                                 |
+| P2: a new key between two old tables can pass without an entry                          | holds, P2  | A tech-debt row                                                 |
+| P2: a wholly skipped test file counted as run                                           | holds, P2  | § 1: each file needs a test that passed                         |
 
 > Models: high-stakes no · correctness: opus, architecture: opus · external: not run (no row owes one) · second pass: opus · diff: both opus
