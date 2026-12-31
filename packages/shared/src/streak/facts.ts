@@ -57,7 +57,10 @@ const factOccurrenceSchema = z.strictObject({
    * number also means the same confirmed sets: a set logged in that workout that day counts for both.
    */
   version: z.number().int().positive(),
-  /** The athlete picked this one of two different versions. */
+  /**
+   * The athlete picked this one of two different versions. Also true for the one of a workout's two
+   * occurrences that has a live replacement, matching or not.
+   */
   picked: z.boolean(),
   rows: z.array(factRowSchema),
   replacement: replacementSchema.nullable(),

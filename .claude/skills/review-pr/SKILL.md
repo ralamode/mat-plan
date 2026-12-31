@@ -365,6 +365,8 @@ does.
   git (`git fetch origin && git merge-base --is-ancestor origin/main origin/<branch>`): with branch
   protection off, GitHub shows a behind PR as `clean`. **Behind only by unrelated commits is
   allowed** _(maintainer, 2026-11-16)_; see "Merging a PR that is behind" below.
+- on a PR that adds a **migration**: production serves the base its last `migrate-upgrade` run tested, checked again at the
+  merge even when the PR is up to date (`docs/runbooks.md` → "Before a migration merges")
 
 The comment lists what changed since the review, the merge order if other approved PRs overlap, and
 the **`Models:` line** for every pass that led to it: high-stakes or not, and the model each lens and

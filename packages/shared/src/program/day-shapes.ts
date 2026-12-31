@@ -10,6 +10,7 @@ import {
   type TrackingType,
   trackingTypeSchema,
 } from '../movements';
+import { ACTIVITIES } from '../history/words';
 import { MAX_HOUSEHOLD_ATHLETES } from '../profiles';
 import { SLOT_LABEL_MAX } from '../programming';
 import { QUANTITY_SLOT } from '../quantity-slots';
@@ -23,7 +24,9 @@ import {
   unitSchema,
 } from '../units';
 import {
+  activityMinutesSchema,
   athleteLabelSchema,
+  itemNoteSchema,
   lowerCaseUuidSchema,
   moveReasonSchema,
   nullableNoteSchema,
@@ -69,6 +72,18 @@ export type OnProgram = (typeof ON_PROGRAM_STATES)[number];
 export const onProgramSchema = z.enum(ON_PROGRAM_STATES);
 export const ON_PROGRAM = keyBySelf(ON_PROGRAM_STATES);
 
+/**
+ * What gate 2 adds to each logged record on a day (spec § Delta 1, item 14). Optional, absent reads as
+ * no. `addedLate`: added two to seven days after, as a forgotten set. `canCorrect`: this record can be
+ * changed and deleted as the day was read; the write decides. `writable` keeps its meaning, a ✓.
+ */
+const RECORD_MARKS = {
+  addedLate: z.literal(true).optional(),
+  canCorrect: z.literal(true).optional(),
+};
+/** The notes on one item. Two when a prescription's own and its movement's meet (`itemKey`). */
+const itemNotesSchema = z.array(itemNoteSchema).optional();
+
 /** One row of an item: a set, or the single row of a Check, Count or Duration. */
 const dayRowSchema = z
   .object({
@@ -103,12 +118,14 @@ const dayRowSchema = z
          * which reads absence at any level as `unknown`.
          */
         origins: valueOriginsSchema.optional(),
+        ...RECORD_MARKS,
       })
       .nullable(),
     /**
      * A set that was un-ticked, with what it held (Beta 1 spec K5, L5): only where `logged` is null,
-     * on a writable day. It carries no entry id and no re-tick handle: a ✓ after a reload is a new ✓,
-     * which revives the entry (`rowWriteSchema`). Absent on every other row.
+     * on a writable day or one with `canAddForgotten`. It carries no entry id and no re-tick handle. On a
+     * writable day a ✓ after a reload is a new ✓, which revives the entry (`rowWriteSchema`); on an older
+     * one the handle is in the day's `deleted`. Absent on every other row.
      */
     unticked: z
       .object({ values: rowValuesSchema, origins: valueOriginsSchema.optional() })
@@ -169,6 +186,10 @@ const dayItemSchema = z.object({
    * set 4 is not a row and is not in the workout's `progress.total`.
    */
   rows: z.array(dayRowSchema).max(MAX_SETS_PER_MOVEMENT),
+  /** Where a new note on this item goes (`setItemNote`). Absent: no note can be left here. */
+  itemKey: lowerCaseUuidSchema.optional(),
+  /** What an adult left about this item that day. Not `notes`, which is the program's text. */
+  itemNotes: itemNotesSchema,
 });
 
 /**
@@ -203,6 +224,7 @@ const dayExtraFieldsSchema = dayItemSchema
     sets: setNumberSchema.nullable(),
     amount: quantityValueSchema.positive().nullable(),
     unit: unitSchema.nullable(),
+    canCorrect: RECORD_MARKS.canCorrect,
   });
 
 /**
@@ -216,10 +238,10 @@ export const SETS_WITH_AMOUNT = {
   message: 'an extra has both sets and an amount, or neither',
 };
 
-/** A unit is an amount's, so it is never sent without one (`addExtraSchema`). */
+/** A unit is an amount's, so it is never sent without one (`addExtraSchema`, and an extra's correction). */
 export const UNIT_WITH_AMOUNT = {
-  check: (extra: { amount?: number; unit?: LengthUnit }) =>
-    extra.unit === undefined || extra.amount !== undefined,
+  check: (extra: { amount?: number | null; unit?: LengthUnit }) =>
+    extra.unit === undefined || extra.amount != null,
   message: 'a unit comes with an amount',
 };
 
@@ -411,7 +433,82 @@ const dayWorkoutSchema = z.object({
    * here, and **the day itself for a workout with no `moved`**: an unmoved workout is on its first due day.
    */
   moved: dayMoveSchema.optional(),
+  /** This day's recorded workout, once it has a live set: what a note is left on. Absent before. */
+  sessionPublicId: lowerCaseUuidSchema.optional(),
 });
+
+/** One movement's sets in training outside a program. Its sets are entries with no prescription. */
+const dayUnplannedItemSchema = dayItemSchema
+  .pick({
+    itemPublicId: true,
+    name: true,
+    trackingType: true,
+    supervision: true,
+    unit: true,
+    itemKey: true,
+    itemNotes: true,
+  })
+  .extend({
+    sets: z
+      .array(
+        z.object({
+          entryPublicId: lowerCaseUuidSchema,
+          set: setNumberSchema,
+          values: rowValuesSchema,
+          canCorrect: RECORD_MARKS.canCorrect,
+        }),
+      )
+      .max(MAX_SETS_PER_MOVEMENT),
+  })
+  // An item whose sets were all deleted is listed while it has a note, or nobody could remove the note.
+  .refine((item) => item.sets.length > 0 || (item.itemNotes?.length ?? 0) > 0, {
+    message: 'an unplanned item has a set or a note',
+  });
+
+/** One activity on a day. `minutes: null` is "not timed", never zero. */
+const dayActivitySchema = z.object({
+  entryPublicId: lowerCaseUuidSchema,
+  activity: z.enum(ACTIVITIES),
+  minutes: activityMinutesSchema.nullable(),
+  canCorrect: RECORD_MARKS.canCorrect,
+});
+
+/**
+ * A deleted record that keeps its place on the day until it is erased, for every adult: what it was and
+ * what Put back sends (`restoreHiddenSchema`). **No value and not who.** `canRestore` is `false` once its
+ * 30 days are over ("Being erased").
+ */
+const deletedOnDay = {
+  entryPublicId: lowerCaseUuidSchema,
+  hiddenAt: hiddenAtSchema,
+  canRestore: z.boolean(),
+};
+const dayDeletedSchema = z.discriminatedUnion('kind', [
+  z.object({
+    ...deletedOnDay,
+    kind: z.literal('set'),
+    sessionPublicId: lowerCaseUuidSchema.nullable(),
+    /** `null` for a set outside a program, or whose prescription is gone. */
+    prescriptionPublicId: lowerCaseUuidSchema.nullable(),
+    itemPublicId: lowerCaseUuidSchema,
+    name: movementLabelSchema,
+    /** As it was logged: the only heading left when every set of the workout is deleted. */
+    workoutName: workoutNameSchema.nullable(),
+    set: setNumberSchema.nullable(),
+    /**
+     * Un-ticked, not deleted. On a `writable` day only the row's own `unticked` says so, and this list
+     * leaves the set out.
+     */
+    unticked: z.literal(true).optional(),
+  }),
+  z.object({
+    ...deletedOnDay,
+    kind: z.literal('extra'),
+    itemPublicId: lowerCaseUuidSchema,
+    name: movementLabelSchema,
+  }),
+  z.object({ ...deletedOnDay, kind: z.literal('activity'), activity: z.enum(ACTIVITIES) }),
+]);
 
 /**
  * One athlete's day: day resolver + DAL → the day screen.
@@ -488,7 +585,17 @@ export const dayPlanSchema = z.object({
    * athlete came off and is on again has its `order` on a day of the earlier stretch too.
    */
   programs: z.array(programRefSchema.extend({ order: z.number().int().min(0).nullable() })),
-  workouts: z.array(dayWorkoutSchema),
+  workouts: z.array(dayWorkoutSchema).refine(
+    // With no live set the workout's record is deleted, and its notes leave every screen with it (LT7).
+    (workouts) =>
+      workouts.every(
+        ({ sessionPublicId, items }) =>
+          items.every((item) => (item.itemNotes?.length ?? 0) === 0) ||
+          (sessionPublicId !== undefined &&
+            items.some((item) => item.rows.some((row) => row.logged !== null))),
+      ),
+    'a note is on a workout with a live set',
+  ),
   /**
    * The extras logged on this day (K9), in the order they were logged. Produced since chunk 2w
    * 2w8; still optional (chunk 0 plan P2): absent reads as none, so the FAM-1 fixtures keep
@@ -515,6 +622,33 @@ export const dayPlanSchema = z.object({
    * list, and all of them for the destination rows (with the two gaps `occurrencesSchema` states).
    */
   occurrences: occurrencesSchema.optional(),
+  /** Strength logged outside any program that day, one for each recorded workout (gate 2, S3). */
+  unplanned: z
+    .array(
+      z.object({
+        sessionPublicId: lowerCaseUuidSchema,
+        // With no live set the workout is deleted, and its notes leave every screen with it (LT7).
+        items: z
+          .array(dayUnplannedItemSchema)
+          .refine(
+            (items) => items.some((item) => item.sets.length > 0),
+            'a workout has a live set',
+          ),
+      }),
+    )
+    .optional(),
+  /** Practices, walks and the rest, in the order they were logged (gate 2, S3). */
+  activities: z.array(dayActivitySchema).optional(),
+  /**
+   * Records deleted one at a time and not yet erased (gate 2, S3). A cleared day's are not here: they are
+   * its one line, with Restore all. Nor are weigh-ins, whose section is not in this plan.
+   */
+  deleted: z.array(dayDeletedSchema).optional(),
+  /**
+   * `true` on a day two to seven days back where a forgotten set can be added (`addForgottenSets`) as
+   * the day was read; the write decides. Never on a `writable` day, which has the ✓.
+   */
+  canAddForgotten: z.literal(true).optional(),
 });
 export type DayPlan = z.infer<typeof dayPlanSchema>;
 
@@ -524,11 +658,13 @@ export type DayPlan = z.infer<typeof dayPlanSchema>;
  *
  * On such a day a workout nobody logged is absent from `workouts`, an item with no logged row is
  * absent from its workout, and PREVIOUS is `null`. A future day is not one: it shows what is
- * coming, with no rows. One function, so the fixture builder, the day resolver and the day screen
+ * coming, with no rows. Nor is a day where a forgotten set can be added: it shows what is missing. One function, so the fixture builder, the day resolver and the day screen
  * (its "No workouts logged on <day>." line) ask the same question the same way.
  */
-export function showsOnlyLogged(day: Pick<DayPlan, 'writable' | 'future'>): boolean {
-  return !day.writable && !day.future;
+export function showsOnlyLogged(
+  day: Pick<DayPlan, 'writable' | 'future' | 'canAddForgotten'>,
+): boolean {
+  return !day.writable && !day.future && day.canAddForgotten !== true;
 }
 
 /**

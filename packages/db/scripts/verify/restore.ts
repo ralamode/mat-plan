@@ -53,6 +53,7 @@ import {
   type VerifyContext,
   type VerifyTx,
 } from './harness';
+import { knownRows } from './last-deploy';
 import { mkKid } from './schema';
 
 /**
@@ -157,7 +158,10 @@ async function verifyClassification(): Promise<void> {
       'OPS-3 3: every copied column has a type on RESTORE_COLUMN_TYPES (a new type is a decision)',
     );
 
-    const fks = await outwardForeignKeys(asTx(tx));
+    const fks = knownRows(await outwardForeignKeys(asTx(tx)), (fk) => ({
+      table: fk.from,
+      key: fk.name,
+    }));
     const needKeys = fks.filter((fk) => REFERENCE_NAMES.has(fk.to) || fk.to === 'movements');
     assert.deepEqual(
       sorted(new Set(needKeys.map((fk) => fk.to).filter((t) => !(t in CATALOG_KEYS)))),

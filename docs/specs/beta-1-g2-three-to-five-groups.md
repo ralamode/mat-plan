@@ -4,7 +4,7 @@
 # beta-1-g1-first-invited-family.md; they are not repeated here, so a change has one home. The guard
 # compares them with that spec's as well as with each other.
 # Not a lane, owned by the contract owner: the paths that spec's frontmatter comment lists, plus
-# `packages/shared/src/streak/`, the nav rail, and the picker tile.
+# `packages/shared/src/{streak,history,progress}/`, the nav rail, and the picker tile.
 lane-h-history:
   - apps/web/app/p/[profileId]/history/
   - apps/web/components/history/
@@ -382,6 +382,9 @@ groups made later the zone confirmation sets it, from S2 on, when counters can b
 - Back to any day that has not settled, the same boundary as every other late change.
 - Changing or revoking touches only its days that have not settled, in one write. A trip cut short
   keeps its settled days.
+- **A revoke that leaves no settled day deletes the stored reason** _(maintainer, 2026-12-29)_, in the same
+  write. The excusal's row stays, marked revoked, so a repeat is still known. One that keeps a settled day
+  keeps its reason, which its owner can read.
 - `settled` carries `firstAllowedDay` and `overlaps` carries the excusal in the way, so the form can
   offer dates that work. Nothing is written.
 
@@ -463,7 +466,7 @@ kept beside the thing it saved), **state** (already so, answered with the same r
 | `excuseDays`, `changeExcusal`, `revokeExcusal`                                                                                                       | owner | recent                     | row; last; state | `settled`, `overlaps`                                                                                                                                                                                                                                      |
 | `setHideCounters`                                                                                                                                    | any   | —                          | state            | —                                                                                                                                                                                                                                                          |
 | `addForgottenSets`                                                                                                                                   | any   | —                          | row              | `closed_day` from day 8, `not_started`; `started` and `program_changed` (Delta 5, item 1)                                                                                                                                                                  |
-| `startUnplanned`, `logActivity`                                                                                                                      | any   | —                          | row              | `closed_day`, a late "completed" tick included; `bad_value` for its minutes                                                                                                                                                                                |
+| `logUnplannedSet`, `logActivity`                                                                                                                     | any   | —                          | row              | `closed_day`, a late "completed" tick included; `bad_value` for its minutes                                                                                                                                                                                |
 | `replaceWorkout` (a workout or a practice)                                                                                                           | any   | —                          | row              | `started`, `replaced` (Delta 5, item 8), `closed_day`, `already_on_day`, `check_weights`                                                                                                                                                                   |
 | `cancelReplacement`, `putBackReplacement` (Delta 2, item 5)                                                                                          | any   | —                          | state; row       | `settled`; `started`, `not_started`, `not_scheduled` and `replaced` (to put back only)                                                                                                                                                                     |
 | Amend, un-tick, delete, restore, Clear this day and Restore all: today's actions, with no day limit but one: a practice's "completed" tick (Delta 3) | any   | —                          | as today         | `slot_taken`, `changed`, `expired`; `started`, to restore a set only the other version holds; `program_changed`, to restore the original's sets while something stands in for it (Delta 5, item 8); for a completed practice, `bad_value` and `closed_day` |
@@ -574,6 +577,7 @@ Every way a prescribed weight can reach an athlete in G2:
 | `historyPage(profile, cursor)`               | one card per recorded workout or activity, newest first, with the movements done and how many sets were added late                                                                                  | cursor on (day, creation time, public id); 30 a page  |
 | `lastTime(profile, items[])`                 | per item, the latest earlier training date as logged. Replaces `previousRows`; the row's `previous` value comes from it. Says whether that session has a note on it; the words come with the detail | one query for the page's summary; detail on demand    |
 | `movementHistory(profile, movement, cursor)` | every eligible set, newest date first                                                                                                                                                               | cursor; 50 a page                                     |
+| `movementsLogged(profile, search, cursor)`   | the movements this athlete has logged, by name, each with its last day; how many in all; whether there are weigh-ins to link to                                                                     | cursor; 50 a page                                     |
 | `bests(profile, movement)`                   | best per comparable group, with its source and date                                                                                                                                                 | one movement                                          |
 | `weightSeries(profile, range)`               | each named series, separately                                                                                                                                                                       | at most one year at a time                            |
 | `programLibrary(filter)`                     | active and archived, and who is on each                                                                                                                                                             | household                                             |
@@ -593,7 +597,7 @@ One Delta to it, in F0:
   header only suggests a first one.
 - **`confirm_again`** is a word about the caller, so it needs an entry in § 6 (403, beside
   `forbidden`, which `not_owner` maps to).
-- **Kinds of call.** Logging writes, which § 5 covers: `addForgottenSets`, `startUnplanned`,
+- **Kinds of call.** Logging writes, which § 5 covers: `addForgottenSets`, `logUnplannedSet`,
   `logActivity`, the item note, and the row actions. Planning writes, online only: replacements,
   rotation, targets, copies, archives. **Web only,** as household administration: everything an owner
   confirms, excusals, policy and zone included.
@@ -1101,7 +1105,7 @@ erasure graph and in the export, and the notice, **before** the first row is wri
 | New data                                                                                                                 | Who sees it                                                                             | Kept                                                                                                                                                                                                                          | Erased with                                                                      | Leaves in                                                         |
 | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | Captures, the targets as written included (Delta 2, item 9); verdicts and their revisions; tracking periods              | The group                                                                               | Captures, as long as the athlete's training history; the rest, while the athlete exists                                                                                                                                       | The athlete, or the household                                                    | The report                                                        |
-| Excusal, revoked ones included                                                                                           | The group; the reason, owners only                                                      | While the athlete exists                                                                                                                                                                                                      | The athlete                                                                      | The report, without the reason; the full copy                     |
+| Excusal, revoked ones included                                                                                           | The group; the reason, owners only                                                      | While the athlete exists. The reason, until a revoke that leaves no settled day                                                                                                                                               | The athlete                                                                      | The report, without the reason; the full copy                     |
 | Streak policy, hide counters                                                                                             | The group                                                                               | While the athlete exists                                                                                                                                                                                                      | The athlete                                                                      | The full copy                                                     |
 | Household zone; athlete zone                                                                                             | The group                                                                               | Until no unsettled day needs the row; the newest always                                                                                                                                                                       | The household; the athlete                                                       | The full copy                                                     |
 | Unplanned sessions, new activity types, replacements, a practice standing in, one taken off or put back                  | The group                                                                               | As any log                                                                                                                                                                                                                    | The athlete                                                                      | The export                                                        |
@@ -1124,6 +1128,8 @@ erasure graph and in the export, and the notice, **before** the first row is wri
 
 - **The weigh-in trend stores nothing new.** Everyone who can open the group's app can read it, later members and an
   athlete holding a signed-in phone included, as they can each weigh-in today. S4's PR adds that view to the inventory and re-reads the notice.
+- **No address holds a movement's name.** Progress's cursors carry ids. What a person types into its search does
+  reach the address and the host's request log, unless S4 sends it another way; S4's PR says which in the inventory.
 - **The note's field never asks about health.**
 - **An excusal reason can suggest something about a person's family.** It is shown only when an owner
   opens that excusal: not on Today, the picker, the calendar or the report. The form says so.
@@ -1275,6 +1281,7 @@ place. **Where the rest and the text above disagree, this wins.**
    | `in_use`        | `archiveProgram`                                                   | the people on it now, in the panel's own row shape                                                                                                                                          |
    | `stale`         | `saveWorkout`, `saveRotation`                                      | the saved draft as it is now, with its `editVersion` (an order, a switch and a week: Delta 5, item 4)                                                                                       |
    | `check_weights` | the asking roads (§ A weight an athlete was never checked against) | G1b's own two shapes, never a third: `CheckWeight` from `saveWorkout`, whose editor is open; `CheckProgramWeight`, the same with the program, workout and item named, from every other road |
+   | `started`       | `restoreHidden`, one record's answer                               | `workoutName`, `pickedFirstDueDay`, `ownFirstDueDay`: two versions share a name, so the days tell them apart; a day never recorded is `null`                                                |
 
    **What a refusal carries is as private as a read:** names, a draft, dates and weights go to no log and no
    error report. Only `reason` does. `resultOf` exports each word's keys, so a slice's test can assert it. **`copyAndSwitch` names the source program's ids,** in the answer and in the kept list: a call that asks writes nothing, so the copy has no ids yet. The two
@@ -1343,11 +1350,13 @@ place. **Where the rest and the text above disagree, this wins.**
 12. **The item note is online only in G2.** No time is taken from the phone. A save never replaces words its
     sender has not seen: it answers `stale` (§ Writes, D31). The version is the note's own saved time, in the form item 5's
     `editVersion` has, and never the save id. The group's pages receive it and do not show it.
-13. **Corrections that had no home.** `amendUnplannedSet` corrects a set outside a program, an extra included;
+13. **Corrections that had no home.** `amendUnplannedSet` corrects a set outside a program, an extra included,
+    whose distance is sent with its unit;
     `amendActivity` corrects an activity. Deleting and restoring are `hideEntriesSchema` and
     `restoreHiddenSchema`, widened, for every kind and any age. **`expired`** is judged from the day in the token itself, for one record or all of a day, so it is the same before and after the purge runs, and the purge never erases a record before `expired` would be its answer.
 14. **The day read** changes with them, by optional keys, so an old fixture still parses: the session's public
-    id, activities, item notes, the late mark, `canAddForgotten` for the day and `canCorrect` for each record;
+    id, activities, item notes, each deleted record that keeps its place (what it was and what Put back sends; no
+    value, and not who), the late mark, `canAddForgotten` for the day and `canCorrect` for each record;
     and later the replaced mark and optional and withdrawn rows. `writable` keeps its meaning, a ✓ today or
     yesterday.
 
