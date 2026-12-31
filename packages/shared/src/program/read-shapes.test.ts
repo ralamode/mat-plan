@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import * as catalogOption from '../catalog/option';
 import * as clearDayShapes from '../clear-day-shapes';
+import * as groupShapes from '../group/shapes';
 import * as hide from '../hide';
 import * as historyShapes from '../history/shapes';
 import * as historyWrites from '../history/writes';
@@ -77,6 +78,7 @@ const namesOf = (schema: z.ZodType) => schemaPropertyNames(jsonOf(schema));
 const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
   'catalog/option': catalogOption,
   'clear-day-shapes': clearDayShapes,
+  'group/shapes': groupShapes,
   hide,
   'history/shapes': historyShapes,
   'history/writes': historyWrites,

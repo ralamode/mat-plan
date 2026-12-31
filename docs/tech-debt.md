@@ -84,6 +84,16 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   test per schema built on it.
 - **Severity:** low.
 
+### A late repeat of an excusal change cannot have its audit row (added 2026-12-30, the group shapes' review)
+
+- **What & why it's debt:** `streak/shapes.ts` says an older repeat of `changeExcusal` is a new change, so the last to
+  arrive wins. The audit's key is the write's `clientId` with the phase, and that id already has its row, so the second
+  row is refused and, by GR6, so is the change.
+- **Impact:** none yet. Neither the write nor the audit is built.
+- **Proposed fix:** know an older repeat by its audit row while that is kept: write nothing, and answer what is stored now
+  with `applied: false`. That also stops an old answer replacing a newer one.
+- **Severity:** medium, before the slice that audits excusals.
+
 ### No sample data shows an extra with a distance unit (added 2026-12-30, the History shapes' review)
 
 - **What & why it's debt:** every extra in `packages/shared/src/history/fixtures.ts` and `progress/fixtures.ts` has
@@ -94,16 +104,34 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   shows an extra's amount.
 - **Severity:** low.
 
+### A role change that changed nothing is not remembered (added 2026-12-30, the group shapes' review)
+
+- **What & why it's debt:** `group/shapes.ts` gives a `changeRole` that asks for the role already held no audit row, and
+  that row is where a repeat's `clientId` is known from.
+- **Impact:** none yet, with no writer. Later: an Admin asks for Member on a Member, another Admin then makes them an
+  Admin, and a late copy of the first request makes them a Member again.
+- **Proposed fix:** the slice that builds `changeRole` either sends the role the page showed and refuses when it has
+  changed, or keeps the id of a change that changed nothing.
+- **Severity:** medium, before S7.
+
+### Small helpers written again in each contract module (added 2026-12-30, the group shapes' review)
+
+- **What & why it's debt:** `APPLIED`, the common refusals and the `TRANSPORT_REFUSALS satisfies` line are in
+  `group/shapes.ts`, `streak/shapes.ts` and `history/writes.ts`; the owners' refusals are in two of them; `refused` is in
+  two fixture files.
+- **Impact:** a transport refusal added later is edited in three places. The `satisfies` line catches a missed one.
+- **Proposed fix:** one shared module beside `result-of.ts`, with the owners' list in `caller-words.ts`.
+- **Severity:** low.
+
 ### What a deleted set or note still shows on a day (added 2026-12-30, the History shapes' privacy review)
 
-- **What & why it's debt:** three gaps. (1) A note on a planned item whose own sets were all deleted, while the workout
+- **What & why it's debt:** two gaps. (1) A note on a planned item whose own sets were all deleted, while the workout
   keeps another, has no screen on a day over seven days old: three docblocks in `program/day-shapes.ts` say an item with
   no logged row is absent, so nobody could remove the note once the sets are erased. (2) An un-ticked set's numbers stay
-  on its row for seven days where a forgotten set can be added, not two, and no spec line decides that. (3) `PERSON_KEY`
-  in `streak/shapes.test.ts` (#1360) misses `untickedBy`, `clearedBy`, `restoredBy`, `loggedBy` and a membership's id.
+  on its row for seven days where a forgotten set can be added, not two, and no spec line decides that.
 - **Impact:** none yet. No writer stores a note, and no read sends these.
 - **Proposed fix:** before S5 stores a note, list an item with a note and no row, with a fixture. S3b keeps `unticked` to
-  `writable` days or the spec states the exception. F0's groups shapes widen the pattern, `endedBy` allowed by name.
+  `writable` days or the spec states the exception.
 - **Severity:** medium, before S5.
 
 ### Two reads gate 2's History screens need have no shape yet (added 2026-12-30, the History shapes' review)

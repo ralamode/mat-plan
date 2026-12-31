@@ -21,6 +21,9 @@ const KIND = {
   moveClient: 10,
   excusal: 11,
   session: 12,
+  membership: 13,
+  invite: 14,
+  exportRequest: 15,
 } as const;
 
 export type FixtureKind = keyof typeof KIND;
@@ -105,4 +108,8 @@ export const fixtureIds = {
   excusal: (n: number) => fixtureId(KIND.excusal, n),
   /** A recorded workout, of `history/fixtures` (Beta 1 gate 2). */
   session: (n: number) => fixtureId(KIND.session, n),
+  /** An adult's membership, an invite and an export request, of `group/fixtures` (Beta 1 gate 2). */
+  membership: (n: number) => fixtureId(KIND.membership, n),
+  invite: (n: number) => fixtureId(KIND.invite, n),
+  exportRequest: (n: number) => fixtureId(KIND.exportRequest, n),
 };

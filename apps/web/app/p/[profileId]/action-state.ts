@@ -87,6 +87,13 @@ export type ActionState = {
    * that mounts from this answer has the name. ⚠️ Not answered yet: R20's second PR sets it.
    */
   checkWeights?: CheckProgramWeight[];
+  /**
+   * The sign-in is over 10 minutes old, so nothing was archived or restored (gate 2 spec, D21): the
+   * page asks the person to sign in again. This envelope's form of `confirm_again`
+   * (`@mat-plan/shared/caller-words`), with `error: null`, and never with `checkWeights`: the sign-in is
+   * judged first. ⚠️ Not answered yet: S7 sets it, in `archiveAthleteAction` and `restoreAthleteAction` only.
+   */
+  confirmAgain?: true;
 };
 
 export const INITIAL_ACTION_STATE: ActionState = { ok: false, error: null };

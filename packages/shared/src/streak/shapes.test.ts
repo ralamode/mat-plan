@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { ADMISSION_EMAIL_MAX_LENGTH } from '../admission-email';
 import { CALLER_WORD, OWNER_ACTIONS, RECENT_SIGN_IN_ACTIONS } from '../caller-words';
 import { isoDaySchema } from '../date';
 import { addDays } from '../day';
 import { clearDayResultSchema, restoreClearResultSchema } from '../clear-day-shapes';
+import * as groupFixtures from '../group/fixtures';
 import * as historyFixtures from '../history/fixtures';
 import * as historyWrites from '../history/writes';
 import { practiceAmendResultSchema } from '../practice-shapes';
@@ -32,6 +34,7 @@ import {
   BECAUSE_OUTCOME,
   DAY_BECAUSES,
   DAY_OUTCOMES,
+  ENDED_BECAUSES,
   EXCUSAL_MAX_DAYS,
   EXCUSAL_START_AHEAD_DAYS,
   FINAL_AFTER_DAYS,
@@ -402,9 +405,12 @@ describe('a private value has one place', () => {
     ],
     tolerantDayPlanSchema: DAY_PLAN_REASONS,
   };
-  /** A sign-in's id, a person's address, or who deleted something. A slice that sends one names it here. */
+  /** A sign-in's id, a person's address, a membership's id, or who did something. A slice that sends one names it here. */
   const PERSON_KEY =
-    /user|login|clerk|actor|auth|session(?!ClientId)|e-?mail|address|(deleted|hidden|removed)By/i;
+    /user|login|clerk|actor|auth|session(?!ClientId)|e-?mail|address|(deleted|hidden|removed)By|By$|member(ship)?(Public)?Id/i;
+  /** Who did something, with a word after it: `deletedById`, `removedByRole`. */
+  const BY_KEY = /[a-z]By(?![a-z])/;
+  const isPersonKey = (key: string) => PERSON_KEY.test(key) || BY_KEY.test(key);
   const CLIENT_KEYS = ['saveClientId', 'sessionClientId'];
   /** The keys that pattern catches and a schema may have, each with who has it and where. Nothing else may. */
   const HOLDERS: Record<string, Record<string, readonly string[]>> = {
@@ -426,6 +432,29 @@ describe('a private value has one place', () => {
       logUnplannedSetResultSchema: ['$.oneOf[0].properties.sessionPublicId'],
       setItemNoteSchema: ['$.properties.sessionPublicId'],
       removeItemNoteSchema: ['$.properties.sessionPublicId'],
+    },
+    // An adult's membership: the Admin's rows, and the write that names one. A Member's rows have none.
+    membershipPublicId: {
+      groupPeopleForOwnerSchema: ['$.properties.adults.items.properties.membershipPublicId'],
+      changeRoleSchema: ['$.properties.membershipPublicId'],
+      removeMemberSchema: ['$.properties.membershipPublicId'],
+      leaveHouseholdSchema: ['$.properties.membershipPublicId'],
+    },
+    // The reader's own, beside the list.
+    yourMembershipPublicId: {
+      groupPeopleForMemberSchema: ['$.properties.yourMembershipPublicId'],
+      groupPeopleForOwnerSchema: ['$.properties.yourMembershipPublicId'],
+    },
+    // Someone invited who has not joined: the Admin's form alone.
+    invitedAddress: {
+      groupPeopleForOwnerSchema: ['$.properties.invites.items.properties.invitedAddress'],
+    },
+    // The missed day a streak's run follows. A day, not a person.
+    endedBy: {
+      athleteStreakSchema: ['$.properties.streak.oneOf[4].properties.endedBy'],
+      streakForSchema: [
+        '$.properties.athletes.items.properties.streak.oneOf[4].properties.endedBy',
+      ],
     },
     // Role and day joined, never whose: the Admins' list alone (LG7).
     deletedBy: { deletedRecordsSchema: ['$.properties.records.items.properties.deletedBy'] },
@@ -488,7 +517,7 @@ describe('a private value has one place', () => {
       expect(
         keys.filter(
           (key) =>
-            (PERSON_KEY.test(key) && HOLDERS[key]?.[name] === undefined) ||
+            (isPersonKey(key) && HOLDERS[key]?.[name] === undefined) ||
             (schemaClass !== 'input' && CLIENT_KEYS.includes(key)),
         ),
         name,
@@ -501,8 +530,13 @@ describe('a private value has one place', () => {
       'sessionId',
       'invitedEmail',
       'deletedBy',
+      'untickedBy',
+      'loggedBy',
+      'membershipPublicId',
+      'removedByRole',
+      'untickedByRole',
     ])
-      expect(key).toMatch(PERSON_KEY);
+      expect(isPersonKey(key), key).toBe(true);
   });
 
   const holdersOf = (key: string, schemas: ReadonlyArray<{ name: string; schema: z.ZodType }>) =>
@@ -541,8 +575,19 @@ describe('a private value has one place', () => {
       z.object({ who: z.literal('left') }),
       z.object({ who: z.literal('not_recorded') }),
     ]);
+    const endedBy = z
+      .object({
+        day: isoDaySchema,
+        because: z.enum(ENDED_BECAUSES),
+        canStillChangeUntil: isoDaySchema.nullable(),
+      })
+      .nullable();
     const types = {
       sessionPublicId: [typeOf(lowerCaseUuidSchema), typeOf(lowerCaseUuidSchema.nullable())],
+      membershipPublicId: [typeOf(lowerCaseUuidSchema)],
+      yourMembershipPublicId: [typeOf(lowerCaseUuidSchema)],
+      invitedAddress: [typeOf(z.string().max(ADMISSION_EMAIL_MAX_LENGTH))],
+      endedBy: [typeOf(endedBy)],
       deletedBy: [typeOf(deletedBy)],
       noteWords: [typeOf(noteWordsSchema)],
     };
@@ -561,6 +606,7 @@ describe('a private value has one place', () => {
     const PROVIDER_ID = /\b(?:user|sess|org|orgmem|orginv|inv|idn|client|sia|sua)_[A-Za-z0-9]{12,}/;
     const sources = [
       fixtures,
+      groupFixtures,
       historyFixtures,
       progressFixtures,
       programFixtures,
