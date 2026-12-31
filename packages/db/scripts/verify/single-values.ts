@@ -1442,7 +1442,7 @@ async function verifyClearDay(): Promise<void> {
         { hiddenAt: OLDER, count: 2 },
         { hiddenAt: OLDEST, count: 1 },
       ],
-      'B1-2 proof 11: each clear is its own event, newest first, each token as hide.ts prints it',
+      'B1-2 proof 11: any two clears are two events, newest first, each token as hide.ts prints it',
     );
     const r11 = await restore(D11, four[2]!.hiddenAt);
     assert.ok(
