@@ -3537,7 +3537,7 @@ async function verifyJoinInvites(): Promise<void> {
       'JOIN-1 1: an invite, a create, a used create and a used invite (its public id kept, its sender cleared) are each storable',
     );
 
-    const { publicId, invitedByMemberId } = { ...join, publicId: newId() };
+    const publicId = newId();
     const email = 'keys@example.test';
     // The sender is a membership that exists, and its key does not cascade or clear (NO ACTION).
     await expectRejectedBy(
