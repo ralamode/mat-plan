@@ -6,6 +6,7 @@ import { ACTIVITY_TYPE_KEYS } from '../catalog-activity-types';
 import { CLEAR_DAY_CONFIRM_WORD, clearDaySchema } from '../clear-day-shapes';
 import { TRACKING_TYPE } from '../movements';
 import { editPracticeSchema, logPracticeSchema } from '../practice-shapes';
+import { setItemNoteSchema } from '../history/writes';
 import { CONTRACT_SCHEMAS, EXAMPLE } from '../test-support/contract-schemas';
 import { inputHas, isFreeText } from '../test-support/deep-keys';
 import { heavyADraft } from './fixtures';
@@ -118,6 +119,18 @@ const typed: Array<[string, (text: string) => boolean]> = [
       }).success,
   ],
   [
+    'the note on an item',
+    (t) =>
+      setItemNoteSchema.safeParse({
+        clientId: anyId,
+        profilePublicId: anyId,
+        sessionPublicId: anyId,
+        itemKey: anyId,
+        noteWords: t,
+        seenVersion: null,
+      }).success,
+  ],
+  [
     'a household name, on setup',
     (t) =>
       setupHouseholdSchema.safeParse({
@@ -201,6 +214,7 @@ const HELD = new Set([
   'clearDaySchema',
   // Both names: a group's `seenName` is held to the name rule, so it is in the table like any text.
   'renameHouseholdSchema',
+  'setItemNoteSchema',
 ]);
 const takesText = (schema: z.ZodType) => inputHas(schema, isFreeText);
 
