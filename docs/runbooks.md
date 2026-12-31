@@ -3031,7 +3031,7 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
 after the (d) repoint` entry is deleted 6 hours after its restore branch's recorded expiry (7 days after the last repoint pair's `COMMIT`).
   **A `member` entry** is deleted 7 days and 6 hours after its apply like the rest, and at once if the
   removal is undone (a replay would otherwise remove that adult again), or if the apply refused or never
-  ran and a dry run shows the adult is still in (never on a database restored since the entry was written, or
+  ran and a dry run shows the adult is still in through the same membership ("Remove an adult from a group", step 5; never on a database restored since the entry was written, or
   while the outcome is `unknown`: that goes to the maintainer). **Delete the emails about the removal by hand**, sent,
   received and in the trash: with the entry, or at once if the request is refused or withdrawn. Both are
   kept while an objection waits on the maintainer or an undo is under way, and the mail while the request
@@ -3122,10 +3122,12 @@ section used before 3b): tell that household the removal is now built, and run s
      - **They may have the full copy without the erasure.** Run step 1's first dry run for its `kind:`
        line, which must be `adult`. **Tell the adult first** that each admin will be
        told and that the copy may wait 7 days. Then tell each admin as this arm says, with the profile's link, and **send the
-       copy only once every admin has replied, or 7 days after they were told**. Take both ids from the
+       copy only once every admin has replied, or 7 days after they were told**. Before sending it, look up the
+       group's admins again: anyone who became one since is told now, and the same wait starts for them. Take both ids from the
        query above and the confirmed link, because this writes no ledger entry. The message that
        carries the copy says that we delete ours 7 days after sending it. Delete the thread, the emailed copy and any copy on your
-       machine once the adult confirms they have it, or 7 days after it was sent, whichever is first.
+       machine once the adult confirms they have it, or 7 days after it was sent, whichever is first. If no
+       copy is sent, delete them as soon as the request is withdrawn or decided.
      - **A reply from any admin that the profile is someone else's stops the request for the
        maintainer,** and no copy goes out.
 
@@ -3674,8 +3676,9 @@ machine (Retention above) _(maintainer, 2026-12-17)_; nothing else of it is kept
 membership bound in error: remove it here, asked by `maintainer`, and not by hand in SQL, which leaves no
 ledger entry, so a restored database would give that account its access again. **If the wrong account is the
 group's only admin, the script refuses:** bind the right one first, then remove it. If that can't happen the
-same day, the maintainer hides it by hand, writes the `member` entry by hand too, and binds the right one as soon
-as they are confirmed ("A tester can't get in", step 4): until then nobody can open the group.
+same day, the maintainer hides it by hand, writes the `member` entry by hand too, and binds the right one as
+soon as the maintainer has confirmed them on the verified channel ("A tester can't get in", step 4, whose owner's
+word nobody can give here): until then nobody can open the group.
 
 **Why a script and a procedure:** the app cannot remove an adult. `remove-member` hides one membership
 and refuses what the rules below do not allow; who asked, who is told and the mail are the operator's.
