@@ -2917,7 +2917,7 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   first free slot after the first invite, [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md)
   item 4.)_ Today a co-parent is bound by hand with `household-claim` and ticks no 13+ statement
   (`MANUAL-1` row A3). An admin invites an address from Settings; that adult signs in, sees the group's
-  name, ticks the statement and joins as an owner (D17). The plan and 7 PRs, the first being the recent-sign-in check: [plan](./plans/beta1-join.md).
+  name, ticks the statement and joins as an owner (D17). The plan and 8 PRs, the first being the recent-sign-in check: [plan](./plans/beta1-join.md).
   - **Acceptance:** a second adult joins by invitation; the invite is for one address, works once and
     expires after 7 days; an admin can cancel it; the invited adult sees who invited them; sending
     needs a recent sign-in, a check shared with the Admit screen and `DEL-1`; the group can see that an admin joined, and when; the

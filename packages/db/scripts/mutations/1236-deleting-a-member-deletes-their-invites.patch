@@ -1,8 +1,8 @@
 diff --git a/packages/db/migrations/0040_beta1_join_invites.sql b/packages/db/migrations/0040_beta1_join_invites.sql
-index 2d375ae..76ca83d 100644
+index 90ae4f3..f274320 100644
 --- a/packages/db/migrations/0040_beta1_join_invites.sql
 +++ b/packages/db/migrations/0040_beta1_join_invites.sql
-@@ -41,7 +41,7 @@ ALTER TABLE "admissions" ADD COLUMN "invited_by_member_id" bigint;--> statement-
+@@ -46,7 +46,7 @@ ALTER TABLE "admissions" ADD COLUMN "invited_by_member_id" bigint;--> statement-
  -- The column is NULL on every row (added just above, no default), so the validating scan of a handful of
  -- rows cannot fail. A NOT VALID, then VALIDATE split across two PRs would buy nothing.
  -- squawk-ignore adding-foreign-key-constraint, constraint-missing-not-valid

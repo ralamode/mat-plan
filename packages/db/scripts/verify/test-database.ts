@@ -343,9 +343,8 @@ export async function storedGroupName(db: PgliteDb): Promise<string> {
 
 /**
  * What an unused join admission of household `householdId` must hold beside its email and end date
- * (`admissions_join_shape_check`): the household, its own public id, and its sender, a new member of
- * that household. Spread into an `admissions` insert. No writer makes one yet (`docs/plans/beta1-join.md`
- * PR 3), so every fixture and proof that needs an invite starts from this.
+ * (`docs/plans/beta1-join.md` J1; a CHECK from its PR 1b): the household, its own public id, and its sender, a new member of
+ * that household. Spread into an `admissions` insert. No writer makes one yet (that plan's PR 3), so every fixture and proof that needs an invite starts from this.
  */
 export async function joinAdmissionValues(
   exec: Executor,

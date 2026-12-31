@@ -76,7 +76,6 @@ import {
 } from '../../src/queries/program-assignments';
 import { programDayRows } from '../../src/queries/program-day';
 import {
-  ADMISSION_JOIN_SHAPE_CHECK,
   ADMISSION_LIVE_CREATE_EMAIL_UNIQUE_INDEX,
   ADMISSION_LIVE_JOIN_UNIQUE_INDEX,
   ADMISSION_PUBLIC_ID_UNIQUE_INDEX,
@@ -3496,9 +3495,9 @@ async function verifyChunk1d(): Promise<void> {
 // ── JOIN-1 PR 1: an invite's public id, its sender, and one live row per address ─────────────────
 
 /**
- * `docs/plans/beta1-join.md`, J1 and PR 1. Each bad row breaks the shape CHECK alone, and the same row
- * with that one column put right is stored first, so no refusal can come from anything else. Then the
- * three keys. That an erasure deletes an invite before its sender is `verify/erasure.ts`'s P2.
+ * `docs/plans/beta1-join.md`, J1 and PR 1: the four rows a writer will store, then the three keys. That
+ * an erasure deletes an invite before its sender is `verify/erasure.ts`'s P2. ⏳ PR 1b adds the CHECK that
+ * refuses every other mix of the three columns, and its proofs here.
  */
 async function verifyJoinInvites(): Promise<void> {
   for (const [column, type] of [
@@ -3527,8 +3526,6 @@ async function verifyJoinInvites(): Promise<void> {
     const add = (v: Partial<typeof schema.admissions.$inferInsert>) =>
       tx.insert(schema.admissions).values({ expiresAt, ...v });
     const used = () => ({ usedAt: new Date(), usedClientId: newId(), householdId });
-    const refusesShape = (v: Partial<typeof schema.admissions.$inferInsert>) =>
-      expectRejectedBy(ADMISSION_JOIN_SHAPE_CHECK, () => add(v), tx);
 
     await assert.doesNotReject(
       tx.transaction(async () => {
@@ -3540,19 +3537,8 @@ async function verifyJoinInvites(): Promise<void> {
       'JOIN-1 1: an invite, a create, a used create and a used invite (its public id kept, its sender cleared) are each storable',
     );
 
-    // Unused: the three together or none. Every mix of them is refused.
     const { publicId, invitedByMemberId } = { ...join, publicId: newId() };
-    const email = 'mixed@example.test';
-    await refusesShape({ email, householdId });
-    await refusesShape({ email, publicId });
-    await refusesShape({ email, invitedByMemberId });
-    await refusesShape({ email, householdId, publicId });
-    await refusesShape({ email, householdId, invitedByMemberId });
-    await refusesShape({ email, publicId, invitedByMemberId });
-    // Used: the sender is cleared, with or without a public id.
-    await refusesShape({ ...used(), invitedByMemberId });
-    await refusesShape({ ...used(), publicId, invitedByMemberId });
-
+    const email = 'keys@example.test';
     // The sender is a membership that exists, and its key does not cascade or clear (NO ACTION).
     await expectRejectedBy(
       'admissions_invited_by_member_id_household_members_id_fk',
@@ -3605,7 +3591,7 @@ async function verifyJoinInvites(): Promise<void> {
   });
 
   console.log(
-    '✓ JOIN-1 1: admissions.public_id and invited_by_member_id are nullable with no default; an unused row holds a household, a public id and a sender together or none of them (each of the six mixes refused), and a used row names no sender; the sender is a real membership, which cannot be deleted while an invite names it; a public id names one row, a used one included; one household has one unused invite per address, an expired one included, and two households may invite one address',
+    '✓ JOIN-1 1: admissions.public_id and invited_by_member_id are nullable with no default; an invite, a create and both used rows are storable; the sender is a real membership, which cannot be deleted while an invite names it; a public id names one row, a used one included; one household has one unused invite per address, an expired one included, and two households may invite one address',
   );
 }
 
