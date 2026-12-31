@@ -15,8 +15,8 @@ import {
   holdsEligibleCreateAdmission,
 } from '../../src/queries/setup/admission';
 import { admitStepOne } from '../../src/admit/core';
+import { HOUSEHOLD_GRAPH } from '../../src/erasure/graph';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
-import { admissionInHousehold } from '../../src/writers/ownership';
 import { setupHousehold } from '../../src/writers/setup';
 import { asTx, orFail, rolledBack, type VerifyContext } from './harness';
 import { accepts } from './last-deploy';
@@ -136,10 +136,12 @@ export async function verifyHouseholdOnlyAdmission(): Promise<void> {
       .values({ email, expiresAt: sql`now() + interval '7 days'`, householdId: household!.id })
       .returning({ id: schema.admissions.id });
 
+    const HOUSEHOLD_ONLY_SCOPE = householdScopeForScript(household!.id);
+    const inGraph = HOUSEHOLD_GRAPH.find((g) => g.table === schema.admissions)!;
     const erased = await tx
       .select({ id: schema.admissions.id })
       .from(schema.admissions)
-      .where(admissionInHousehold(householdScopeForScript(household!.id)));
+      .where(inGraph.householdRows(HOUSEHOLD_ONLY_SCOPE));
     assert.deepEqual(
       erased,
       [row],
