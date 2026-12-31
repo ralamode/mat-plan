@@ -30,11 +30,12 @@ fail() {
   echo "::error::last-deploy: $1"
   exit 1
 }
+# `-x`: an ignored file there came with the swap, because edit_in_place refuses a checkout that has one.
 restore() {
   local dir
   for dir in ${EDITED[@]+"${EDITED[@]}"}; do
     git -C "$dir" checkout -q -- "$MIGRATIONS"
-    git -C "$dir" clean -fdq -- "$MIGRATIONS"
+    git -C "$dir" clean -fdxq -- "$MIGRATIONS"
   done
   rm -rf "$WORK"
 }
@@ -42,9 +43,10 @@ trap restore EXIT
 
 # Before a checkout's migrations are edited in place: CI or --local, and nothing there to lose. `restore`
 # brings back only what this checkout has committed, so anything else there refuses, and so does a folder
-# git can't answer for. In a copy inside another checkout, git answers for the outer one: hence the root.
+# git can't answer for: no checkout, a copy inside another one, an edit git was told not to report, or a
+# restore that doesn't work now.
 edit_in_place() {
-  local dir="$1" top changes
+  local dir="$1" top changes files
   [ "${GITHUB_ACTIONS:-}" = true ] || [ "$LOCAL" = true ] ||
     fail "edits $dir in place; run it in CI, or pass --local"
   [ -d "$dir/$MIGRATIONS" ] || fail "$dir is not a checkout with $MIGRATIONS"
@@ -54,6 +56,13 @@ edit_in_place() {
     fail "git status failed in $dir; refusing to replace its migrations"
   [ -z "$changes" ] ||
     fail "$dir has changes or ignored files under $MIGRATIONS; refusing to replace them"
+  # assume-unchanged (a lower-case letter) and skip-worktree (S).
+  files="$(git -C "$dir" ls-files -v -- "$MIGRATIONS")" ||
+    fail "git ls-files failed in $dir; refusing to replace its migrations"
+  ! LC_ALL=C grep '^[a-zS]' <<<"$files" >&2 ||
+    fail "git was told not to report changes to these files in $dir; refusing to replace them"
+  git -C "$dir" checkout -q -- "$MIGRATIONS" ||
+    fail "git can't restore $MIGRATIONS in $dir; refusing to replace them"
   EDITED+=("$dir")
 }
 
@@ -186,7 +195,7 @@ selftest() {
     { tail -n 40 "$log"; fail "self-test: the old proofs failed, but not on an insert into profiles"; }
   # Back to the base's own migrations, for the real run.
   git -C "$base" checkout -q -- "$MIGRATIONS"
-  git -C "$base" clean -fdq -- "$MIGRATIONS"
+  git -C "$base" clean -fdxq -- "$MIGRATIONS"
   EDITED=()
   echo "✓ last-deploy: a migration that breaks the old code turns this red"
 }

@@ -70,7 +70,8 @@ PGlite migrator (five today). Vitest ignores a file name that matches nothing an
 its JSON report and fails when a file it found has no test there that passed, or when it found none.
 
 It replaces files only where git can bring every one of them back: the folder is the root of a git checkout, `git status`
-answers, and nothing under `packages/db/migrations` is changed, untracked or ignored. Otherwise it refuses, and changes nothing.
+answers, nothing under `packages/db/migrations` is changed, untracked, ignored or hidden from `git status`, and a restore
+works before the swap. Otherwise it refuses, and changes nothing.
 
 **The base is the PR's base** (`resolve-pr-base.sh`: the `main` the checked-out merge was built from). It is the last deploy
 only when production serves that same commit, and nothing checks that today. So this PR adds a rule to the runbook and the

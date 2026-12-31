@@ -45,7 +45,7 @@ case "$*" in
     status=passed
     [ "${STUB:-}" != skipped ] || status=skipped
     { printf '{"testResults":['; sep=''
-      for f in ${files[@]+"${files[@]}"}; do printf '%s{"name":"%s","assertionResults":[{"status":"%s"}]}' "$sep" "$f" "$status"; sep=,; status=passed; done
+      for f in ${files[@]+"${files[@]}"}; do printf '%s{"name":"%s","assertionResults":[{"status":"skipped"},{"status":"%s"}]}' "$sep" "$f" "$status"; sep=,; status=passed; done
       printf ']}'; } >"$report"
     [ "${STUB:-}" != vitest ] ;;
 esac
@@ -155,6 +155,29 @@ untouched "a checkout with an ignored migration" "$tmp/base" 'has changes or ign
 setup
 echo broken >"$tmp/base/.git/index"
 untouched "a checkout whose git status fails" "$tmp/base" 'git status failed'
+for flag in assume-unchanged skip-worktree; do
+  setup
+  git -C "$tmp/base" update-index "--$flag" "$M/0001_a.sql" && echo mine >>"$tmp/base/$M/0001_a.sql"
+  clean base || bad "$flag should hide the edit from git status"
+  untouched "a checkout with an edit hidden by $flag" "$tmp/base" 'told not to report changes'
+done
+setup
+: >"$tmp/base/.git/index.lock"
+untouched "a checkout that git can't restore" "$tmp/base" "git can't restore"
+
+setup
+echo '-- draft' >"$tmp/head/$M/0003_draft.sql"
+go '' probe-table
+red "probe-table refuses a checkout with changes" 'refusing to replace them'
+[ -e "$tmp/head/$M/0003_draft.sql" ] && ok "and the draft migration is left alone" || bad "the draft migration is gone"
+
+# An ignored file in the new checkout is copied in with its migrations, and leaves with them.
+setup
+echo '.DS_Store' >>"$tmp/head/.git/info/exclude" && echo '.DS_Store' >>"$tmp/base/.git/info/exclude"
+echo x >"$tmp/head/$M/.DS_Store"
+go '' run "$tmp/base" && first=$code
+go '' run "$tmp/base"
+[ "$first$code" = 00 ] && [ ! -e "$tmp/base/$M/.DS_Store" ] && ok "a second run on the same base works" || bad "second run: $first, $code" "$out"
 
 setup
 CI_FLAG='' go '' run "$tmp/base"
