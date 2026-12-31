@@ -15,6 +15,35 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### The legacy-movements correction refuses to run beside a set-null link into `movements`, which blocks S1's A4 (added 2026-12-29, the review of the check on the code in production)
+
+- **What & why it's debt:** `packages/db/scripts/corrections/movement-gates.ts` refuses when any foreign key into
+  `movements` doesn't abort a delete. That was right while there was none. A4, the captures migration in
+  [S1's plan](./plans/beta1-g2-s1a-days-kept.md), adds one on `captured_rows`.
+- **Impact:** **blocks A4.** The check on the code in production is red on A4 until the correction in production accepts
+  that link, and there is no exception for it.
+- **Proposed fix:** one small PR before A4: the correction accepts that one link by name, says what a delete does to the
+  captured row, and still refuses any other. It reaches production before A4 merges.
+- **Severity:** medium: nothing is wrong today, and it has to be done before A4.
+
+### A migration that drops a foreign key can't pass the check on the code in production (added 2026-12-29, that check's review)
+
+- **What & why it's debt:** the check is red when a foreign key the old code declares is gone
+  (`packages/db/scripts/verify/last-deploy.ts`, `finish`), so a renamed key can't hide a changed delete rule. A
+  migration that drops one on purpose has no way to say so.
+- **Impact:** none today: no planned migration drops a foreign key. The first one that does is blocked until this is built.
+- **Proposed fix:** a third kind of entry, `gone`, that names the key and is met only when it is absent.
+- **Severity:** low, until such a migration is planned.
+
+### Two CI scripts each add a planted migration to the journal their own way (added 2026-12-29, the review of the check on the code in production)
+
+- **What & why it's debt:** `.github/scripts/last-deploy-run.sh` and `upgrade-selftest.sh` both refuse a dirty checkout,
+  write a planted migration with its journal entry, and restore the folder afterwards. Sharing it means editing the older
+  script, which the first PR left alone.
+- **Impact:** a change to the journal's format has to be made twice; missing one turns `migrate-upgrade` red, not green.
+- **Proposed fix:** one sourced helper file for the three steps.
+- **Severity:** low.
+
 ### No expected streak result has a day that is already final (added 2026-12-30, the review of rows 39 to 43)
 
 - **What & why it's debt:** every row of `packages/shared/src/streak/vectors.json` is today, yesterday or a closed day.
