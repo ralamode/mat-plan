@@ -86,6 +86,19 @@ describe('trainingDay (TD1)', () => {
       ],
     ],
     [
+      'going east an hour before the clocks go forward: the day still ends at the old midnight',
+      [
+        [LONG_AGO, NEW_YORK],
+        ['2027-03-14T06:00Z', LONDON],
+      ],
+      ['2027-03-14T05:00Z', '2027-03-16T12:00Z'],
+      [
+        ['2027-03-14', '2027-03-14T05:00Z'],
+        ['2027-03-15', '2027-03-15T04:00Z'],
+        ['2027-03-16', '2027-03-16T00:00Z'],
+      ],
+    ],
+    [
       '−11 to +14, late in the evening: the next date never comes',
       [
         [LONG_AGO, WEST],
@@ -123,6 +136,20 @@ describe('trainingDay (TD1)', () => {
         ['2027-01-05', '2027-01-05T12:00Z'],
         ['2027-01-06', '2027-01-06T05:00Z'],
         ['2027-01-07', '2027-01-07T00:00Z'],
+      ],
+    ],
+    [
+      'a long way west and back within the hour: the held day still lasts until the west has left it',
+      [
+        [LONG_AGO, EAST],
+        ['2027-01-01T11:00Z', WEST],
+        ['2027-01-01T12:00Z', EAST],
+      ],
+      ['2027-01-01T10:00Z', '2027-01-05T00:00Z'],
+      [
+        ['2027-01-02', '2027-01-01T10:00Z'],
+        ['2027-01-04', '2027-01-03T11:00Z'],
+        ['2027-01-05', '2027-01-04T10:00Z'],
       ],
     ],
     [
@@ -187,6 +214,48 @@ describe('trainingDay (TD1)', () => {
     expect(trainingDay(zones([change, TOKYO], [LONG_AGO, NEW_YORK]), at)).toBe('2027-01-08');
     expect(trainingDay(zones([change, NEW_YORK], [change, TOKYO]), at)).toBe('2027-01-08');
     expect(trainingDay(zones([change, TOKYO], [change, NEW_YORK]), at)).toBe('2027-01-07');
+  });
+
+  // Until 2011 the clocks in St John's went back at 00:01, so the old date came again for 59 minutes.
+  it.each([
+    ['its first midnight ends the held day', '2010-11-06T12:00Z', 'UTC', '02:30'],
+    [
+      'a zone that is behind keeps the day to its own midnight',
+      '2010-11-06T12:00Z',
+      NEW_YORK,
+      '04:00',
+    ],
+    [
+      'a change in the hour that came again waits for the second midnight',
+      '2010-11-07T03:00Z',
+      'UTC',
+      '03:30',
+    ],
+  ])('leaves a zone whose clocks go back past midnight once: %s', (_, change, zone, begins) => {
+    const history = zones(['2010-01-01T00:00Z', 'America/St_Johns'], [change, zone]);
+    const start = Math.max(Date.parse(change), Date.parse('2010-11-07T02:00Z'));
+    for (let at = start; at < Date.parse('2010-11-07T05:00Z'); at += 60_000) {
+      const expected = at < Date.parse(`2010-11-07T${begins}Z`) ? '2010-11-06' : '2010-11-07';
+      expect(trainingDay(history, new Date(at)), new Date(at).toISOString()).toBe(expected);
+    }
+  });
+
+  it('counts the clocks going back to the day before as leaving the held day', () => {
+    // Changed in the one minute St John's first read 7 November: from 02:31Z it follows London.
+    const history = zones(
+      ['2010-01-01T00:00Z', 'America/St_Johns'],
+      ['2010-11-07T02:30:30Z', LONDON],
+    );
+    expect(trainingDay(history, new Date('2010-11-07T02:31Z'))).toBe('2010-11-07');
+    expect(trainingDay(history, new Date('2010-11-07T23:59Z'))).toBe('2010-11-07');
+    expect(trainingDay(history, new Date('2010-11-08T00:00Z'))).toBe('2010-11-08');
+  });
+
+  it('holds the day when the old zone’s clocks go back at midnight itself, before the date changes', () => {
+    // Santiago reads 23:59 then 23:00 again on 3 April 2027, so its 4 April begins at 04:00Z.
+    const history = zones([LONG_AGO, 'America/Santiago'], ['2027-04-03T20:00Z', LONDON]);
+    expect(trainingDay(history, new Date('2027-04-04T03:59Z'))).toBe('2027-04-03');
+    expect(trainingDay(history, new Date('2027-04-04T04:00Z'))).toBe('2027-04-04');
   });
 
   it('ignores a change that has not happened yet', () => {

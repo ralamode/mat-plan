@@ -1,4 +1,4 @@
-import { localDayIso } from './local-day';
+import { localDateParts, localDayIso } from './local-day';
 
 /**
  * **Which day it is for an athlete** (spec § The training day; Beta 1 gate 2, S1 A1), from the time
@@ -21,32 +21,62 @@ const DAY_MS = 86_400_000;
 /** `YYYY-MM-DD` sorts as text. */
 const later = (a: string, b: string) => (a > b ? a : b);
 
+/** The date is `held` until `leaves`, then the later of `held` and the local date in `zone`. */
+type Rule = { zone: string; held: string; leaves: number };
+
+const dayBy = ({ zone, held, leaves }: Rule, at: number) =>
+  at < leaves ? held : later(held, localDayIso(zone, new Date(at)));
+
+/** How far the clocks in `zone` are ahead of UTC, to the minute. */
+function clockOffset(zone: string, at: number): number {
+  const { year, month, day, hour, minute } = localDateParts(zone, new Date(at));
+  return Date.UTC(+year, +month - 1, +day, +hour, +minute) - Math.floor(at / 60_000) * 60_000;
+}
+
+/**
+ * The first instant, from `from` on, when `rule` no longer gives `held`. It is found once, not asked
+ * again at each read: clocks that go back past midnight bring `held` back, and it must not count twice.
+ */
+function firstLeaves(rule: Rule, held: string, from: number): number {
+  const midnight = Date.parse(`${held}T00:00:00Z`) + DAY_MS;
+  let at = Math.max(from, rule.leaves);
+  while (dayBy(rule, at) === held) {
+    // The next midnight, if the clocks don't change before it. If they do, go on from that change.
+    const offset = clockOffset(rule.zone, at);
+    let next = midnight - offset;
+    if (clockOffset(rule.zone, next) !== offset) {
+      let same = at;
+      while (next - same > 1) {
+        const middle = Math.floor((same + next) / 2);
+        if (clockOffset(rule.zone, middle) === offset) same = middle;
+        else next = middle;
+      }
+    }
+    at = next;
+  }
+  return at;
+}
+
 /**
  * The athlete's date at `instant`. With one zone it is the local date there, before its `from` too.
  *
- * **At a change the date `held` just before it stays until the old rule would next leave it.** From
- * then on it is the later of `held` and the local date in the new zone. The old rule is every change
- * before this one, so two in a row compose. So the date never goes back and no date comes twice: going
- * west `held` lasts longer, and going east the next day is shorter or never comes (`dayOccurs`).
+ * **At a change the date `held` just before it stays until the old rule first leaves it.** From then
+ * on it is the later of `held` and the local date in the new zone. The old rule is every change before
+ * this one, so two in a row compose. So the date never goes back and no date comes twice: going west
+ * `held` lasts longer, and going east the next day is shorter or never comes (`dayOccurs`).
+ *
+ * The zone being followed is read as it is: if its own clocks go back past midnight, its date does too.
+ * No zone's rules do that now; the last was in 2010.
  */
 export function trainingDay(history: ZoneHistory, instant: Date): string {
   const [first, ...changes] = [...history].sort((a, b) => a.from.getTime() - b.from.getTime());
-  const held: string[] = [];
-
-  /** The date at `at` by the first zone and the first `count` changes, whose `held` is known. */
-  const dayAfter = (count: number, at: Date) => {
-    let day = localDayIso(first!.zone, at);
-    for (let i = 0; i < count && changes[i]!.from <= at; i += 1) {
-      if (day !== held[i]) day = later(held[i]!, localDayIso(changes[i]!.zone, at));
-    }
-    return day;
-  };
-
-  for (const [i, change] of changes.entries()) {
-    if (change.from > instant) break;
-    held.push(dayAfter(i, new Date(change.from.getTime() - 1)));
+  let rule: Rule = { zone: first!.zone, held: '', leaves: -Infinity };
+  for (const { from, zone } of changes) {
+    if (from > instant) break;
+    const held = dayBy(rule, from.getTime() - 1);
+    rule = { zone, held, leaves: firstLeaves(rule, held, from.getTime()) };
   }
-  return dayAfter(held.length, instant);
+  return dayBy(rule, instant.getTime());
 }
 
 /**
