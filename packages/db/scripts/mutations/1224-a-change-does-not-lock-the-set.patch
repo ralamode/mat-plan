@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/writers/day/amend-row.ts b/packages/db/src/writers/day/amend-row.ts
+index e686d29c2..4db91adb3 100644
+--- a/packages/db/src/writers/day/amend-row.ts
++++ b/packages/db/src/writers/day/amend-row.ts
+@@ -69,8 +69,7 @@ export async function amendRow(
+           entrySessionIsItsAthletes(),
+         ),
+       )
+-      .limit(1)
+-      .for('update', { of: schema.entries });
++      .limit(1);
+     if (!entry || entry.deletedAt !== null) refuse(ROW_REFUSAL.not_found);
+ 
+     // 3 — the window, from the entry's own day; an archived athlete's day is read-only.

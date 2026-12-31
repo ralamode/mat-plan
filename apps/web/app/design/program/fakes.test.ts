@@ -4073,6 +4073,24 @@ describe('the fake DayActions: un-ticked sets, replays and origins (P78–P81)',
     parses(plan());
   });
 
+  it('`ROW_RESULTS.staleChange`: 1101 at 30, changed to 35 elsewhere, then to 45 from a screen showing 30', async () => {
+    const start = PENDING_DAY_PLAN_FIXTURES['unticked-set'];
+    const { actions, plan } = g1Day('unticked-set');
+    const at30 = { quantities: [sec(30)] };
+    const { entryPublicId } = succeeded(await actions.logRow(tickSet(start, NECK, 1, at30)));
+    const { profilePublicId } = start;
+    const change = (n: number) => ({
+      profilePublicId,
+      entryPublicId,
+      values: { quantities: [sec(n)] },
+      seenValues: at30,
+    });
+    succeeded(await actions.amendRow(change(35)));
+    const before = structuredClone(plan());
+    expect(await actions.amendRow(change(45))).toEqual(ROW_RESULTS.staleChange);
+    expect(plan()).toEqual(before);
+  });
+
   it('P81 `origins-and-marked-weight`: a ✓ derives typed and prescribed; an amend of one field leaves the other origins and the mark', async () => {
     const start = PENDING_DAY_PLAN_FIXTURES['origins-and-marked-weight'];
     const { actions, plan } = g1Day('origins-and-marked-weight');

@@ -7,8 +7,11 @@ import { z } from 'zod';
 import * as catalogOption from '../catalog/option';
 import * as clearDayShapes from '../clear-day-shapes';
 import * as hide from '../hide';
+import * as historyShapes from '../history/shapes';
+import * as historyWrites from '../history/writes';
 import * as sharedRoot from '../index';
 import * as practiceShapes from '../practice-shapes';
+import * as progressShapes from '../progress/shapes';
 import * as setupShapes from '../setup-shapes';
 import { quantitySlotSchema } from '../quantity-slots';
 import * as streakFacts from '../streak/facts';
@@ -75,6 +78,8 @@ const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
   'catalog/option': catalogOption,
   'clear-day-shapes': clearDayShapes,
   hide,
+  'history/shapes': historyShapes,
+  'history/writes': historyWrites,
   'practice-shapes': practiceShapes,
   'program/dueness': dueness,
   'program/index': contract,
@@ -85,6 +90,7 @@ const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
   'program/weight-check': weightCheck,
   'program/kept-weights-form': keptWeightsForm,
   'program/writes': writes,
+  'progress/shapes': progressShapes,
   'setup-shapes': setupShapes,
   'streak/facts': streakFacts,
   'streak/shapes': streakShapes,

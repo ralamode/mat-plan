@@ -726,6 +726,19 @@ describe('the row writes', () => {
     ).toEqual({ profilePublicId: A_PROFILE, entryPublicId: AN_ENTRY, values: { quantities: [] } });
   });
 
+  it('RowAmend carries the numbers the row showed, and a page loaded before it did sends none', () => {
+    const amend = {
+      profilePublicId: A_PROFILE,
+      entryPublicId: AN_ENTRY,
+      values: { quantities: [] },
+    };
+    const seenValues = { reps: 8, quantities: [] };
+    expect(rowAmendSchema.parse({ ...amend, seenValues })).toEqual({ ...amend, seenValues });
+    expect(rowAmendSchema.parse(amend)).toEqual(amend);
+    expect(rowAmendSchema.safeParse({ ...amend, seenValues: { reps: -1 } }).success).toBe(false);
+    expect(rowAmendSchema.safeParse({ ...amend, seenValues: null }).success).toBe(false);
+  });
+
   it('RowResult is the entry with the values written, or one of the named refusals', () => {
     const written = {
       reps: 8,

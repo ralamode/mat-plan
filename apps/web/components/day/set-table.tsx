@@ -494,7 +494,7 @@ function SetRow({
   useEarlyInput(r, change, inputs, tickRef);
   const controlGone = useControlGone(r, change, name, nameRef);
   const hasMessage = r.error !== null;
-  const status = hasRowStatus(r, change);
+  const status = hasRowStatus(change);
   const { set } = row;
   // A layout effect, so the card drops its tint before the paint. The case it protects is a REFUSED
   // CHANGE (Reload included): that refusal does not change what the row shows, so `use-row.ts`'s
@@ -708,7 +708,7 @@ function SetRow({
             colSpan={span}
             // Typed over, the ✕ sits under this row's ✓: twice the room below it as above, so a
             // tap that lands low does not reach the next set's ✓ (which would send this change).
-            className={change.dirty ? 'pb-3' : 'pb-1'}
+            className={change.status.cancel ? 'pb-3' : 'pb-1'}
           >
             {/* The status first, so Change's ✕ stays directly under the ✓ (maintainer, 2026-11-17). */}
             {status ? (

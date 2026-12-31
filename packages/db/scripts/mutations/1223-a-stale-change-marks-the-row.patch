@@ -1,0 +1,15 @@
+diff --git a/packages/db/src/writers/day/amend-row.ts b/packages/db/src/writers/day/amend-row.ts
+index e686d29c2..8a3d8e51f 100644
+--- a/packages/db/src/writers/day/amend-row.ts
++++ b/packages/db/src/writers/day/amend-row.ts
+@@ -110,6 +110,10 @@ export async function amendRow(
+     //      the `amended` mark, and the answer is the row as stored. The entry is locked (step 2), so of
+     //      two Changes in flight the second reads the first's numbers here. Numbers already stored are
+     //      a retry whose answer was lost, and are accepted as ever.
++    await tx
++      .update(schema.entries)
++      .set({ amended: true })
++      .where(and(eq(schema.entries.id, entry.id), eq(schema.entries.profileId, profile.id)));
+     const { seenValues } = input;
+     if (seenValues && !sameRowValues(seenValues, logged) && !sameRowValues(values, logged)) {
+       return { ok: true, entryPublicId: input.entryPublicId, values: logged, applied: false };

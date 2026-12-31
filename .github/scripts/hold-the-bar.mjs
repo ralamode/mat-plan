@@ -73,6 +73,7 @@ const BAR_PATHSPECS = [
   '.github/workflows/*',
   '.github/scripts/*',
   '.github/audit-exceptions.json',
+  'packages/db/scripts/last-deploy/*.json', // what a migration may change under the code in production
   '.husky/*',
   ':(glob)**/tsconfig*.json',
   ':(glob)**/eslint.config.*',

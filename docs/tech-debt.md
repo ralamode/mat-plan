@@ -15,6 +15,35 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### The legacy-movements correction refuses to run beside a set-null link into `movements`, which blocks S1's A4 (added 2026-12-29, the review of the check on the code in production)
+
+- **What & why it's debt:** `packages/db/scripts/corrections/movement-gates.ts` refuses when any foreign key into
+  `movements` doesn't abort a delete. That was right while there was none. A4, the captures migration in
+  [S1's plan](./plans/beta1-g2-s1a-days-kept.md), adds one on `captured_rows`.
+- **Impact:** **blocks A4.** The check on the code in production is red on A4 until the correction in production accepts
+  that link, and there is no exception for it.
+- **Proposed fix:** one small PR before A4: the correction accepts that one link by name, says what a delete does to the
+  captured row, and still refuses any other. It reaches production before A4 merges.
+- **Severity:** medium: nothing is wrong today, and it has to be done before A4.
+
+### A migration that drops a foreign key can't pass the check on the code in production (added 2026-12-29, that check's review)
+
+- **What & why it's debt:** the check is red when a foreign key the old code declares is gone
+  (`packages/db/scripts/verify/last-deploy.ts`, `finish`), so a renamed key can't hide a changed delete rule. A
+  migration that drops one on purpose has no way to say so.
+- **Impact:** none today: no planned migration drops a foreign key. The first one that does is blocked until this is built.
+- **Proposed fix:** a third kind of entry, `gone`, that names the key and is met only when it is absent.
+- **Severity:** low, until such a migration is planned.
+
+### Two CI scripts each add a planted migration to the journal their own way (added 2026-12-29, the review of the check on the code in production)
+
+- **What & why it's debt:** `.github/scripts/last-deploy-run.sh` and `upgrade-selftest.sh` both refuse a dirty checkout,
+  write a planted migration with its journal entry, and restore the folder afterwards. Sharing it means editing the older
+  script, which the first PR left alone.
+- **Impact:** a change to the journal's format has to be made twice; missing one turns `migrate-upgrade` red, not green.
+- **Proposed fix:** one sourced helper file for the three steps.
+- **Severity:** low.
+
 ### No expected streak result has a day that is already final (added 2026-12-30, the review of rows 39 to 43)
 
 - **What & why it's debt:** every row of `packages/shared/src/streak/vectors.json` is today, yesterday or a closed day.
@@ -66,14 +95,53 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   test per schema built on it.
 - **Severity:** low.
 
-### A revoked excusal can keep a reason no screen shows (added 2026-12-29, the streak shapes' review)
+### No sample data shows an extra with a distance unit (added 2026-12-30, the History shapes' review)
 
-- **What & why it's debt:** `excusalsOf` (`packages/shared/src/streak/shapes.ts`) leaves out a revoked
-  excusal that keeps no final day. Its row stays, so a repeated revoke is known, and its reason with it.
-- **Impact:** the reason stays stored where its owner cannot see it, except in a full copy. No writer exists yet.
-- **Proposed fix:** before S2's writer, decide: clear the reason when no final day is kept
-  (recommended), or list the excusal. Then add the answer to the data inventory.
-- **Severity:** medium, before S2.
+- **What & why it's debt:** every extra in `packages/shared/src/history/fixtures.ts` and `progress/fixtures.ts` has
+  `unit: null`. The samples have no movement measured by distance.
+- **Impact:** none yet. A Last time or History screen built from the samples could drop the unit, show "1 × 2.5" for
+  2.5 miles, and still pass its tests.
+- **Proposed fix:** add a distance movement to the samples, with one extra of 2.5 `mi`, before the first screen that
+  shows an extra's amount.
+- **Severity:** low.
+
+### What a deleted set or note still shows on a day (added 2026-12-30, the History shapes' privacy review)
+
+- **What & why it's debt:** three gaps. (1) A note on a planned item whose own sets were all deleted, while the workout
+  keeps another, has no screen on a day over seven days old: three docblocks in `program/day-shapes.ts` say an item with
+  no logged row is absent, so nobody could remove the note once the sets are erased. (2) An un-ticked set's numbers stay
+  on its row for seven days where a forgotten set can be added, not two, and no spec line decides that. (3) `PERSON_KEY`
+  in `streak/shapes.test.ts` (#1360) misses `untickedBy`, `clearedBy`, `restoredBy`, `loggedBy` and a membership's id.
+- **Impact:** none yet. No writer stores a note, and no read sends these.
+- **Proposed fix:** before S5 stores a note, list an item with a note and no row, with a fixture. S3b keeps `unticked` to
+  `writable` days or the spec states the exception. F0's groups shapes widen the pattern, `endedBy` allowed by name.
+- **Severity:** medium, before S5.
+
+### Two reads gate 2's History screens need have no shape yet (added 2026-12-30, the History shapes' review)
+
+- **What & why it's debt:** "Forgot to log something?" lists the last seven days' workouts with sets missing, and
+  a cleared day's Restore all says which records did not come back. No read holds the first, and
+  `restoreClearResultSchema` only counts. A day's deleted weigh-ins have no shape either: H9 shows them with Put back, and
+  needs `canCorrect` on a live one. `canAddForgotten` is also accepted on a `writable` day, which its docblock rules out.
+- **Impact:** none until S3b. Each is an added read or an added key.
+  `showsOnlyLogged` reads the flag, but its callers in `queries/day/day-plan.ts` and `program/fixtures/build.ts` pass two
+  others, so setting it on the plan alone would drop the unlogged workouts.
+- **Proposed fix:** H3b adds the first, the check on the flag and the flag to both calls, R5 the second, H9's PR the weigh-ins, each with its own fixture.
+- **Severity:** low.
+
+### What the History and Progress shapes leave to the slices that use them (added 2026-12-30, the History shapes' review)
+
+- **What & why it's debt:** `tolerantDayPlanSchema` repairs `slot` and `origin` only, so a later sixth activity or
+  a new `deleted` kind would fail an older native client's whole day. The oldest row of a weigh-in range has no
+  reading before it for "From the one before". `program/` reads `ACTIVITIES` from `history/words`, the one import that
+  way round. The restore's answers have no maximum, one workout card may be sent twice, and the spec orders a day's
+  sets by when they were made while the history cursor orders them by workout. `progress/shapes.ts` is tested from
+  `history/shapes.test.ts`. Correcting an unplanned set or an activity answers no stored values, unlike
+  `rowResultSchema`.
+- **Impact:** none yet. No native client exists and nothing sends these.
+- **Proposed fix:** S4 adds the earlier reading and settles the order; S3b moves the activity words to their own
+  file and splits the test; the tolerant reader drops a member it does not know before the first native client.
+- **Severity:** low.
 
 ### The streak's lists have no page size, and today carries no date (added 2026-12-29, the streak shapes' review)
 
@@ -100,9 +168,10 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 ### The form of a time zone's name is written in two places (added 2026-12-29, the streak shapes' review)
 
 - **What & why it's debt:** `zoneNameSchema` (`packages/shared/src/streak/shapes.ts`) and `isIanaTimeZone`
-  (`apps/web/lib/date.ts`) each say which names are taken. They agree today.
+  (`packages/shared/src/local-day.ts`) each say which names are taken. They agree today.
 - **Impact:** a change to one could let a zone through that the other refuses.
-- **Proposed fix:** S1 moves the rule beside the training day in `packages/shared`, and both read it.
+- **Proposed fix:** the rule is in `packages/shared` since S1's first PR, so the schema can read its form from there.
+  Its comment still names the rule's old home, `apps/web/lib/date.ts`, which re-exports it.
 - **Severity:** low.
 
 ### The archive action spells `not_owner` itself (added 2026-12-29, the streak shapes' review)
@@ -1989,11 +2058,13 @@ success.` Harmless there — nothing referenced the files yet.
   resolves correctly. The V1-9 set edit that first did this is deleted (LEGACY-1); 11c-ii's revive
   does the same (`logRow` in `writers/day/log-row.ts`: the entry it brings
   back and the set it soft-deletes); v1.5 sync must find all of them.
-- **Impact:** none today — there is a single ONLINE writer (no offline outbox until v1.5), so `now()` is
-  always `> created_at` and no two devices race an edit. Correct for the current deployment.
+- **Impact:** none today: every write is online (no offline outbox until v1.5), so `now()` is always
+  `> created_at`. Two devices can still edit one set, and an edit from the one showing older numbers is
+  not saved (`seenValues` in `amendRow`; [plan](./plans/td-stale-change.md)).
 - **Proposed fix:** at **v1.5** (offline + TanStack Query + the sync outbox), take the client `updated_at`
   in the row-amend schema, thread it into the writer, and add `.where(incoming >= stored)` to the UPDATE
-  (the same LWW guard the sync path applies to every mutable row).
+  (the same LWW guard the sync path applies to every mutable row). A write judged by that timestamp
+  carries no `seenValues` ([ADR 0010](./decisions/0010-api-transports.md) → Delta 2026-12-30).
 - **Severity:** low (deferred with the rest of the offline/LWW work).
 
 ## `profiles.routine_config` is JSONB — a knowing exception to the typed-columns rule (V1-18)

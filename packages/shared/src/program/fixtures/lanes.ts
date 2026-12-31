@@ -47,7 +47,15 @@ export const LANE_BLOCKS = {
   'contract-runner': { mutations: [[720, 729]], ordinals: [[19000, 19999]], athletes: [[15, 19]] },
   /** Lane L (the day page) runs two seats, each with its own block. */
   'lane-l-seat-2': { mutations: [[730, 734]], ordinals: [[20500, 20999]], athletes: [[25, 29]] },
-  'lane-l-seat-1': { mutations: [[735, 739]], ordinals: [[20000, 20499]], athletes: [[20, 24]] },
+  'lane-l-seat-1': {
+    mutations: [
+      [735, 739],
+      // 1220–1229: board, 2026-12-29
+      [1220, 1229],
+    ],
+    ordinals: [[20000, 20499]],
+    athletes: [[20, 24]],
+  },
   /** Lane P (the program pages). */
   'lane-p': { mutations: [[740, 749]], ordinals: [[21000, 21999]], athletes: [[30, 39]] },
   /** Lane O (onboarding). */

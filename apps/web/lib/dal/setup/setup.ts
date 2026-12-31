@@ -102,19 +102,27 @@ function reportClerkUnavailable(): void {
 
 /**
  * How long setup waits for Clerk. Clerk's SDK sets no limit and takes no abort signal, so a stalled
- * read lasts until Node's own `fetch` gives up, in minutes, and `/p` stays on its loading state,
- * Sign out included, until then.
+ * read lasts until Node's own `fetch` gives up, in minutes. Without this limit `/p` would stay on its
+ * loading state, Sign out included, until then.
  */
 const CLERK_READ_LIMIT_MS = 5_000;
 
-/** `read`'s answer, or a throw once the limit passes. A late answer or error is dropped. */
-async function withinClerkLimit<T>(read: Promise<T>): Promise<T> {
+/**
+ * `read`'s answer, or a throw once the limit passes. A late answer or error is dropped. `signal` is
+ * aborted at the limit, so a read of several steps can stop between them.
+ */
+async function withinClerkLimit<T>(read: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const deadline = new AbortController();
+  const answer = read(deadline.signal);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('Clerk read timed out')), CLERK_READ_LIMIT_MS);
+    timer = setTimeout(() => {
+      deadline.abort();
+      reject(new Error('Clerk read timed out'));
+    }, CLERK_READ_LIMIT_MS);
   });
   try {
-    return await Promise.race([read, limit]);
+    return await Promise.race([answer, limit]);
   } finally {
     clearTimeout(timer);
   }
@@ -142,9 +150,11 @@ async function projectClerkUser(
   clerkUserId: string,
 ): Promise<{ verifiedPrimaryEmail: string | null } | typeof CLERK_UNAVAILABLE> {
   try {
-    const user = await withinClerkLimit(
-      clerkClient().then((client) => client.users.getUser(clerkUserId)),
-    );
+    const user = await withinClerkLimit(async (signal) => {
+      const client = await clerkClient();
+      signal.throwIfAborted(); // the page has its answer: don't ask Clerk for one nobody reads
+      return client.users.getUser(clerkUserId);
+    });
     const primaryId = user.primaryEmailAddressId;
     const primary =
       primaryId === null
