@@ -39,7 +39,7 @@ const namers = deployed.filter((f) => codeMentions(join(REPO, f), TABLE));
 const EVERY_COLUMN = [
   /\.(?:select|selectDistinct|returning)\(\s*\)/,
   /\.selectDistinctOn\(\s*\[[^\]]*\]\s*\)/,
-  /\.(?:select\w*|returning)\([^{;]*\{[^}]*(?:[:{,]|\.\.\.)\s*(?:schema\s*\.\s*)?admissions\s*[,}]/,
+  /\.(?:select\w*|returning)\([^{;]*\{(?:[^}]*(?:[:{,]|\.\.\.))?\s*(?:schema\s*\.\s*)?admissions\s*[,}]/,
   /\bquery\s*\.\s*admissions\b/,
   /\bgetTableColumns\(\s*(?:schema\s*\.\s*)?admissions\b/,
 ];
@@ -62,6 +62,7 @@ describe('deployed code never names every column of admissions', () => {
     'db.selectDistinctOn([admissions.email]).from(admissions)',
     'db.select({ admission: schema.admissions }).from(schema.admissions)',
     'db.select({ id: admissions.id, admissions }).from(admissions)',
+    'db.select({ admissions }).from(admissions)',
     'db.select({ ...admissions }).from(admissions)',
     'tx.update(admissions).set(x).returning({ row: admissions })',
     'db.query.admissions.findFirst()',
