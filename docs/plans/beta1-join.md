@@ -531,18 +531,20 @@ address, so neither can collide under a key without it. It states the rule and k
 
 ### PR 1b — `db`: the CHECK on an invite's shape
 
-| Path                                              | Change | What & why                                                                                             |
-| ------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------ |
-| `packages/db/src/schema.ts` + generated migration | EDIT   | `admissions_join_shape_check` (J1), with its timeouts and Squawk reason                                |
-| `packages/db/scripts/verify/schema.ts`            | EDIT   | Each of the six mixes on an unused row, and a used row that names a sender, is refused by the CHECK    |
-| `packages/db/scripts/mutations/`                  | EDIT   | `1230`–`1232`, one per half of the CHECK; `935` is cut again, since its row would trip the CHECK first |
+| Path                                                 | Change | What & why                                                                                                                                        |
+| ---------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/db/src/schema.ts` + generated migration    | EDIT   | `admissions_join_shape_check` (J1), with its timeouts and Squawk reason                                                                           |
+| `packages/db/scripts/verify/schema.ts`               | EDIT   | Each of the six mixes on an unused row, and a used row that names a sender, is refused by the CHECK                                               |
+| `packages/db/scripts/mutations/`                     | EDIT   | `1230`–`1232`, one per half of the CHECK; `935` is cut again, since its row would trip the CHECK first                                            |
+| `docs/runbooks.md`, the notes that say "until PR 1b" | EDIT   | The migration's failure entry, with the `23514` case; the `admissions` docblock, `test-database.ts` and `program-writers.md` say the CHECK exists |
 
 **Merge gates.** (1) PR 1's migration is applied, and production serves PR 1's code. (2) On the day, on
-production and on preview, the count of unused rows with a `household_id` is 0. The CHECK reads a column
-that already exists, so its scan can fail: the `squawk-ignore` reason cites that dated count and the
-table's size. No `NOT VALID` split is needed at this size. **If it fails** (`23514`), the file rolls back
-and every later migration waits behind it: `admit --remove <address>` for the row, then run the
-migration workflow again.
+production and on preview, no row breaks the rule: the count `WHERE NOT (<the CHECK's expression>)` is 0,
+used rows included. The CHECK reads columns that already exist, so its scan can fail: the `squawk-ignore`
+reason cites that dated count and the table's size. No `NOT VALID` split is needed at this size. **If it
+fails** (`23514`), the file rolls back and every later migration waits behind it. `admit --remove
+<address>` clears an unused row only, and then the migration workflow runs again; a used row that names a
+sender needs a correction.
 
 **It is on `main` and applied before PR 3 merges.** PR 3 is the first code that writes an invite, so until
 then no row can break the rule. PR 2 does not wait for it.
@@ -825,7 +827,7 @@ No blocking finding. The migration applies over production's rows as designed.
 
 | #   | Critique (short)                                                                           | Verdict      | Resolution                                                                                                                                   |
 | --- | ------------------------------------------------------------------------------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 50  | The CHECK reads an existing column, so its scan can fail and hold up every later migration | **accepted** | PR 1: a dated count as a merge gate, and what to do if it fails                                                                              |
+| 50  | The CHECK reads an existing column, so its scan can fail and hold up every later migration | **accepted** | PR 1b: a dated count as a merge gate, and what to do if it fails                                                                             |
 | 51  | No deploy window, and nothing makes PR 2 wait for PR 1's migration                         | **accepted** | PR 1                                                                                                                                         |
 | 52  | The lock order left out the admit lock, and the member removal took it in reverse          | **accepted** | J2, J3, J9                                                                                                                                   |
 | 53  | Three proofs could not fail, because a second guard covers each                            | **accepted** | J2 step 5, § Tests                                                                                                                           |
