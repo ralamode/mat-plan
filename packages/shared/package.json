@@ -16,6 +16,7 @@
     "./history/shapes": "./src/history/shapes.ts",
     "./history/words": "./src/history/words.ts",
     "./history/writes": "./src/history/writes.ts",
+    "./local-day": "./src/local-day.ts",
     "./program/dueness": "./src/program/dueness.ts",
     "./program/fixtures": "./src/program/fixtures/index.ts",
     "./program/fixtures/pending": "./src/program/fixtures/pending.ts",
@@ -34,6 +35,7 @@
     "./streak/fixtures": "./src/streak/fixtures.ts",
     "./streak/shapes": "./src/streak/shapes.ts",
     "./streak/words": "./src/streak/words.ts",
+    "./training-day": "./src/training-day.ts",
     "./values": "./src/values.ts"
   },
   "scripts": {

@@ -168,9 +168,10 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 ### The form of a time zone's name is written in two places (added 2026-12-29, the streak shapes' review)
 
 - **What & why it's debt:** `zoneNameSchema` (`packages/shared/src/streak/shapes.ts`) and `isIanaTimeZone`
-  (`apps/web/lib/date.ts`) each say which names are taken. They agree today.
+  (`packages/shared/src/local-day.ts`) each say which names are taken. They agree today.
 - **Impact:** a change to one could let a zone through that the other refuses.
-- **Proposed fix:** S1 moves the rule beside the training day in `packages/shared`, and both read it.
+- **Proposed fix:** the rule is in `packages/shared` since S1's first PR, so the schema can read its form from there.
+  Its comment still names the rule's old home, `apps/web/lib/date.ts`, which re-exports it.
 - **Severity:** low.
 
 ### The archive action spells `not_owner` itself (added 2026-12-29, the streak shapes' review)
