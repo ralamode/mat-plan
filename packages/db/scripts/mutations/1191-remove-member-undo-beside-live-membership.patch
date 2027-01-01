@@ -1,10 +1,10 @@
 diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
 --- a/packages/db/scripts/corrections/remove-member.ts
 +++ b/packages/db/scripts/corrections/remove-member.ts
-@@ -412,7 +412,7 @@ async function undo({ tx, apply, appliesHere }: Run, group: Group, publicId: str
+@@ -421,7 +421,7 @@ async function undo({ tx, apply, appliesHere }: Run, group: Group, publicId: str
+       'this adult was added back and left again since this removal, so it is out of date; nothing changed',
+     );
    }
-   const target = group.hidden.find((m) => m.publicId === publicId);
-   if (!target) return refuse('no membership with this id is in this group; nothing changed');
 -  if ((await liveMembershipsOf(tx, [target.clerkUserId])).length > 0) {
 +  if ((await liveMembershipsOf(tx, [])).length > 0) {
      return refuse(

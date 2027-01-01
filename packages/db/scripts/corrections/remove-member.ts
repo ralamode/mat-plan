@@ -412,6 +412,15 @@ async function undo({ tx, apply, appliesHere }: Run, group: Group, publicId: str
   }
   const target = group.hidden.find((m) => m.publicId === publicId);
   if (!target) return refuse('no membership with this id is in this group; nothing changed');
+  // A later hidden membership of the same account means they were added back and left again since:
+  // bringing this one back would undo that later removal too. Join dates, as `removalIssue` orders.
+  if (
+    group.hidden.some((m) => m.clerkUserId === target.clerkUserId && m.joinedAt > target.joinedAt)
+  ) {
+    return refuse(
+      'this adult was added back and left again since this removal, so it is out of date; nothing changed',
+    );
+  }
   if ((await liveMembershipsOf(tx, [target.clerkUserId])).length > 0) {
     return refuse(
       'this account has a live membership already, in this group or another; nothing changed',

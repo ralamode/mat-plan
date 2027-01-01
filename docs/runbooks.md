@@ -3841,7 +3841,9 @@ line with `--apply` at the end.
 
 - **`✓ brought back membership …`: delete the ledger entry,** because a replay would remove them again, and tell
   the adult they are back.
-- **It refused: keep the entry.** It refuses an adult who is in a group already, this one or another.
+- **It refused: keep the entry.** It refuses an adult who is in a group already, this one or another, and
+  one who was added back and left again since this removal (`… so it is out of date`): the later removal
+  stands, and a return now is a new membership ("A tester can't get in", step 4).
 - **A lost connection:** run it again. `this membership is live, so there is nothing to undo` means it went
   through: delete the entry, as above.
 
@@ -3853,15 +3855,15 @@ membership ("A tester can't get in", step 4).
 For each `member` line that ["Recover prod after a bad migration"](#recover-prod-after-a-bad-migration--restore-from-a-neon-branch) lists, before the app is
 re-enabled: the undo's command with `--replay` in place of `--undo`, both ids from the entry, first dry, then with `--apply`.
 
-| It says                                             | What it means                                                                                                                                                                                 |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `✓ removed membership … again`                      | Done. If the group had let this adult back in since, the restore lost that newer membership: bind them again once an admin confirms they still belong in it ("A tester can't get in", step 5) |
-| `This membership is already hidden.`                | The restore point was after the removal. Nothing to do                                                                                                                                        |
-| `No membership with this id is in this database. …` | The adult joined after the restore point. Check that against the cut's date; if it does not fit, the id is wrong: stop                                                                        |
-| `this would leave the group with no admin …`        | The admin who stayed joined after the restore point. The maintainer binds them first (`household-claim-2026-10-25`), then replays                                                             |
-| `that membership is in another group …`             | The two ids are from different entries. Stop, and read the ledger again                                                                                                                       |
-| `no group with this id is here …`                   | The group was set up after the restore point, or an earlier entry erased it. Check its date against the cut: nothing to remove. If the date does not fit, the id is wrong: stop               |
-| `this group is hidden …`                            | Nobody has access to it. Nothing to remove                                                                                                                                                    |
+| It says                                             | What it means                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `✓ removed membership … again`                      | Done. If the group had let this adult back in since, the restore lost that newer membership: bind them again once an admin confirms they still belong in it ("A tester can't get in", step 5)                                                                                                                                                      |
+| `This membership is already hidden.`                | The restore point was after the removal. Nothing to do                                                                                                                                                                                                                                                                                             |
+| `No membership with this id is in this database. …` | The adult joined after the restore point. Check that against the cut's date; if it does not fit, the id is wrong: stop                                                                                                                                                                                                                             |
+| `this would leave the group with no admin …`        | The admin who stayed joined after the restore point. Before binding anyone, read every `member` entry for this group in the ledger: bind only an admin no later entry removed. The maintainer binds them (`household-claim-2026-10-25`), then replays. If every admin who stayed was removed later, or it is unclear: stop, the maintainer decides |
+| `that membership is in another group …`             | The two ids are from different entries. Stop, and read the ledger again                                                                                                                                                                                                                                                                            |
+| `no group with this id is here …`                   | The group was set up after the restore point, or an earlier entry erased it. Check its date against the cut: nothing to remove. If the date does not fit, the id is wrong: stop                                                                                                                                                                    |
+| `this group is hidden …`                            | Nobody has access to it. Nothing to remove                                                                                                                                                                                                                                                                                                         |
 
 ## Remove one program, workout or typed item on request
 

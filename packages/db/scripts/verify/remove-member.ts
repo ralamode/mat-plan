@@ -657,6 +657,21 @@ async function verifyUndo() {
       );
     }, tx);
 
+    await rolledBack(async (sp) => {
+      await adult(sp, group.id, {
+        role: owner,
+        joined: CHANGED,
+        account: later.account,
+        hidden: true,
+      });
+      await refusesWritingNothing(
+        sp,
+        undo,
+        /added back and left again since this removal/,
+        'undoing a removal the adult came back from and left again',
+      );
+    }, tx);
+
     const back = await run(tx, { ...undo, apply: true });
     assert.ok(back.ok, `${T}: --undo brings the adult back (${back.text})`);
     assert.equal(await reaches(tx, later), true, `${T}: with their access`);
