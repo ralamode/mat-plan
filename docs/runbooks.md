@@ -3839,6 +3839,12 @@ DATABASE_URL_UNPOOLED="$PROD_DB" REMOVE_MEMBER_HOUSEHOLD="$REMOVE_MEMBER_HOUSEHO
 step 1 says, and the same wait starts for them. When step 1 is done for every admin there is today, run the same
 line with `--apply` at the end.
 
+⛔ **Before any undo, read the ledger for a later `member` entry for this account in this group.** The script
+refuses only a later removal it can see. After a restore of the whole database to a point before the adult was added
+back, that later membership and its removal are gone from the database, and only the ledger remembers them. A later
+entry, or one that can't be ruled out because the ledger is incomplete: stop and keep the entry. The maintainer
+decides.
+
 - **`✓ brought back membership …`: delete the ledger entry,** because a replay would remove them again, and tell
   the adult they are back.
 - **It refused: keep the entry.** It refuses an adult who is in a group already, this one or another, and
