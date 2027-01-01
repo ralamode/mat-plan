@@ -2062,7 +2062,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "While you are in the beta. Deleted when it ends or you leave, except the emails about a deletion, kept until its restore point is deleted, or deleted at once, any full copy we emailed included, if the request is cancelled, withdrawn or lapses, and the emails about removing an adult from a group, deleted with the record of the removal, or at once if the request is refused or withdrawn; while a request waits on the maintainer, they are kept until it is decided. If you never set up, the invitation emails and your replies go at the weekly clean-up."
+            "text": "While you are in the beta. Deleted when it ends or you leave, except the emails about a deletion, kept until its restore point is deleted, or deleted at once, any full copy we emailed included, if the request is cancelled, withdrawn or lapses, and the emails about removing an adult from a group, deleted with the record of the removal, or at once if the request is refused or withdrawn, and the emails about a copy of their record an adult asks for after leaving, the copy included, deleted once they tell us they have it, or 7 days after we send it, whichever is first, or, if we send none, once the request is withdrawn or decided; while a request waits on the maintainer, they are kept until it is decided. If you never set up, the invitation emails and your replies go at the weekly clean-up."
           }
         ]
       },
