@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-31. This is a beta.**
+**Last updated: 2027-01-01. This is a beta.**
 
 mat-plan is a training log for athletes 13 and older. It records what an athlete did in a session:
 the movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. Some
@@ -662,7 +662,7 @@ removed. A removed one is hidden, with a short Undo. No new kind of information 
 **2026-12-29:** re-reviewed against moving a workout to another day: the app stores the move and a reason if one is picked. A move put back on its own day is the first thing about an athlete that the app deletes by itself.
 **2026-12-30:** re-reviewed against removing an adult from a group: a short record of the removal and the emails about it are kept, for the times in "How long we keep it". The script that removes an adult is not built yet, and no such record is written until it is.
 **2026-12-30:** an extra can now record a distance, with the unit you pick.
-**2026-12-31:** re-reviewed against removing an adult from a group: a short record of the removal and the emails about it are kept, for the times in "How long we keep it". The script that removes an adult is now built.
+**2027-01-01:** re-reviewed against removing an adult from a group: a short record of the removal and the emails about it are kept, for the times in "How long we keep it". The script that removes an adult is now built.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -673,7 +673,7 @@ direction of understating what the app protects.
 changes, a new kind of information starts being stored, sign-in goes live, or anything is made
 publicly visible. The engineering triggers are in [data-inventory.md](./data-inventory.md).
 
-## What changed on 31 December 2026
+## What changed on 1 January 2027
 
 - **"Ask, and we remove them" now says who may ask for an adult to be removed, who is told, and what an adult who left
   or was removed can still ask for.**

@@ -13,7 +13,7 @@ only way a notice about minors' health data is worth anything.
 > passes the action until 2w11.** Nothing reads the slug back to a person (§4) and no export has it
 > (§6). ✅ **The notice says so since 2026-12-29**: a ready-made program can be copied in, and the app keeps
 > which program is that copy.
-> 🔴 **§7, §8 and the notice re-read 2026-12-31 for removing an adult from a group** (`MEMBER-1` PRs 1 and 2).
+> 🔴 **§7, §8 and the notice re-read 2027-01-01 for removing an adult from a group** (`MEMBER-1` PRs 1 and 2).
 > Since PR 2 the ledger may hold a `member` entry, and the mailbox the
 > emails about a removal; the notice has a row for the first and a phrase for the second _(the
 > maintainer approved both)_. ⏳ **Owed by `MEMBER-1` PR 4:** the entry's list of cancelled requests.
