@@ -9,6 +9,8 @@ import {
 } from '@mat-plan/shared';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
+import { isNowhere } from '@/lib/a11y/focus-handoff';
+
 import { useDay } from './day-context';
 import { DAY_COPY, refusalCopy } from './day-copy';
 import {
@@ -75,6 +77,22 @@ export const rowIdProps = (rowId: string) => ({ [ROW_ID_ATTR]: rowId });
  * off. Long enough for that click on a phone, short next to a person's next tap.
  */
 const CANCEL_CLICK_GRACE_MS = 400;
+/** More than this is the ✕ moving; less is its own pressed look (`active:translate-y-px`). */
+const MOVED_PX = 2;
+/** How far outside the ✕ a finger may lift and still have meant it: about a phone's own tap slop. */
+const LIFT_SLOP_PX = 16;
+
+/** What a row's status line shows. Held as it was while the ✕ is pressed (`noteCancel`). */
+export type StatusLine = {
+  error: { message: string; reload: boolean } | null;
+  /** The Change's line, when there is no error. */
+  text: string | null;
+  /** The text is "Not saved yet": a screen reader is also told the ✓ saves it. */
+  unsaved: boolean;
+  retry: boolean;
+  undo: boolean;
+  cancel: boolean;
+};
 
 /**
  * A row's container props for Change: its id, and the row-level Escape and blur (`onRowKeyDown`,
@@ -133,10 +151,14 @@ export function useChange(
   const pressBeganInEdit = useRef(false);
   /** Whether the ✕'s press has begun, so the field's blur does not send what it cancels. */
   const cancelling = useRef(false);
-  /** Ends the ✕'s press watch (`noteCancel`): removes its two window listeners. */
+  /** The status line as it was when the ✕ was pressed, until that press ends. */
+  const [held, setHeld] = useState<StatusLine | null>(null);
+  /** Ends the ✕'s press watch (`noteCancel`): removes its window listeners. */
   const endPressWatch = useRef<(() => void) | null>(null);
   function stopPressWatch() {
-    endPressWatch.current?.();
+    if (!endPressWatch.current) return;
+    endPressWatch.current();
+    setHeld(null);
     endPressWatch.current = null;
   }
   useEffect(() => stopPressWatch, []);
@@ -282,6 +304,19 @@ export function useChange(
     if (was) day.announce(DAY_COPY.announce.cancelled(name));
   }
 
+  /**
+   * A press on the ✕ that got no click because the ✕ moved under it: what the click would have done.
+   * It comes up to a grace after the finger lifted, so focus moves only if it is still here or nowhere.
+   */
+  function cancelMissed() {
+    if (r.pending || amendInFlight.current) return;
+    const active = document.activeElement;
+    if (dirty && (isNowhere(active, null) || (active && inRow(active, rowId)))) {
+      tickRef.current?.focus({ preventScroll: true });
+    }
+    revert();
+  }
+
   /** `save`: a Change that did not save counts as "not saved"; a failed Undo leaves nothing typed. */
   function refused(reason: RowRefusal, still: RowValues, kind: 'save' | 'undo') {
     if (reason === ROW_REFUSAL.closed_day) {
@@ -397,10 +432,24 @@ export function useChange(
   }
 
   // What the ✕'s press watch reads when the press ends, after this render's closures are stale.
-  const latest = useRef({ dirty, pending: r.pending, commit });
+  const latest = useRef({ dirty, pending: r.pending, commit, cancelMissed });
   useEffect(() => {
-    latest.current = { dirty, pending: r.pending, commit };
+    latest.current = { dirty, pending: r.pending, commit, cancelMissed };
   });
+
+  /** Undo is offered while a Change's line holds, also beside a failed Undo's message. */
+  const canUndo = editable && !dirty && line?.kind === 'changed';
+  /** "Not saved yet. Was 30 lb.": the stored numbers, while the field holds others. */
+  const was = dirty && entry ? DAY_COPY.change.notSaved(valuesText(entry.values)) : null;
+  const liveStatus: StatusLine = {
+    error: r.error && { message: r.error.message, reload: r.error.reload },
+    text: was ?? (shownLine ? lineText(shownLine) : null),
+    unsaved: was !== null,
+    // A Change that failed to save, still typed: the row offers to try again.
+    retry: dirty && r.error?.write === 'amend' && !r.error.reload,
+    undo: canUndo,
+    cancel: dirty,
+  };
 
   return {
     /** The row's name (`Bench press set 1`): the announcer's, and the ✕'s. */
@@ -421,12 +470,11 @@ export function useChange(
     fieldDirty: (field: RowField) => dirty && changedFields.includes(field),
     /** What the line under the row says when it is not an error: the Change, Undo's, or a kept number. */
     line: shownLine ? { text: lineText(shownLine), canUndo: shownLine.kind === 'changed' } : null,
-    /** Undo is offered while a Change's line holds, also beside a failed Undo's message. */
-    canUndo: editable && !dirty && line?.kind === 'changed',
-    /** "Not saved yet. Was 30 lb.": the stored numbers, while the field holds others. */
-    was: dirty && entry ? DAY_COPY.change.notSaved(valuesText(entry.values)) : null,
-    /** A Change that failed to save, still typed: the row offers to try again. */
-    canRetry: dirty && r.error?.write === 'amend' && !r.error.reload,
+    was,
+    /** What the row's status line shows: as it is now, or as it was when the ✕ was pressed. */
+    status: held ?? liveStatus,
+    /** The ✕ is pressed: the line holds still, and its other buttons do nothing. */
+    holding: held !== null,
     pending: r.pending,
     /** The last change from another phone that was said here: a new object each time. */
     elsewhere,
@@ -455,6 +503,13 @@ export function useChange(
      *   `CANCEL_CLICK_GRACE_MS` (a press dragged off, a long press), the press is called off;
      * - **ended by a scroll** (`pointercancel`): no click will come, so it is called off at once.
      *
+     * 🔴 **The ✕ stays under the finger** (maintainer, 2026-12-29: a cancelled change is never saved).
+     * From here until the watch ends, the row's status line shows what it showed at pointer-down
+     * (`status`), so a message another phone's change takes away cannot move the ✕, nor bring the
+     * next set's ✓ under the finger. What is outside the line can still move it (a message in a row
+     * above). Then a finger that lifted about where the ✕ was, or on it, meant it: no click is a
+     * cancel, and a click that landed on whatever came there is stopped.
+     *
      * Called off, the row is left as a tap outside would leave it: `cancelling` is cleared, so the
      * next time focus leaves the row the Change is sent; and if focus has already left (Safari with
      * a mouse blurs the field at pointer-down), it is sent now. Sending after a press that began on
@@ -462,14 +517,45 @@ export function useChange(
      * clearing `cancelling` (plan `fam-1-change-escape-and-drag-off.md`).
      */
     noteCancel(event: React.PointerEvent<HTMLElement>) {
+      // A press that opens a menu is no cancel, and its release may never reach the page.
+      if (event.button !== 0 || event.ctrlKey) return;
       cancelling.current = true;
       stopPressWatch();
+      // A second press inside the first one's grace keeps what is on screen. While a save is in
+      // flight the ✕ does nothing, so there is nothing to hold for.
+      setHeld(r.pending || amendInFlight.current ? null : (held ?? liveStatus));
       const pointerId = event.pointerId;
+      const button = event.currentTarget;
+      const start = button.getBoundingClientRect();
+      const scrolled = { x: window.scrollX, y: window.scrollY };
+      let moved = false;
+      let lifted: { x: number; y: number } | null = null;
+      let pressedAgain = false;
+      /** A new press began after this one's lift: whatever moves the ✕ from here on is not this press's. */
+      let decided = false;
       let grace: ReturnType<typeof setTimeout> | null = null;
+      const near = (box: DOMRect, x: number, y: number) =>
+        x >= box.left - LIFT_SLOP_PX &&
+        x <= box.right + LIFT_SLOP_PX &&
+        y >= box.top - LIFT_SLOP_PX &&
+        y <= box.bottom + LIFT_SLOP_PX;
+      /** Moved on the screen and on the page: a scroll changes only the first. */
+      const shifted = (byScreen: number, byScroll: number) =>
+        Math.abs(byScreen) > MOVED_PX && Math.abs(byScreen + byScroll) > MOVED_PX;
+      /** Whether the ✕ moved during this press, and the point is where it was or where it is. */
+      const missedAt = (x: number, y: number) => {
+        const box = button.getBoundingClientRect();
+        moved ||=
+          shifted(box.left - start.left, window.scrollX - scrolled.x) ||
+          shifted(box.top - start.top, window.scrollY - scrolled.y);
+        return moved && (near(start, x, y) || near(box, x, y));
+      };
       const callOff = () => {
+        const missed = !decided && lifted !== null && missedAt(lifted.x, lifted.y);
         stopPressWatch();
         cancelling.current = false;
         const now = latest.current;
+        if (missed) return now.cancelMissed();
         const active = document.activeElement;
         if (!now.dirty || now.pending) return;
         if (active instanceof Element && inRow(active, rowId)) return;
@@ -479,14 +565,38 @@ export function useChange(
         if (ended.pointerId !== pointerId) return;
         window.removeEventListener('pointerup', onEnd, true);
         window.removeEventListener('pointercancel', onEnd, true);
-        if (ended.type === 'pointercancel') callOff();
-        else grace = setTimeout(callOff, CANCEL_CLICK_GRACE_MS);
+        if (ended.type === 'pointercancel') return callOff();
+        lifted = { x: ended.clientX, y: ended.clientY };
+        missedAt(lifted.x, lifted.y);
+        grace = setTimeout(callOff, CANCEL_CLICK_GRACE_MS);
+      };
+      // The next press decides a lifted one at once: a cancel that was missed is done before that press
+      // can edit this row, or press the ✕ again and be dragged off.
+      const onDown = () => {
+        pressedAgain = true;
+        if (lifted === null || decided) return;
+        if (missedAt(lifted.x, lifted.y)) callOff();
+        else decided = true;
+      };
+      // This press's click on something that moved to where the ✕ was (another set's ✓, say). Not a
+      // new press's, and not a key's (`detail` 0).
+      const onClick = (click: MouseEvent) => {
+        if (lifted === null || pressedAgain || click.detail === 0) return;
+        if (click.target instanceof Node && button.contains(click.target)) return;
+        if (!missedAt(click.clientX, click.clientY)) return;
+        click.preventDefault();
+        click.stopPropagation();
+        callOff();
       };
       window.addEventListener('pointerup', onEnd, true);
       window.addEventListener('pointercancel', onEnd, true);
+      window.addEventListener('pointerdown', onDown, true);
+      window.addEventListener('click', onClick, true);
       endPressWatch.current = () => {
         window.removeEventListener('pointerup', onEnd, true);
         window.removeEventListener('pointercancel', onEnd, true);
+        window.removeEventListener('pointerdown', onDown, true);
+        window.removeEventListener('click', onClick, true);
         if (grace !== null) clearTimeout(grace);
       };
     },

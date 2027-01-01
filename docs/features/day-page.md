@@ -228,6 +228,16 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     only the last render's `r.pending`. `revert` reads the same ref, so a ✕ in that gap never says
     "cancelled" over a save that then says "changed"; if that save then fails, the typed number
     stays with Try again and the ✕, which cancels on its next press.
+    🔴 **The ✕ stays under the finger, and a cancelled number is never saved** _(maintainer, 2026-12-29)_.
+    While the ✕ is pressed, the row's status line shows what it showed when the press began
+    (`useChange`'s `status`), and its other buttons do nothing; the fields and the announcer do not wait.
+    The hold ends with the press watch: at the click, on a scroll, or 400 ms after a lift with no click.
+    Something outside the line (a message in a row above) can still move the ✕. Then no click comes, or it
+    lands on what took its place, such as the next set's ✓; a finger that lifted within 16px of where the ✕
+    was or is still cancels (`missedAt`), and that click is stopped. A scroll is not a move. The next press
+    decides a lifted one at once (`onDown`), so nothing it does to the row or the page can change the answer. A ✕ that did not move keeps D43: dragged
+    off or held long, the press is called off and the number is sent when focus leaves the row. ⚠️ A move
+    just BEFORE the finger lands is not covered. jsdom has no layout, so a change here is checked in a browser.
 16. 🔴 **A number that is not saved never looks logged** (invariant 10's rule for Change). Typed
     over, a field drops the green edge (`CHANGED_FIELD_CLASS`), the row says "Not saved yet. Was
     30 lb." with a ✕ (cancel), and **the row's ✓ looks un-ticked** (`useChange`'s `unsaved`: no
@@ -388,9 +398,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     (`removeGone`). **Undo, the ✕, Try again, Reload, the ✓ and "+ Add set" do the same** when a refresh takes
     one away under focus. Each is its own component (`CardButton`, `CancelSlot`, `WritableTick`), because the
     hand-off runs as the button unmounts. Undo and the ✕ are keyed in `RowStatus`, so a message coming or going
-    beside them keeps the same button, and a press on it if the button does not move: a lost tap on the ✕ sends
-    the cancelled number over another phone's. ⚠️ On a narrow row the message wraps the buttons under it, so its
-    going moves the ✕ (48px) and the tap is still lost; Undo moves at every width. A status button's going says what is stored, or that a number still typed
+    beside them keeps the same button, and a press on it if the button does not move. On a narrow row the
+    message wraps the buttons under it, so its going would move the ✕ 48px: the line holds still while the ✕
+    is pressed (invariant 15). ⚠️ Undo is not held and moves at every width, so a tap on it can be lost. A status button's going says what is stored, or that a number still typed
     is not saved, but nothing when `useChange`, this phone's own save or its refusal has just said it; the ✓ and
     "+ Add set" say nothing. A typed number is never sent by the hand-off. ⚠️ Because the name takes focus, a single row's Change container (`changeRowProps`) starts below
     the heading: with the heading inside it, a tap on the name would not send a typed Change. The other hand-offs
