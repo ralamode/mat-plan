@@ -886,6 +886,8 @@ erDiagram
   program_assignments ||--o{ workout_moves : "assignment_id (0036)"
   workouts ||--o{ workout_moves : "workout_id (0036)"
   household_members |o--o{ workout_moves : "moved_by, SET NULL (0036)"
+  households |o--o{ admissions : "an invite's group, or the one setup made (0034)"
+  household_members |o--o{ admissions : "invited_by, while unused, NO ACTION (0040)"
 
   program_blocks {
     bigint id PK

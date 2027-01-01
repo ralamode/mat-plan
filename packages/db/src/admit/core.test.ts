@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { FakeClerk } from '../../scripts/corrections/fake-clerk';
+import { joinAdmissionValues } from '../../scripts/verify/test-database';
 import { asNodePg, createPglite, migratePglite } from '../../scripts/verify/pglite';
 import { schema } from '../client';
 import { setLocalTimeouts } from '../writers/executor';
@@ -88,7 +89,7 @@ async function admission(expiresInDays: number, householdId: number | null = nul
     .values({
       email: EMAIL,
       expiresAt: sql`now() + make_interval(days => ${expiresInDays})`,
-      householdId,
+      ...(householdId === null ? {} : await joinAdmissionValues(db, householdId)),
     })
     .returning({ expiresAt: schema.admissions.expiresAt });
   return row!.expiresAt;

@@ -1,0 +1,13 @@
+diff --git a/packages/db/migrations/0040_beta1_join_invites.sql b/packages/db/migrations/0040_beta1_join_invites.sql
+index 90ae4f3..f274320 100644
+--- a/packages/db/migrations/0040_beta1_join_invites.sql
++++ b/packages/db/migrations/0040_beta1_join_invites.sql
+@@ -46,7 +46,7 @@ ALTER TABLE "admissions" ADD COLUMN "invited_by_member_id" bigint;--> statement-
+ -- The column is NULL on every row (added just above, no default), so the validating scan of a handful of
+ -- rows cannot fail. A NOT VALID, then VALIDATE split across two PRs would buy nothing.
+ -- squawk-ignore adding-foreign-key-constraint, constraint-missing-not-valid
+-ALTER TABLE "admissions" ADD CONSTRAINT "admissions_invited_by_member_id_household_members_id_fk" FOREIGN KEY ("invited_by_member_id") REFERENCES "public"."household_members"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
++ALTER TABLE "admissions" ADD CONSTRAINT "admissions_invited_by_member_id_household_members_id_fk" FOREIGN KEY ("invited_by_member_id") REFERENCES "public"."household_members"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ -- A handful of rows, and ACCESS EXCLUSIVE is already held to the commit, so the build's own SHARE lock
+ -- adds nothing. CONCURRENTLY cannot run inside drizzle's transaction. The same holds for the next two.
+ -- squawk-ignore require-concurrent-index-creation

@@ -133,6 +133,8 @@ export const LANE_BLOCKS = {
   },
   // 1130–1139: board, 2026-12-27
   'feat-2w7-amended': { mutations: [[1130, 1139]] },
+  /** JOIN-1 (a second adult joins a group). 1230–1239: board, 2026-12-30. */
+  'join-plan': { mutations: [[1230, 1239]] },
   /** Beta 1 chunk 2w 2w6 (Move day). */
   'feat-2w6-move-day': {
     mutations: [

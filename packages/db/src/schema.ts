@@ -280,6 +280,10 @@ export const householdMembers = pgTable(
 export const ADMISSION_LIVE_CREATE_EMAIL_UNIQUE_INDEX = 'uq_admissions_live_create_email';
 /** The setup replay's lookup, and its race backstop (spec § Replay contract, RG10). */
 export const ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX = 'uq_admissions_used_client_id';
+/** An invite's own id, sent to cancel, join or decline it (Beta 1 join plan, J1). */
+export const ADMISSION_PUBLIC_ID_UNIQUE_INDEX = 'uq_admissions_public_id';
+/** At most one unused join admission per household and email (Beta 1 join plan, J1). */
+export const ADMISSION_LIVE_JOIN_UNIQUE_INDEX = 'uq_admissions_live_join';
 
 /**
  * Beta 1 G1 chunk 1 (d) — who may set up a household, or join one (spec K13, § Delta 4). **Ships
@@ -287,8 +291,19 @@ export const ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX = 'uq_admissions_used_client_
  * `docs/plans/beta1-g1-chunk-1-migrations.md` § (d).
  *
  * **Two kinds, told apart by state, with no kind column.** A _create_ admission is unused with
- * `household_id` NULL: its email may set up a new household. A _join_ admission is issued with
- * `household_id` already set, and is reserved: G1 writes none, and no CHECK forbids one (§ Delta 4).
+ * `household_id` NULL: its email may set up a new household. A _join_ admission, an invite, is issued
+ * with `household_id`, `public_id` and `invited_by_member_id` all set
+ * (`docs/plans/beta1-join.md` J1). **Nothing writes a join yet:** that plan's PR 3 does. ⏳ **No CHECK holds
+ * the three together until that plan's PR 1b, which is applied before PR 3 merges.**
+ *
+ * **`public_id` is what a screen sends** to cancel, join or decline an invite; a create has none. It
+ * stays after use, so a used row with a public id was a join: that is how a replay tells them apart.
+ *
+ * **The sender is a membership id, never an address,** kept only while the invite is unused: the write
+ * that uses the row clears it. The key is `ON DELETE NO ACTION`, so a membership cannot be hard-deleted
+ * while an unused invite names it; that is why `HOUSEHOLD_GRAPH` walks this table before
+ * `household_members`. The schema allows a sender from another household (the plan's row 54); no writer
+ * makes one.
  *
  * **The state is enforced, not trusted.** Using an admission clears the email and records the
  * household in the same write (K13), so a used row never keeps an invitee's address. An unused row
@@ -303,9 +318,8 @@ export const ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX = 'uq_admissions_used_client_
  * **An admission is used no later than it expires** (`used_at <= expires_at`). The bound on how far
  * ahead `expires_at` may be set is the admit correction's (chunk 2w), not the table's.
  *
- * **No `public_id`, no `client_id`, no `deleted_at`:** an admission never leaves the server, no
- * offline client writes one (ADR 0010 §5 does not apply), and it is hard-deleted, by the admit
- * correction's weekly purge (once 30 days past expiry) or with its household (`HOUSEHOLD_GRAPH`).
+ * **No `client_id`, no `deleted_at`:** no offline client writes an admission (ADR 0010 §5 does not
+ * apply), and it is hard-deleted, by the admit correction's weekly purge (once 30 days past expiry) or with its household (`HOUSEHOLD_GRAPH`).
  * The purge is `db:correct admit --purge`, run weekly by the operator (`docs/runbooks.md` → "Purge
  * expired admissions"); which rows are due is one predicate, `queries/setup/purge.ts`.
  * `used_client_id` is the setup call's own client id, unique and NOT partial (ADR 0008 3.4).
@@ -322,6 +336,10 @@ export const admissions = pgTable(
     usedAt: timestamp('used_at', { withTimezone: true }),
     usedClientId: uuid('used_client_id'),
     householdId: bigint('household_id', { mode: 'number' }).references(() => households.id),
+    publicId: uuid('public_id'),
+    invitedByMemberId: bigint('invited_by_member_id', { mode: 'number' }).references(
+      () => householdMembers.id,
+    ),
     createdAt: timestamps.createdAt,
     updatedAt: timestamps.updatedAt,
   },
@@ -354,6 +372,12 @@ export const admissions = pgTable(
       .where(sql`${t.usedAt} IS NULL AND ${t.householdId} IS NULL`),
     uniqueIndex(ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX).on(t.usedClientId),
     index('idx_admissions_household').on(t.householdId), // covers the FK
+    uniqueIndex(ADMISSION_PUBLIC_ID_UNIQUE_INDEX).on(t.publicId),
+    // An expired, unused invite holds the key too: sending again replaces it.
+    uniqueIndex(ADMISSION_LIVE_JOIN_UNIQUE_INDEX)
+      .on(t.householdId, t.email)
+      .where(sql`${t.usedAt} IS NULL AND ${t.householdId} IS NOT NULL`),
+    index('idx_admissions_invited_by_member').on(t.invitedByMemberId), // covers the FK
   ],
 );
 

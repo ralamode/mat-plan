@@ -544,13 +544,20 @@ export async function populateEveryGraphTable(
   plant(schema.householdMembers, member.id);
 
   // Beta 1 G1 chunk 1 (d): no writer yet (chunk 2w's). A used admission, as setup leaves it (no email,
-  // the household it made), and a join admission (unused, an email, the household it admits to).
+  // the household it made), and a join admission (unused, an email, the household it admits to, and
+  // the member just planted as its sender, so a walk that deleted members first would abort).
   const expiresAt = new Date(Date.now() + 86_400_000);
   const admissionRows = await tx
     .insert(schema.admissions)
     .values([
       { expiresAt, usedAt: new Date(), usedClientId: newId(), householdId },
-      { expiresAt, email: `join-${newId()}@verify.invalid`, householdId },
+      {
+        expiresAt,
+        email: `join-${newId()}@verify.invalid`,
+        householdId,
+        publicId: newId(),
+        invitedByMemberId: member.id,
+      },
     ])
     .returning({ id: schema.admissions.id });
   for (const { id } of admissionRows) plant(schema.admissions, id);

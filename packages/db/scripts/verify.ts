@@ -196,7 +196,7 @@ import { verifyProgress } from './verify/progress';
 import { verifyProgram } from './verify/program';
 import { verifySchema } from './verify/schema';
 import { verifySetup } from './verify/setup';
-import { verifyAdmissionPurge } from './verify/admissions';
+import { verifyAdmissionPurge, verifyHouseholdOnlyAdmission } from './verify/admissions';
 import { verifyAdmitCorrection } from './verify/admit';
 import { verifySingleValues } from './verify/single-values';
 
@@ -9329,6 +9329,9 @@ await verifyRecordsKept();
 
 // Beta 1 gate 2, S4: what the Progress page reads, after every proof that writes entries.
 await verifyProgress();
+
+// JOIN-1 PR 1: a household alone makes an admission a join. ⏳ Goes with PR 1b's CHECK. LAST.
+await verifyHouseholdOnlyAdmission();
 
 // Only under `--last-deploy` can this fail: a declared key that is gone, or an entry that matched nothing.
 await finishLastDeploy(db);

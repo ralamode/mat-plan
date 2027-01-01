@@ -11,6 +11,7 @@ import { eq, isNotNull, sql } from 'drizzle-orm';
 import { schema } from '../../src/client';
 import { seed } from '../../src/seed';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
+import type { Executor } from '../../src/writers/executor';
 import { insertHouseholdMember } from '../../src/writers/ownership';
 import {
   SEED_FIXTURE_ATHLETES,
@@ -273,8 +274,8 @@ export type StoredAdmission = {
 
 /**
  * Admit `email` directly, as the admit correction (2w2) will: a live `create` admission (no
- * household), or a `join` one whose household is the seed's (RG48: "seeded directly"). Returns its
- * id, the handle `storedAdmission` reads it by once its email is cleared.
+ * household), or a `join` one whose household is the seed's (RG48: "seeded directly"), sent by a member
+ * it adds to that household. Returns its id, the handle `storedAdmission` reads it by once its email is cleared.
  */
 export async function admitForCase(
   db: PgliteDb,
@@ -282,12 +283,19 @@ export async function admitForCase(
   kind: 'create' | 'join',
 ): Promise<number> {
   assertPglite(db);
-  const result = await db.execute<{ id: number }>(sql`
-    insert into admissions (email, expires_at, household_id)
-    values (${email}, now() + interval '7 days',
-            ${kind === 'join' ? sql`(select id from households where public_id = ${SEED_HOUSEHOLD_PUBLIC_ID})` : sql`null`})
-    returning id::int as id`);
-  return result.rows[0]!.id;
+  const [seedHousehold] = await db
+    .select({ id: schema.households.id })
+    .from(schema.households)
+    .where(eq(schema.households.publicId, SEED_HOUSEHOLD_PUBLIC_ID));
+  const [row] = await db
+    .insert(schema.admissions)
+    .values({
+      email,
+      expiresAt: sql`now() + interval '7 days'`,
+      ...(kind === 'join' ? await joinAdmissionValues(asNodePg(db), seedHousehold!.id) : {}),
+    })
+    .returning({ id: schema.admissions.id });
+  return row!.id;
 }
 
 /** Admission `id` as stored, its household named from `clerkUserId`'s live memberships. */
@@ -331,4 +339,26 @@ export async function storedGroupName(db: PgliteDb): Promise<string> {
   const [row] = result.rows;
   if (!row) throw new Error('storedGroupName: no seed household');
   return row.name;
+}
+
+/**
+ * What an unused join admission of household `householdId` must hold beside its email and end date
+ * (`docs/plans/beta1-join.md` J1; a CHECK from its PR 1b): the household, its own public id, and its sender, a new member of
+ * that household. Spread into an `admissions` insert. No writer makes one yet (that plan's PR 3), so every fixture and proof that needs an invite starts from this.
+ */
+export async function joinAdmissionValues(
+  exec: Executor,
+  householdId: number,
+): Promise<{ householdId: number; publicId: string; invitedByMemberId: number }> {
+  const publicId = newId();
+  const [sender] = await exec
+    .insert(schema.householdMembers)
+    .values({
+      publicId: newId(),
+      householdId,
+      clerkUserId: `user_invitesender${publicId}`,
+      role: HOUSEHOLD_ROLE.owner,
+    })
+    .returning({ id: schema.householdMembers.id });
+  return { householdId, publicId, invitedByMemberId: sender!.id };
 }

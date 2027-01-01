@@ -158,6 +158,18 @@ async function verifyClassification(): Promise<void> {
       'OPS-3 3: every copied column has a type on RESTORE_COLUMN_TYPES (a new type is a decision)',
     );
 
+    // The skipped tables are pinned by name, not read back from RESTORE_PLAN: every other skip proof
+    // derives its list from the plan, so turning a skip into 'copy' would move the table into the
+    // round trip and stay green. A new skip, or a skip turned copy, is a decision: the access tables
+    // (Beta 1 G1 (d)), and `workout_moves` (Beta 1 G1 (c)) until the copy can store its `moved_by` as
+    // NULL (it names a membership, which is never restored).
+    // Before the key check below, which a copied `admissions` or `workout_moves` would also fail.
+    assert.deepEqual(
+      sorted(Object.keys(RESTORE_PLAN).filter((t) => !COPIED_TABLES.has(t))),
+      ['admissions', 'household_members', 'workout_moves'],
+      'OPS-3 3: RESTORE_PLAN skips exactly the access tables, admissions and household_members, plus workout_moves until the copy can drop moved_by',
+    );
+
     const fks = knownRows(await outwardForeignKeys(asTx(tx)), (fk) => ({
       table: fk.from,
       key: fk.name,
@@ -212,17 +224,7 @@ async function verifyClassification(): Promise<void> {
       [],
       'OPS-3 3: no copied table has a clerk_user_id column',
     );
-    // The skipped tables are pinned by name, not read back from RESTORE_PLAN: every other skip proof
-    // derives its list from the plan, so turning a skip into 'copy' would move the table into the
-    // round trip and stay green. A new skip, or a skip turned copy, is a decision: the access tables
-    // (Beta 1 G1 (d)), and `workout_moves` (Beta 1 G1 (c)) until the copy can store its `moved_by` as
-    // NULL (it names a membership, which is never restored).
-    assert.deepEqual(
-      sorted(Object.keys(RESTORE_PLAN).filter((t) => !COPIED_TABLES.has(t))),
-      ['admissions', 'household_members', 'workout_moves'],
-      'OPS-3 3: RESTORE_PLAN skips exactly the access tables, admissions and household_members, plus workout_moves until the copy can drop moved_by',
-    );
-    // …and their structural twin: no copied column holds an invited address or a setup call's id.
+    // The skip list's structural twin: no copied column holds an invited address or a setup call's id.
     assert.deepEqual(
       columns
         .filter((c) => c.column === 'email' || c.column === 'used_client_id')

@@ -31,6 +31,8 @@ export const ACCEPTING_PROOFS = [
   'weekday-old-key-name',
   'move-facts-drops-old-weekday-key',
   'day-plan-drops-old-weekday-key',
+  // JOIN-1 PR 1b: `admissions_join_shape_check` refuses an unused row with a household alone.
+  'admission-household-only',
 ] as const;
 export type AcceptingProof = (typeof ACCEPTING_PROOFS)[number];
 

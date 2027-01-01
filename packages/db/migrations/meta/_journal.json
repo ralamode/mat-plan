@@ -281,6 +281,13 @@
       "when": 1798486807304,
       "tag": "0039_beta1_g1_1f_effective_from_not_null",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798749658993,
+      "tag": "0040_beta1_join_invites",
+      "breakpoints": true
     }
   ]
 }
