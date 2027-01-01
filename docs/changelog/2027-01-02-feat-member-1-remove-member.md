@@ -1,4 +1,4 @@
-- **2027-01-01** — **An operator can remove an adult from a group, and take it back (`MEMBER-1` PR 2).**
+- **2027-01-02** — **An operator can remove an adult from a group, and take it back (`MEMBER-1` PR 2).**
   When an admin asks for another adult to be removed, or an adult asks to leave, `db:correct
 remove-member` ends their access on their next request. Nothing is deleted: the group's data stays,
   and so does the membership record, hidden. It is a dry run by default, never removes a group's last
