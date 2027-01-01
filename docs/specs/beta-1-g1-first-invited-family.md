@@ -433,8 +433,8 @@ age logic (item 5). Checked against the private roadmap: nothing to add here._
    privacy rules: join admissions in the household's erasure graph with a proof, deleted with their
    invitations by a deletion request, which also blocks new invites; their own purge rule; the
    notice's "never asks you to type an email address" changed; and the invitee told who holds
-   their address and why. Joiners stay owners (D17), and removing a member stays a correction, one
-   still to be written (`MANUAL-1` A4). Until the join ships, a co-parent is bound by
+   their address and why. Joiners stay owners (D17), and removing a member stays a correction,
+   `remove-member` (`MEMBER-1`). Until the join ships, a co-parent is bound by
    `household-claim` (D17).
 5. **Consent is superseded** by the 13+ direction, recorded in § Delta 10.
 6. **`PURGE-1` leaves the invite's path.** Its PR 2, the waitlist half, is dropped; the entries from

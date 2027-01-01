@@ -1311,8 +1311,8 @@ list below came first, and stays as the short form:
       owner (spec D17). In-app invites, roles and confirm-it's-you are G2. ⚠️ _Changed 2026-12-16
       (spec § Delta 9):_ the join, revoking an invite and step-up on invite come in the first free
       slot after the invite. Joiners stay owners, and removing a member stays a guarded correction
-      until G2's member slot (S7 in [its spec](../specs/beta-1-g2-three-to-five-groups.md#chunks-and-order)). That correction is still to be written
-      (`MANUAL-1` A4).
+      until G2's member slot (S7 in [its spec](../specs/beta-1-g2-three-to-five-groups.md#chunks-and-order)). That correction is `remove-member`
+      (`MEMBER-1`).
 - [ ] Every logged thing can be corrected or deleted in the app. ⚠️ _Changed 2026-11-30:_ a schedule
       change has no Undo (spec § Delta 2). The way back from a move is Move back, and from Change
       days it is Change days again.
@@ -1322,7 +1322,7 @@ list below came first, and stays as the short form:
 - [ ] Recovery and member-removal runbooks exist and were walked once. ⚠️ _Changed 2026-11-30:_
       account recovery is G1a (O5). Member removal arrives with in-app invites, at G2. ⚠️ _Changed
       2026-12-16 (spec § Delta 9):_ until G2's member slot, removing a member is a guarded correction,
-      still to be written (`MANUAL-1` A4), so its runbook is that correction's.
+      `remove-member` (`MEMBER-1`), with its own runbook section.
 - [ ] Every stopgap whose replacement has shipped is gone. ⚠️ _Added 2026-12-16 (maintainer):_ each
       stopgap retires with the feature that replaces it, and that feature's plan lists what it
       removes (the script, its runbook section, its tests) and its PR deletes them. The pairs are in

@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
+--- a/packages/db/scripts/corrections/remove-member.ts
++++ b/packages/db/scripts/corrections/remove-member.ts
+@@ -415,7 +415,7 @@ async function undo({ tx, apply, appliesHere }: Run, group: Group, publicId: str
+   // A later hidden membership of the same account means they were added back and left again since:
+   // bringing this one back would undo that later removal too. Join dates, as `removalIssue` orders.
+   if (
+-    group.hidden.some((m) => m.clerkUserId === target.clerkUserId && m.joinedAt > target.joinedAt)
++    group.hidden.some((m) => m.clerkUserId === target.clerkUserId && m.joinedAt < target.joinedAt)
+   ) {
+     return refuse(
+       'this adult was added back and left again since this removal, so it is out of date; nothing changed',

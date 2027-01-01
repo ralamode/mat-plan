@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
+--- a/packages/db/scripts/corrections/remove-member.ts
++++ b/packages/db/scripts/corrections/remove-member.ts
+@@ -387,7 +387,7 @@ async function remove(
+     return done;
+   }
+   if (!target) return refuse('this account has no live membership in this group; nothing changed');
+-  if (expected?.publicId !== target.publicId || expected.changedAt !== target.changedAt) {
++  if (expected?.publicId !== target.publicId) {
+     return refuse(
+       `${REMOVE_MEMBER_ENV.expect} is not this account's membership as it is now; re-run the dry run; nothing changed`,
+     );

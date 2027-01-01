@@ -148,6 +148,7 @@ import {
 import { verifyDay } from './verify/day';
 import { verifySeedLeavesHouseholdsAlone, verifySeedOnAFreshDatabase } from './verify/seed';
 import { verifyErasure } from './verify/erasure';
+import { verifyRemoveMember } from './verify/remove-member';
 import { verifyRestore } from './verify/restore';
 import {
   asDb,
@@ -9329,6 +9330,9 @@ await verifyRecordsKept();
 
 // Beta 1 gate 2, S4: what the Progress page reads, after every proof that writes entries.
 await verifyProgress();
+
+// MEMBER-1 PR 2: removing an adult from a group. LAST.
+await verifyRemoveMember();
 
 // Only under `--last-deploy` can this fail: a declared key that is gone, or an entry that matched nothing.
 await finishLastDeploy(db);

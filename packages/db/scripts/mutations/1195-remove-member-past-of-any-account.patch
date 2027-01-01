@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
+--- a/packages/db/scripts/corrections/remove-member.ts
++++ b/packages/db/scripts/corrections/remove-member.ts
+@@ -318,7 +318,7 @@ async function remove(
+ ) {
+   const { tx, apply, edges, appliesHere } = run;
+   const target = group.live.find((m) => m.clerkUserId === account);
+-  const past = group.hidden.filter((m) => m.clerkUserId === account);
++  const past = group.hidden;
+ 
+   if (!apply) {
+     if (!target) {

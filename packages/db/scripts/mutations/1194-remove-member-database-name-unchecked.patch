@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
+--- a/packages/db/scripts/corrections/remove-member.ts
++++ b/packages/db/scripts/corrections/remove-member.ts
+@@ -536,7 +536,7 @@ export async function runRemoveMember(
+           .select({ name: sql<string>`current_database()` })
+           .from(sql`(SELECT 1) AS one`);
+         const during = targetIssue(url, observed?.name ?? '', apply);
+-        if (during) return refuse(during);
++        if (during && !observed) return refuse(during);
+       }
+       // A checkout without the newest migration may not know a table that names a membership.
+       const migration = migrationIssue(await migrations.applied(tx), migrations.checkout());

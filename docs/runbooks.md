@@ -204,6 +204,10 @@ UPDATE household_members SET deleted_at = now(), updated_at = now()
  WHERE clerk_user_id = 'user_…' AND deleted_at IS NULL;
 ```
 
+⚠️ On a group other people use, remove the wrong account with
+["Remove an adult from a group"](#remove-an-adult-from-a-group-member-1) instead: this statement leaves no ledger
+entry, so a restored database would give that account its access again.
+
 `db:verify` proves that freed-slot behaviour, so this is a tested path rather than a hopeful one.
 ⚠️ The soft-deleted row **keeps the identifier indefinitely** (§ 5 of the data inventory) — the
 household deletion is its only purge.
@@ -1722,8 +1726,8 @@ and can be restored again); a `reversed` one is skipped; a `pending` one with an
 `unknown` outcome) is decided with the maintainer. `erase-household` re-applies a household,
 `erase-athlete` an athlete and `remove-programs` a program; a workout or a typed item is re-applied
 by its hand procedure ("Remove one program, workout or typed item on request"). **A `member` line is
-re-applied by `remove-member --replay`** (`MEMBER-1` PR 2, not built yet: until it is, no such line is
-written). One still `pending` is an `unknown` outcome whether or not it has an apply date, because it is
+re-applied by `remove-member --replay`** ([Remove an adult from a group](#after-a-restore-of-the-whole-database)).
+One still `pending` is an `unknown` outcome whether or not it has an apply date, because it is
 written just before the apply. **Always run a `removed` `member` line through
 `--replay`**, even when its dry run shows the membership hidden or not there: an invite that adult used may
 be open again. Any other entry needs nothing more only when its dry run, with the ids checked against the
@@ -2953,8 +2957,8 @@ procedure first, or the household is not restored. `reversing` and `reversed` ar
 an athlete, program, workout, item or member line.
 
 - **A `member` entry** records that an adult was removed from a group, so that a restore of the whole
-  database can take their access away again ([plan](./plans/member-1-remove-an-adult.md) → D6). ⚠️ **None
-  is written until `remove-member` exists** (`MEMBER-1` PR 2). It holds the request date, the
+  database can take their access away again ([plan](./plans/member-1-remove-an-adult.md) → D6). It is
+  written by ["Remove an adult from a group"](#remove-an-adult-from-a-group-member-1), step 4. It holds the request date, the
   household's `public_id`, `Requester:` (`owner` for another admin of the group, `self` for the adult
   who is leaving, or `maintainer`), the apply date (UTC), and `target: member <public_id> <state>`, the
   membership's own id. From `MEMBER-1` PR 4 it also lists the deletion requests the removal cancelled,
@@ -3027,10 +3031,12 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
 after the (d) repoint` entry is deleted 6 hours after its restore branch's recorded expiry (7 days after the last repoint pair's `COMMIT`).
   **A `member` entry** is deleted 7 days and 6 hours after its apply like the rest, and at once if the
   removal is undone (a replay would otherwise remove that adult again), or if the apply refused or never
-  ran and a dry run shows the adult is still in (never on a database restored since the entry was written, or
+  ran and a dry run shows the adult is still in through the same membership ("Remove an adult from a group", step 5; never on a database restored since the entry was written, or
   while the outcome is `unknown`: that goes to the maintainer). **Delete the emails about the removal by hand**, sent,
-  received and in the trash: with the entry, or at once if the request is refused or withdrawn. ⚠️ By
-  hand: nothing enforces it.
+  received and in the trash: with the entry, or at once if the request is refused or withdrawn. Both are
+  kept while an objection waits on the maintainer or an undo is under way, and the mail while the request
+  waits too. ⚠️ By hand:
+  nothing enforces it.
   Keep only a dateless count if you want to know how many deletions have been run.
 - Disclosed in [notice.md](./privacy/notice.md) → "Deleting your data" and listed in
   [data-inventory.md](./privacy/data-inventory.md) §8 (a `member` entry
@@ -3102,6 +3108,31 @@ section used before 3b): tell that household the removal is now built, and run s
      and take it to the maintainer**, who decides case by case, as for an owner's request about such
      an adult _(maintainer, 2026-12-17, #1123 round 1: one rule for both, no account means the
      maintainer decides; it replaces #1120 answer 3's owner-vouched address)_.
+
+     **One exception: an adult who was removed from this group, or left it,** and asks about their own
+     record _(maintainer, 2026-12-29)_. What changes for them, and nothing else does:
+
+     - **Find the group from their own account:** step 0's query with `m.deleted_at IS NOT NULL`, whatever
+       the role. More than one row goes to the maintainer. Their `here: hidden` mark is accepted.
+     - **Who confirms which profile is theirs:** an admin who did not ask for the removal. The maintainer
+       does instead when there is no such admin, or when the removal's ledger entry and mail are already
+       deleted, because nothing then says who asked. Step 0 then takes the group from that hidden
+       membership, and step 3's first statement runs for the adult's own account, with
+       `m.deleted_at IS NOT NULL` and without the role.
+     - **They may have the full copy without the erasure.** Run step 1's first dry run for its `kind:`
+       line, which must be `adult`. **Tell the adult first** that each admin will be
+       told and that the copy may wait 7 days. Then tell each admin as this arm says, with the profile's link, and **send the
+       copy only once every admin has replied, or 7 days after they were told**. Before sending it, look up the
+       group's admins again: anyone who became one since is told now, and the same wait starts for them. Take both ids from the
+       query above and the confirmed link, because this writes no ledger entry. The message that
+       carries the copy says that we delete ours 7 days after sending it. Delete the thread, the emailed copy and any copy on your
+       machine once the adult confirms they have it, or 7 days after it was sent, whichever is first. If no
+       copy is sent, delete them as soon as the request is withdrawn or decided.
+     - **A reply from any admin that the profile is someone else's stops the request for the
+       maintainer,** and no copy goes out.
+
+     When an admin asks to erase the record of an adult who has left, the maintainer's decision above
+     includes writing to that adult first, at the address their account signs in with.
 
      Never on whatever address asked. **The adult's full copy (step 1) goes only to that sign-in
      address.** **Each owner is told before anything happens, and
@@ -3180,8 +3211,10 @@ no field for it); step 3 reads it again, the same way, and checks it.
 Erasing an athlete deletes no sign-in account. If an
 adult athlete also asks for **their account** to go, delete their Clerk user by the Clerk-dashboard
 half of the household delete's step 6 (the dashboard, then the read-back; it has no apply mark to
-check), and record its id at the ledger first; their `household_members` row is hidden by removing
-the membership and keeps its `clerk_user_id` and their 13+ statement (`audience_statement_version`,
+check), and record its id at the ledger first; their `household_members` row is hidden by
+["Remove an adult from a group"](#remove-an-adult-from-a-group-member-1), asked by themself and **run before the
+Clerk user is deleted**, which it needs to find. If it refuses because they are the group's last admin, their account
+is not deleted either: another adult joins first, or the group asks to be deleted. The row keeps its `clerk_user_id` and their 13+ statement (`audience_statement_version`,
 `audience_statement_at`) until the household goes.
 
 **1. The export, and the household's answer for each program.** **Run the first dry run (below)
@@ -3190,7 +3223,7 @@ go (Precondition 1), so no day-0 message, scheduled date or copy is sent before 
 offer the athlete's export, in the app (`/p/<profileId>/export`, which only the household's owner can
 download), and the full copy on request, **including hidden rows**, delivered on the verified channel: the owner's for a 13–17
 athlete; for an adult athlete, **only the address their sign-in account uses**, the one Precondition 1
-confirmed. **A hidden athlete (`deleted_at` set) has no in-app export** (an archived one still does),
+confirmed, for an adult removed from the group too. **A hidden athlete (`deleted_at` set) has no in-app export** (an archived one still does),
 so for one offer the full copy outright, and record it delivered or declined before step 4.
 Afterwards there is nothing to export.
 
@@ -3635,6 +3668,208 @@ day-0 messages and objections included), an emailed full copy and any copy of it
 machine (Retention above) _(maintainer, 2026-12-17)_; nothing else of it is kept.
 
 ---
+
+## Remove an adult from a group (MEMBER-1)
+
+**When:** an admin asks for another adult to be removed, or an adult asks to leave.
+[privacy/notice.md](./privacy/notice.md) → "Ask, and we remove them" promises it. Also for a
+membership bound in error: remove it here, asked by `maintainer`, and not by hand in SQL, which leaves no
+ledger entry, so a restored database would give that account its access again. **If the wrong account is the
+group's only admin, the script refuses:** bind the right one first, then remove it. If that can't happen the
+same day, the maintainer hides it by hand, writes the `member` entry by hand too, and binds the right one as
+soon as the maintainer has confirmed them on the verified channel ("A tester can't get in", step 4, whose owner's
+word nobody can give here): until then nobody can open the group.
+
+**Why a script and a procedure:** the app cannot remove an adult. `remove-member` hides one membership
+and refuses what the rules below do not allow; who asked, who is told and the mail are the operator's.
+Nothing is deleted. The adult's next request finds no group. Reasoning:
+[the plan](./plans/member-1-remove-an-adult.md).
+
+### ⛔ Precondition — who may ask, and the two-admin rule
+
+Any admin of the group, about another adult; or any adult, about themselves. Confirm either on the
+verified channel (Delete a household →
+[Precondition 1](#-precondition-1--verify-the-requester-through-the-verified-channel)): write to the
+address their account signs in with, and wait for the reply from it. Which adult they mean is settled
+there too, never from a name alone.
+
+| Who asks                                             | What to do                                                                                                                                                                                                                                             |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| An adult, to leave                                   | Remove them once confirmed. Tell the other admins the same day                                                                                                                                                                                         |
+| The admin who joined first                           | Remove the other adult once confirmed. Tell that adult the same day                                                                                                                                                                                    |
+| An admin who joined later                            | **First warn the asker** that the other admin will be told and may ask in turn; they may withdraw. Then tell the other admin. If they agree, or the maintainer decides so, go on as `maintainer`. No answer in 7 days, or an objection: the maintainer |
+| Neither joined first                                 | The maintainer                                                                                                                                                                                                                                         |
+| **Both have asked,** in either order                 | The maintainer, who starts from the earlier membership. Nobody is removed on the second request alone                                                                                                                                                  |
+| Anyone, about an adult with an open deletion request | The maintainer (step 2), unless that adult asked to leave                                                                                                                                                                                              |
+
+- **The script cannot see a second request made by email.** Search the mailbox for one before going on.
+- **A group's last admin is never removed,** whoever asks. Another adult joins first, or the group asks
+  to be deleted.
+
+### Steps
+
+**1. Confirm the request, and say what follows.** Before anything runs, tell the asker who else will be
+written to and when, and that in a group with two admins the other will know who asked.
+
+**2. Read the deletion ledger** for a `pending` entry in this group that this adult asked for, and the
+mail behind it, because an entry does not say which of two admins asked.
+
+- One for the group, or for an athlete who is not them: the maintainer decides, unless this adult asked to
+  leave. If the removal goes
+  ahead, that request is cancelled by its own procedure: entry, address and mail.
+- One for their own record carries on, with its original date (["Erase one athlete"](#erase-one-athlete-fam-1-step-5),
+  Precondition 1). If it is not clear whose record it is, ask them,
+  without mentioning the removal.
+
+**3. Dry run.** From the repo root, on an up-to-date `main`. Find both accounts' Clerk ids in the
+production Clerk dashboard (Users, by sign-in address) and the group's `public_id` with "Erase one
+athlete" step 0's query, for the adult who asked. Either role is right here: the script checks who may ask. Paste each at its hidden prompt, one line at a time:
+
+```sh
+read -rs REMOVE_MEMBER_HOUSEHOLD
+read -rs REMOVE_MEMBER_ACCOUNT
+read -rs REMOVE_MEMBER_ASKED_BY
+read -rs PROD_DB
+```
+
+`REMOVE_MEMBER_ACCOUNT` is the adult to remove. `REMOVE_MEMBER_ASKED_BY` is the adult who asked: the same
+id when they are leaving, or the word `maintainer` for a case the table sends there. `PROD_DB` is
+production's direct (unpooled) string.
+
+```sh
+DATABASE_URL_UNPOOLED="$PROD_DB" REMOVE_MEMBER_HOUSEHOLD="$REMOVE_MEMBER_HOUSEHOLD" \
+  REMOVE_MEMBER_ACCOUNT="$REMOVE_MEMBER_ACCOUNT" REMOVE_MEMBER_ASKED_BY="$REMOVE_MEMBER_ASKED_BY" \
+  pnpm --filter @mat-plan/db db:correct remove-member
+```
+
+It must print `production pin: yes`, and who joined earlier when one adult asks about another.
+
+| It says                                                    | What to do                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `This account is in this group. To remove it, …`           | Go on. Copy the `REMOVE_MEMBER_EXPECT=…` value                                                                                                                                                                                                             |
+| `… and --apply would refuse (see above)`                   | The line above says why. Follow the table; never answer it by typing `maintainer` yourself                                                                                                                                                                 |
+| `This account has never been in this group.`               | The wrong account or the wrong group. Stop, and check both                                                                                                                                                                                                 |
+| `This account was removed from this group.`                | Already done. Find its ledger entry, and go on from step 5. No entry: it is past its retention, or it was hidden by hand. If by hand in the last 7 days, the maintainer writes the entry, with the id read from `household_members` in a read-only session |
+| `the adult who asked is not an admin …`, `no group with …` | Stop. Check the ids against the request                                                                                                                                                                                                                    |
+
+**If they have a record of their own in the group,** they lose their own log at once, and may ask for a
+full copy of it or for it to be erased ("Erase one athlete", Precondition 1's exception). **An adult who is
+leaving** is told so before the apply; neither has to be finished first. **An adult another admin asked
+about is told nothing before the apply,** unless the table says they are told first: until it runs they can
+still open and download every athlete's records. They are told in step 6's message.
+
+**4. Write the ledger entry, then apply.** The entry (["The deletion ledger"](#the-deletion-ledger)) has the request date, the
+group's `public_id`, `Requester: owner`, `self` or `maintainer`, today's date (UTC) as the apply date, and
+`target: member <public_id> pending`, the membership's id being the part of the value before the `@`. No address, account
+id or name. Then:
+
+```sh
+read -r REMOVE_MEMBER_EXPECT
+DATABASE_URL_UNPOOLED="$PROD_DB" REMOVE_MEMBER_HOUSEHOLD="$REMOVE_MEMBER_HOUSEHOLD" \
+  REMOVE_MEMBER_ACCOUNT="$REMOVE_MEMBER_ACCOUNT" REMOVE_MEMBER_ASKED_BY="$REMOVE_MEMBER_ASKED_BY" \
+  REMOVE_MEMBER_EXPECT="$REMOVE_MEMBER_EXPECT" \
+  pnpm --filter @mat-plan/db db:correct remove-member --apply
+```
+
+- `is not this account's membership as it is now`: something changed since the dry run. Run it again.
+- **Any other failure, or a lost connection:** do not assume either way. Step 5 answers it.
+- `The adult IS removed`, then a failure: the removal is saved, and something is left. The same line,
+  run again, says what. (Nothing can be left until `MEMBER-1` PR 3.)
+
+**5. Check.** Run step 3's dry run again. It must say `This account was removed from this group. Nothing is left.`
+and `production pin: yes`. Change the entry's `pending` to `removed`. If it says the account is still in
+the group, **compare the membership's id it prints with the entry's**. (If it says `--apply` would refuse, it
+prints no id: the maintainer reads the live membership's `public_id` from `household_members`, in a read-only
+session.)
+
+- **The same id:** the apply did not go through. Go back to step 3, or, if nobody is to be removed after all,
+  delete the entry. After a lost connection, wait ten minutes and run the dry run again before deleting it:
+  a commit can land late.
+- **Another id:** the removal went through, and somebody has added this adult again since. Do not remove them
+  on this request: a second removal is a new one, with an entry of its own. Change this entry's `pending` to
+  `removed` and keep it until step 7's date.
+
+**On any stop, and at the end of any run here,** close the shell after:
+`unset REMOVE_MEMBER_HOUSEHOLD REMOVE_MEMBER_ACCOUNT REMOVE_MEMBER_ASKED_BY REMOVE_MEMBER_EXPECT PROD_DB`.
+
+**6. Tell people the same day,** each in their own message, at the address they sign in with. No message names an athlete or who asked, or copies another address.
+
+- **The adult who was removed:** that they were removed, and when; that a phone signed in with their
+  account, an athlete's included, no longer opens the group; that they may ask for a copy of their own
+  record or for it to be erased, and that a copy of an athlete under 18 goes only to an admin; that their membership record
+  (their account's identifier and their 13+ statement) is kept, hidden, until the group is deleted; that their sign-in
+  account is theirs, and only they can ask for it to be deleted, which is best left until they have what they
+  want of their own record, because we confirm that at this address; and that they may object by replying within 7
+  days, which goes to the maintainer. An adult who asked to leave gets the same, without the objection.
+- **The admin who asked:** that it is done; that copies the adult already downloaded, and a page left
+  open on their phone, stay with them; and that the adult may object,
+  and that they are told first if the maintainer takes the removal back.
+- **Every other admin:** that the adult is no longer in the group.
+
+**7. Close out, 7 days and 6 hours after the apply:** delete the ledger entry, and the mail about the removal
+with it, by hand: sent, received and in the trash. Delete anything else that adult wrote to us too, except the mail of a
+request of theirs that is still open. A request that is refused or withdrawn has its mail deleted at
+once. One that waits on the maintainer keeps it until they decide, and an objection still open then, or
+an undo not yet applied or dropped, keeps the entry and the mail until it is settled. Ask for no documents about a dispute, and
+delete any that arrive.
+
+### Undo a removal
+
+On the maintainer's word only, in this order.
+
+**1. ⛔ Required, and first: tell every admin of the group.** The notice promises it, and nothing in the script
+can check it. The adult comes back with the join date and 13+ statement they had, and
+can read every athlete's records again. So write to every admin, the one
+who asked for the removal first, each in their own message at their sign-in address: that the adult is being
+brought back, and that replying objects, which goes to the maintainer. **Wait for every reply, or 7 days.**
+This mail goes with the removal's. No `--apply`
+below until each admin has been written to and that wait is over.
+
+**2. Dry run.** Paste the group's id and the direct string at the first and last prompts of the removal's step 3, and the membership's
+`public_id`, from the ledger entry, at this one. No account and no asker: the script refuses if either is set.
+
+```sh
+read -r REMOVE_MEMBER_EXPECT
+DATABASE_URL_UNPOOLED="$PROD_DB" REMOVE_MEMBER_HOUSEHOLD="$REMOVE_MEMBER_HOUSEHOLD" \
+  REMOVE_MEMBER_EXPECT="$REMOVE_MEMBER_EXPECT" \
+  pnpm --filter @mat-plan/db db:correct remove-member --undo
+```
+
+**3. Apply.** First look up the group's admins again. Anyone who became one since step 1 is written to now, as
+step 1 says, and the same wait starts for them. When step 1 is done for every admin there is today, run the same
+line with `--apply` at the end.
+
+⛔ **Before any undo, read the ledger for a later `member` entry for this account in this group.** The script
+refuses only a later removal it can see. After a restore of the whole database to a point before the adult was added
+back, that later membership and its removal are gone from the database, and only the ledger remembers them. A later
+entry, or one that can't be ruled out because the ledger is incomplete: stop and keep the entry. The maintainer
+decides.
+
+- **`✓ brought back membership …`: delete the ledger entry,** because a replay would remove them again, and tell
+  the adult they are back.
+- **It refused: keep the entry.** It refuses an adult who is in a group already, this one or another, and
+  one who was added back and left again since this removal (`… so it is out of date`): the later removal
+  stands, and a return now is a new membership ("A tester can't get in", step 4).
+- **A lost connection:** run it again. `this membership is live, so there is nothing to undo` means it went
+  through: delete the entry, as above.
+
+**4. Close the shell** after the removal's step 5 `unset` line. Once the entry is gone there is no id to undo with, so a later return is a new
+membership ("A tester can't get in", step 4).
+
+### After a restore of the whole database
+
+For each `member` line that ["Recover prod after a bad migration"](#recover-prod-after-a-bad-migration--restore-from-a-neon-branch) lists, before the app is
+re-enabled: the undo's command with `--replay` in place of `--undo`, both ids from the entry, first dry, then with `--apply`.
+
+| It says                                             | What it means                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `✓ removed membership … again`                      | Done. If the group had let this adult back in since, the restore lost that newer membership: read the group's later `member` entries first, and bind them again only if none removed them since, once an admin confirms they still belong in it ("A tester can't get in", step 5)                                                                  |
+| `This membership is already hidden.`                | The restore point was after the removal. Nothing to do                                                                                                                                                                                                                                                                                             |
+| `No membership with this id is in this database. …` | The adult joined after the restore point. Check that against the cut's date; if it does not fit, the id is wrong: stop                                                                                                                                                                                                                             |
+| `this would leave the group with no admin …`        | The admin who stayed joined after the restore point. Before binding anyone, read every `member` entry for this group in the ledger: bind only an admin no later entry removed. The maintainer binds them (`household-claim-2026-10-25`), then replays. If every admin who stayed was removed later, or it is unclear: stop, the maintainer decides |
+| `that membership is in another group …`             | The two ids are from different entries. Stop, and read the ledger again                                                                                                                                                                                                                                                                            |
+| `no group with this id is here …`                   | The group was set up after the restore point, or an earlier entry erased it. Check its date against the cut: nothing to remove. If the date does not fit, the id is wrong: stop                                                                                                                                                                    |
+| `this group is hidden …`                            | Nobody has access to it. Nothing to remove                                                                                                                                                                                                                                                                                                         |
 
 ## Remove one program, workout or typed item on request
 
@@ -4512,14 +4747,21 @@ how a stranger joins a family's household. Work through the causes in order:
    `household-claim-2026-10-25` correction after the household's owner confirms on the verified
    channel.
 5. **A removed member.** Not re-added from here. The household's owner asks on the verified
-   channel, and it is handled as step 4.
+   channel, and it is handled as step 4. **Keep the removal's ledger entry until its own date:** without it, a
+   restore to before that removal would bring the old membership back, even if the adult has been removed again
+   since. If the removal itself was a mistake, the maintainer takes it
+   back instead ([Undo a removal](#undo-a-removal)).
 6. **Lost access to the Google account itself.** Clerk cannot recover a Google account, and lost
    access does not prove nobody else holds it. So the old login loses access first: the owner
    confirms which membership was theirs (`household_members`, by its Clerk user id, never by
-   name), and that Clerk user is deleted in the dashboard, which ends its sessions. Then the new
-   address is a new adult: admit it (step 2), bind it (step 4). The old membership row stays until a
-   correction to remove one exists, but it no longer leads to a working login; the ledger records
-   it.
+   name), and that Clerk user is deleted in the dashboard, which ends its sessions. If they were the
+   group's only admin, the maintainer confirms instead. Then the new address is a new adult: admit it
+   (step 2), bind it (step 4). Last, once the adult says the new account opens the group, the maintainer removes the
+   old membership ([Remove an adult from a group](#remove-an-adult-from-a-group-member-1), asked by
+   `maintainer`, because the new account joined later). The old account's id is no longer in the dashboard:
+   read it at that sitting from `household_members`, in a read-only session (the one live account in
+   the group that Clerk no longer has; more than one: stop), and write it nowhere. Send no message to the lost address. In that order the group is never without an
+   admin.
 
 **A bind here records no 13+ statement.** `household-claim` leaves the adult's
 `audience_statement_version` and `audience_statement_at` NULL, as the notice says of an adult added

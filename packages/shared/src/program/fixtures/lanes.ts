@@ -140,6 +140,8 @@ export const LANE_BLOCKS = {
       [1160, 1169],
     ],
   },
+  /** MEMBER-1 (removing an adult from a group), PRs 2 to 5. 1180–1209: board, 2026-12-29. */
+  'feat-member': { mutations: [[1180, 1209]] },
   // 1290–1299: board, 2026-12-30
   /** Beta 1 G2, S3: History, corrections, delete and restore. */
   'g2-history': { mutations: [[1290, 1299]] },

@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
+--- a/packages/db/scripts/corrections/remove-member.ts
++++ b/packages/db/scripts/corrections/remove-member.ts
+@@ -222,7 +222,7 @@ function removalIssue(live: readonly Member[], target: Member, askedBy: string):
+       return 'the adult who asked is not an admin of this group now; nothing changed';
+     }
+     // `created_at`, never the id: a couple bound together share it and have no earlier one.
+-    if (asker.joinedAt >= target.joinedAt) {
++    if (asker.joinedAt > target.joinedAt) {
+       return (
+         `the adult who asked did not join before the adult they ask about, so this is the maintainer's to decide ` +
+         `(${REMOVE_MEMBER_ENV.askedBy}=${ASKED_BY_MAINTAINER}); nothing changed`

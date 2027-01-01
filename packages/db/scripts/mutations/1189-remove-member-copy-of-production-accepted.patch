@@ -1,0 +1,15 @@
+diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
+--- a/packages/db/scripts/corrections/remove-member.ts
++++ b/packages/db/scripts/corrections/remove-member.ts
+@@ -103,7 +103,10 @@ const asRemovalRefusal = (issue: string) =>
+  */
+ function targetIssue(targetUrl: string | undefined, observed: string | null, apply: boolean) {
+   if (targetUrl && isLocalDbHost(targetUrl)) return null;
+-  const issue = erasureTargetIssue(targetUrl, observed, { apply, productionOnly: false });
++  const issue = erasureTargetIssue(targetUrl, observed, {
++    apply: false,
++    productionOnly: false,
++  });
+   return issue === null ? null : asRemovalRefusal(issue);
+ }
+ 

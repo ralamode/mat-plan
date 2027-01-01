@@ -41,11 +41,13 @@ const NAMES =
 
 /**
  * The files ALLOWED to name the columns: the schema that declares them, the one writer, and the
- * `db:verify` proofs (the CHECKs and catalog shape; the household erasure taking them; setup's write).
+ * `db:verify` proofs (the CHECKs and catalog shape; the household erasure taking them; a removal
+ * from a group keeping them; setup's write).
  */
 const WRITER = 'packages/db/src/writers/ownership.ts';
 const ALLOWED = [
   'packages/db/scripts/verify/erasure.ts',
+  'packages/db/scripts/verify/remove-member.ts',
   'packages/db/scripts/verify/schema.ts',
   'packages/db/scripts/verify/setup.ts',
   'packages/db/src/schema.ts',

@@ -36,6 +36,7 @@ import {
   liveMembershipsOf,
   parseAccountList,
 } from './accounts';
+import { REMOVE_MEMBER_FLAGS, REMOVE_MEMBER_NAME, runRemoveMember } from './remove-member';
 import { CorrectionRefusal, FAILED_AT, redactedFailure } from './redact';
 import {
   ADMIT_EMAIL_ENV,
@@ -2270,6 +2271,27 @@ const admitEntry: Correction = {
     }),
 };
 
+/**
+ * `MEMBER-1`: removes an adult from a group by hiding their membership, takes that back (`--undo`), and
+ * repeats it on a restored database (`--replay`). The body and its rules are `./remove-member.ts`; this
+ * entry only wires the environment.
+ */
+const removeMemberEntry: Correction = {
+  name: REMOVE_MEMBER_NAME,
+  what: 'an adult asked to leave a group, or its admin asked for them to be removed; the app cannot do it',
+  issue: 'MEMBER-1',
+  flags: REMOVE_MEMBER_FLAGS,
+  run: (db, apply, flags = new Set()) =>
+    runRemoveMember(db, {
+      apply,
+      flags,
+      env: process.env,
+      targetUrl: correctionTargetUrl({ kind: 'erasure' }),
+      migrations: { applied: appliedMigrations, checkout: checkoutMigrations },
+      print: (line) => console.log(line),
+    }),
+};
+
 export const CORRECTIONS: readonly Correction[] = [
   kbSwingsLoadRepsSwap,
   bodyweightDuplicates,
@@ -2286,4 +2308,5 @@ export const CORRECTIONS: readonly Correction[] = [
   removeWorkoutEntry,
   removeItemEntry,
   admitEntry,
+  removeMemberEntry,
 ];

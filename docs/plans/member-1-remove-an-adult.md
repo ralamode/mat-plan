@@ -212,8 +212,8 @@ for up to 2 minutes: longer than that lock's own 60-second idle limit.
   it (J8). It is reported on a line of its own, outside "left", and not touched. The same goes for a
   deletion request (D5). The maintainer clears it by hand.
 
-Adults who already joined through the removed adult's invites stay; the asking admin is told to look
-at the list in Settings. An admin may invite the removed adult again. That is their decision.
+Adults who already joined through the removed adult's invites stay; once Settings
+lists a group's adults, the asking admin is told to look there. An admin may invite the removed adult again. That is their decision.
 
 ### D5. Deletion requests they made
 
@@ -363,8 +363,7 @@ sequenceDiagram
   signed in with their account, an athlete's included, stop working for the group; that they may ask
   for their own record, but a copy of an athlete under 18 goes only to an admin; that their membership
   record is kept, and until when; that their sign-in account is theirs; how to object. **To the admin who asked:** that
-  copies the adult already downloaded, and a page left open, stay with them; to check the list of
-  adults.
+  copies the adult already downloaded, and a page left open, stay with them.
 - **The mail** is deleted with the ledger entry, or at once if the request is refused or withdrawn. We
   ask for no documents about a dispute, and delete any that arrive.
 - **A lost Google account** (step 6 of "A tester can't get in"): the new account is bound first, then

@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
+--- a/packages/db/scripts/corrections/remove-member.ts
++++ b/packages/db/scripts/corrections/remove-member.ts
+@@ -194,7 +194,7 @@ async function readGroup(tx: Executor, publicId: string, lock: boolean): Promise
+   const live = tx
+     .select(MEMBER_COLUMNS)
+     .from(schema.householdMembers)
+-    .where(and(householdMemberInHousehold(scope), isNull(schema.householdMembers.deletedAt)))
++    .where(isNull(schema.householdMembers.deletedAt))
+     .orderBy(schema.householdMembers.id);
+   return {
+     scope,

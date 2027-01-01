@@ -1,0 +1,11 @@
+diff --git a/packages/db/scripts/corrections/remove-member.ts b/packages/db/scripts/corrections/remove-member.ts
+--- a/packages/db/scripts/corrections/remove-member.ts
++++ b/packages/db/scripts/corrections/remove-member.ts
+@@ -540,7 +542,6 @@ export async function runRemoveMember(
+       }
+       // A checkout without the newest migration may not know a table that names a membership.
+       const migration = migrationIssue(await migrations.applied(tx), migrations.checkout());
+-      if (migration) return refuse(`${migration}; nothing changed`);
+       const group = await readGroup(tx, inputs.household, apply);
+       const run: Run = { tx, apply, edges, appliesHere: local || productionPinned(url) };
+       if (inputs.mode === 'remove') {
