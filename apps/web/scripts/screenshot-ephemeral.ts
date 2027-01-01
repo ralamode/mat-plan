@@ -433,6 +433,9 @@ const STATES = {
   // Cancel held down on a Change that could not be saved, after another phone changed the set: the message
   // and Cancel have not moved. Interaction-only; its failed save logs an error, so pass `--allow-console`.
   'day-cancel-held': null,
+  // A Change from numbers another phone has replaced: not saved, and the line says what is stored.
+  // Interaction-only: it needs both pages.
+  'day-change-stale': null,
   // Beta 1 L7 (chunk 3a L1-5) — "+ Add set" pressed on the first set card: the added row, and
   // "Remove set n" in the button's place. Interaction-only: an added row is never stored.
   'day-remove-set': null,
@@ -795,6 +798,18 @@ async function changeFirstSetElsewhere(page: Page, by: number) {
   await tick.click();
   await card.getByText(/^Changed /).waitFor();
   await other.close();
+}
+
+/** A Change saved from a page that still shows the numbers from before another phone's Change. */
+async function changeFromAnOldScreen(page: Page) {
+  const { card, load, tick } = firstSet(page);
+  await saveTick(page, tick);
+  const seen = Number(await load.inputValue());
+  await changeFirstSetElsewhere(page, 5);
+  await load.fill(String(seen + 10));
+  await tick.click();
+  await card.getByText(/^Not saved\. Another device changed this to /).waitFor();
+  await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 }
 
 /**
@@ -1405,6 +1420,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
   },
   'day-set-elsewhere': setLoggedElsewhere,
   'day-cancel-held': holdCancelWhileChangedElsewhere,
+  'day-change-stale': changeFromAnOldScreen,
   'day-remove-set': async (page) => {
     const addSet = page.getByRole('button', { name: /^Add set to / }).first();
     if ((await addSet.count()) === 0) {

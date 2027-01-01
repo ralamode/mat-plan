@@ -7,6 +7,30 @@ plan. **Backlog id:** `API-1`. **Relates:** [ADR 0006](./0006-household-addressi
 403), [plan.md → SCALE-1](../plan.md#scale-1), [plan.md → v1.5](../plan.md) (the sync route),
 [SECURITY.md](../../.github/SECURITY.md) → "API shape" and "Tokens / secrets" (amended with this ADR).
 
+## Delta 2026-12-30
+
+**Source.** [A Change from an out-of-date phone](../plans/td-stale-change.md). Additive, so no `/api/vN`.
+
+- **The row amend takes an optional `seenValues`: the row's numbers as the client showed them.** When
+  the stored row is neither those nor the numbers sent, nothing is written and the answer is
+  `{ ok: true, applied: false }` with the stored row in `values`. It stays optional for good, since
+  requiring it later would break older clients; one that sends none is written over whatever is stored.
+- **It is for an online Change.** On the sync route §5's client timestamp decides, and there the loser
+  may be the earlier tap, where here it is the later one. So a write on the sync route carries no
+  `seenValues`, and one rule at a time decides a write. §5's "Not chosen: `expected_version`" stands
+  for that route. ⚠️ **`API-1` decides what an online web Change does once an outbox exists:** sent by
+  §5's rule alone, the later tap would again replace another device's newer number with nothing said. An
+  online amend stamps §5's timestamp column like any other write.
+- **§5's replay table, Change:** one retried after its numbers were replaced by another device's answers
+  `applied: false` with the newer row, where it used to write its own again.
+- **`applied: false` to an amend that carried it means the person's number was not saved.** The client
+  says so and shows `values`; it never resends without the person, with one exception: when `values`
+  are numbers it sent itself and got no answer for, it may send the amend once more from those.
+- **A client sends `seenValues` exactly as it read them,** quantities it does not know included: the
+  whole row is compared, so one left out makes every Change read as out of date.
+- **Numbers are compared as stored (`numeric(8,3)`),** so a retry of a finer number reads as out of
+  date. No screen sends one.
+
 ## Delta 2026-12-24
 
 **Source.** [BETA1-G2](../plan.md#beta1-g2)'s contract, checked against §1 to §6 before its freeze, as

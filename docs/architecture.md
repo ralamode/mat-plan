@@ -533,6 +533,26 @@ workout moved to the day saves; one on the day it left does not. Every row write
 first, under `lock_timeout`, so it never interleaves with a schedule write for that athlete
 ([day-writers.md](./features/day-writers.md) invariant 38).
 
+**Change (`amendRow`) carries the numbers the screen showed,** so one from an out-of-date phone never
+replaces a newer number (day-writers.md invariant 23):
+
+```mermaid
+sequenceDiagram
+  participant P as Phone showing 30
+  participant W as amendRow
+  participant DB as Postgres (one transaction)
+  P->>W: values 32, seenValues 30
+  W->>DB: the entry, FOR UPDATE · then every refusal a Change has
+  W->>DB: the row as stored
+  alt stored is 30, or already 32
+    W->>DB: write 32, mark the entry amended
+    W-->>P: ok, 32
+  else stored is 35, from another phone
+    W-->>P: ok, applied false, 35 (nothing written)
+    Note over P: shows 35 and says it was not saved
+  end
+```
+
 ## 2d. Program read path — the day resolver, `resolveDayPlan` (FAM-1 12a)
 
 An athlete and a day → the `DayPlan` the day page shows (`packages/shared/src/program/day-shapes.ts`),

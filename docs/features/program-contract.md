@@ -767,7 +767,9 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
 37. 🔴 **No writer may read absence as removal.** A tolerant reader can be missing a value the
     server holds, so a write that sends back what it read must never be taken to delete what it
     left out. Every G1 write names what it changes (a ✓, an amend, an un-tick); a later write that
-    sends a whole row owes this rule a check.
+    sends a whole row owes this rule a check. ⚠️ **An amend's `seenValues` is compared whole**
+    (`sameRowValues`), so a reader that dropped a quantity it does not know would have every Change
+    answered `applied: false`: never saved, and never a number removed.
 38. 🔴 **A read or a result carries no `movedBy` and no `clientId`; no shape at all carries
     `movedBy`** (Beta 1 spec K6, K12, L5; chunk 0 plan, PR 2). Who moved a workout is shown to no
     one and is taken from the session, and a request's `clientId` is the caller's, never handed

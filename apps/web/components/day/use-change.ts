@@ -6,6 +6,7 @@ import {
   type DayRow,
   type RowRefusal,
   type RowValues,
+  sameRowValues,
 } from '@mat-plan/shared';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
@@ -19,7 +20,6 @@ import {
   EMPTY_TEXT,
   fieldValueText,
   readAmend,
-  sameValues,
   spokenValues,
   textOf,
   valuesText,
@@ -62,7 +62,9 @@ import { rowName, type useRow } from './use-row';
 type Line =
   | { kind: 'changed'; from: RowValues; to: RowValues; kept: string | null }
   | { kind: 'back'; to: RowValues; kept: string | null }
-  | { kind: 'kept'; text: string };
+  | { kind: 'kept'; text: string }
+  /** Another phone had changed the row, so this Change or Undo was not saved. `to`: what is stored. */
+  | { kind: 'stale'; to: RowValues };
 
 type Row = ReturnType<typeof useRow>;
 
@@ -178,28 +180,28 @@ export function useChange(
   // meant). A field really typed stays. Same entry only: a new one already dropped the draft above.
   // (12c-iii follow-up; the phantom predates the fold, #462.)
   const values = entry?.values ?? null;
-  const [seenValues, setSeenValues] = useState(values);
+  const [lastValues, setLastValues] = useState(values);
   // What another phone's change does to a row this one was changing, said by the page's announcer
   // (never by the line: it is not a live region). Set here, during render; said by the effect below.
   const [elsewhere, setElsewhere] = useState<{ text: string } | null>(null);
   // This phone's own write, from the call until its draft is cleared: the answer lands (the row's
   // values move) one render before `setDraft(null)`, and is never another phone's change.
   const [saving, setSaving] = useState(false);
-  if (values !== seenValues) {
-    setSeenValues(values);
+  if (values !== lastValues) {
+    setLastValues(values);
     if (
       entryId === seenEntry &&
       draft !== null &&
-      seenValues &&
+      lastValues &&
       values &&
-      !sameValues(values, seenValues)
+      !sameRowValues(values, lastValues)
     ) {
       // A failed save's "Couldn’t save. Still 27.5 lb" names what is no longer stored: it gives way
       // to the draft's own "Not saved yet. Was 35 lb". Only a failed save (`counts`): a Reload notice
       // leaves no draft, and a failed Undo's draft (typed back) is no edit, so it is dropped below
       // and the line block clears its message.
       if (r.error?.write === 'amend' && r.error.counts) r.clearError();
-      const was = textOf(item, seenValues);
+      const was = textOf(item, lastValues);
       const drafted = Object.keys(draft) as RowField[];
       const typed = drafted.filter((f) => draft[f] !== was[f]);
       // Said only for a row that showed "Not saved yet" or "Couldn’t save" (a draft typed back is
@@ -236,7 +238,7 @@ export function useChange(
     line.kind !== 'kept' &&
     entry !== null &&
     !r.pending &&
-    !sameValues(entry.values, line.to)
+    !sameRowValues(entry.values, line.to)
   ) {
     setLine(null);
     setBaseline(null);
@@ -278,7 +280,7 @@ export function useChange(
   function setText(field: RowField, next: string) {
     // From the draft as it is now: two fields typed before hydration are copied in at once.
     setDraft((was) => ({ ...was, [field]: next }));
-    if (line?.kind === 'kept') setLine(null);
+    if (line?.kind === 'kept' || line?.kind === 'stale') setLine(null);
     // Typed back to what is stored: nothing is unsaved any more, so a failed save's message goes.
     const backToStored = (Object.keys({ ...draft, [field]: next }) as RowField[]).every(
       (f) => (f === field ? next : text[f]) === clean[f],
@@ -348,6 +350,18 @@ export function useChange(
   }
 
   /**
+   * Another phone changed the row first: what is stored now stands, and the person decides. What was
+   * typed is dropped, or leaving the row would send it over that number. A line, never `showError`: a
+   * row's message keeps its workout from collapsing and outlives the next number typed.
+   */
+  function outOfDate(stored: RowValues) {
+    setDraft(null);
+    setBaseline(null);
+    setLine({ kind: 'stale', to: stored });
+    day.announce(DAY_COPY.announce.changedElsewhere(name, spokenValues(stored)));
+  }
+
+  /**
    * A Change or Undo this hook has sent and not yet had answered, as it is NOW. `r.pending` is the
    * last render's: the ✕'s press watch sends from a timer, outside React, so a ✓ handled before the
    * next render reads that render's row (changed, nothing in flight) and would send the same amend
@@ -388,11 +402,12 @@ export function useChange(
     // Cleared with the draft (same batch), never before it.
     setSaving(false);
     if (!result.ok) return refused(result.reason, from, 'save');
+    if (result.applied === false) return outOfDate(result.values);
     setDraft(null);
     const base = baseline ?? from;
     setBaseline(base);
     const kept_ = keptLine ? ` ${keptLine}` : '';
-    if (sameValues(base, result.values)) {
+    if (sameRowValues(base, result.values)) {
       setLine({ kind: 'back', to: result.values, kept: keptLine });
       day.announce(DAY_COPY.announce.changedBack(name, spokenValues(result.values)) + kept_);
     } else {
@@ -410,6 +425,7 @@ export function useChange(
     const result = await sendAmend(baseline);
     setSaving(false);
     if (!result.ok) return refused(result.reason, still, 'undo');
+    if (result.applied === false) return outOfDate(result.values);
     setLine({ kind: 'back', to: result.values, kept: null });
     day.announce(DAY_COPY.announce.changedBack(name, spokenValues(result.values)));
   }
@@ -422,6 +438,7 @@ export function useChange(
 
   function lineText(shown: Line): string {
     if (shown.kind === 'kept') return shown.text;
+    if (shown.kind === 'stale') return DAY_COPY.change.stale(valuesText(shown.to));
     const said =
       shown.kind === 'back'
         ? DAY_COPY.change.changedBack(valuesText(shown.to))
