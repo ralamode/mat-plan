@@ -672,6 +672,20 @@ async function verifyUndo() {
       );
     }, tx);
 
+    await rolledBack(async (sp) => {
+      await adult(sp, group.id, {
+        role: owner,
+        joined: EARLY,
+        account: later.account,
+        hidden: true,
+      });
+      const latest = await run(sp, { ...undo, apply: true });
+      assert.ok(
+        latest.ok,
+        `${T}: undoing the later of two removals still goes through (${latest.text})`,
+      );
+    }, tx);
+
     const back = await run(tx, { ...undo, apply: true });
     assert.ok(back.ok, `${T}: --undo brings the adult back (${back.text})`);
     assert.equal(await reaches(tx, later), true, `${T}: with their access`);
