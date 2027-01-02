@@ -15,8 +15,8 @@
 #       An unknown table with a key into every known one must leave THIS checkout's db:verify green.
 #
 # <base-worktree>: a checkout of the older commit with its packages installed. Its migrations are
-# replaced in place and restored on exit, so a tree with changes there is refused, and so is a run
-# outside CI without --local. The race cases need DATABASE_URL, a throwaway Postgres.
+# replaced in place and restored on exit, so a tree with changes there is refused, and so are a folder
+# that isn't a git checkout and a run outside CI without --local. The race cases need DATABASE_URL, a throwaway Postgres.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")/../.." && pwd -P)"
@@ -40,14 +40,28 @@ restore() {
 }
 trap restore EXIT
 
-# Before a checkout's migrations are edited in place: CI or --local, and nothing there to lose.
+# Before a checkout's migrations are edited in place: CI or --local, and nothing there to lose. `restore`
+# brings back only what this checkout has committed, so anything else there refuses, and so does a folder
+# git can't answer for: no checkout, a copy inside another one, an edit git was told not to report, or a
+# restore that doesn't work now.
 edit_in_place() {
-  local dir="$1"
+  local dir="$1" top changes files
   [ "${GITHUB_ACTIONS:-}" = true ] || [ "$LOCAL" = true ] ||
     fail "edits $dir in place; run it in CI, or pass --local"
   [ -d "$dir/$MIGRATIONS" ] || fail "$dir is not a checkout with $MIGRATIONS"
-  [ -z "$(git -C "$dir" status --porcelain --untracked-files=normal -- "$MIGRATIONS")" ] ||
-    fail "$dir has changes under $MIGRATIONS; refusing to replace them"
+  top="$(git -C "$dir" rev-parse --show-toplevel)" && [ "$top" -ef "$dir" ] ||
+    fail "$dir is not the root of a git checkout, so its migrations could not be restored; refusing to replace them"
+  changes="$(git -C "$dir" status --porcelain --untracked-files=normal --ignored -- "$MIGRATIONS")" ||
+    fail "git status failed in $dir; refusing to replace its migrations"
+  [ -z "$changes" ] ||
+    fail "$dir has changes or ignored files under $MIGRATIONS; refusing to replace them"
+  # assume-unchanged (a lower-case letter) and skip-worktree (S).
+  files="$(git -C "$dir" ls-files -v -- "$MIGRATIONS")" ||
+    fail "git ls-files failed in $dir; refusing to replace its migrations"
+  ! LC_ALL=C grep '^[a-zS]' <<<"$files" >&2 ||
+    fail "git was told not to report changes to these files in $dir; refusing to replace them"
+  git -C "$dir" checkout -q -- "$MIGRATIONS" ||
+    fail "git can't restore $MIGRATIONS in $dir; refusing to replace them"
   EDITED+=("$dir")
 }
 
@@ -57,7 +71,7 @@ tags() { node -p 'require(process.argv[1]).entries.map((e) => e.tag).join("\n")'
 # swap <base> <migrations dir>: the base's migrations become that directory's, proved, not assumed. A
 # swap that did nothing would test the old code on its own schema, and be green.
 swap() {
-  local base="$1" from="$2" last
+  local base="$1" from="$2" last tag
   last="$(tags "$from" | tail -n 1)"
   if tags "$base/$MIGRATIONS" | grep -qxF -- "$last"; then
     fail "the newest migration, $last, is already in the base: nothing new to test"
@@ -65,6 +79,12 @@ swap() {
   rm -rf "${base:?}/$MIGRATIONS"
   cp -R "$from" "$base/$MIGRATIONS"
   diff -r "$from" "$base/$MIGRATIONS" >/dev/null || fail "the base's migrations are not the new ones after the swap"
+  # Ignored files copied in with them go now, while every file there is a copy: `restore` leaves ignored
+  # files alone, because by then one could be somebody's own.
+  git -C "$base" clean -fdXq -- "$MIGRATIONS"
+  for tag in $(tags "$from"); do
+    [ -e "$base/$MIGRATIONS/$tag.sql" ] || fail "git ignores $tag.sql in the base, so it can't be tested there"
+  done
 }
 
 # add_migration <migrations dir> <tag> <sql>: a file and its journal entry, newer than every other.
@@ -121,7 +141,7 @@ pglite_tests() {
 }
 
 # vitest_run <base> <log>: those files. Vitest ignores a name that matches no file and exits 0, so its
-# report has to name every one of them.
+# report has to name every one of them, each with a test that passed: a skipped test is in it too.
 vitest_run() {
   local base="$1" log="$2" files=() file report="$WORK/vitest.json"
   while IFS= read -r file; do files+=("$base/$file"); done < <(pglite_tests "$base")
@@ -131,7 +151,7 @@ vitest_run() {
   node -e '
     const [report, ...files] = process.argv.slice(1);
     const { testResults } = JSON.parse(require("node:fs").readFileSync(report, "utf8"));
-    const ran = new Set(testResults.filter((r) => r.assertionResults.length > 0).map((r) => r.name));
+    const ran = new Set(testResults.filter((r) => r.assertionResults.some((a) => a.status === "passed")).map((r) => r.name));
     const missing = files.filter((f) => !ran.has(f));
     if (missing.length > 0) { console.log("did not run: " + missing.join(", ")); process.exit(1); }
   ' "$report" "${files[@]}" >>"$log" 2>&1

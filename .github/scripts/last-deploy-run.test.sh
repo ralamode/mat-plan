@@ -22,6 +22,7 @@ case "$*" in
   *probe-table.ts*) echo 'CREATE TABLE "last_deploy_probe" ();' ;;
   *db:verify*)
     ls packages/db/migrations/*.sql >>"$STUB_LOG"
+    [ "${STUB:-}" != draft ] || echo mine >packages/db/migrations/9000_mine.local.sql
     [ "${STUB:-}" != keep-file ] || echo "file: $(cat "${*: -1}")" >>"$STUB_LOG"
     if [ -e packages/db/migrations/9999_last_deploy_selftest.sql ]; then
       case "${STUB:-}" in
@@ -42,8 +43,10 @@ case "$*" in
       case "$arg" in --outputFile.json=*) report="${arg#*=}" ;; *.test.ts) files+=("$arg") ;; esac
     done
     [ "${STUB:-}" != dropped ] || unset 'files[0]'
+    status=passed
+    [ "${STUB:-}" != skipped ] || status=skipped
     { printf '{"testResults":['; sep=''
-      for f in ${files[@]+"${files[@]}"}; do printf '%s{"name":"%s","assertionResults":[{}]}' "$sep" "$f"; sep=,; done
+      for f in ${files[@]+"${files[@]}"}; do printf '%s{"name":"%s","assertionResults":[{"status":"skipped"},{"status":"%s"}]}' "$sep" "$f" "$status"; sep=,; status=passed; done
       printf ']}'; } >"$report"
     [ "${STUB:-}" != vitest ] ;;
 esac
@@ -112,6 +115,8 @@ for suite in verify races vitest; do
 done
 go dropped run "$tmp/base"
 red "a test file that is not in the report fails" "did not run: $tmp/base/packages/db/src/a.test.ts"
+go skipped run "$tmp/base"
+red "a test file whose tests are all skipped fails" "did not run: $tmp/base/packages/db/src/a.test.ts"
 
 git -C "$tmp/base" rm -q packages/db/src/a.test.ts packages/db/src/b.test.ts && git -C "$tmp/base" -c user.email=t@t -c user.name=t commit -qm none
 go '' run "$tmp/base"
@@ -122,6 +127,76 @@ echo x >"$tmp/base/$M/stray.sql"
 go '' run "$tmp/base"
 red "a base with changes is refused" 'refusing to replace them'
 [ -e "$tmp/base/$M/stray.sql" ] && ok "and its file is left alone" || bad "the stray file is gone"
+
+# Folders whose migrations git could not bring back: each is refused, by hand and in CI, with every file
+# still there. `untouched <name> <folder> <text>` compares the folder with a copy taken before the run.
+untouched() {
+  local name="$1" dir="$2" text="$3" mode ci
+  for mode in run selftest; do
+    for ci in true ''; do
+      rm -rf "$tmp/before" && cp -R "$dir/$M" "$tmp/before"
+      CI_FLAG="$ci" go '' "$mode" "$dir" --local
+      red "$name is refused ($mode, $([ -n "$ci" ] && echo in CI || echo by hand))" "$text"
+      diff -r "$tmp/before" "$dir/$M" >/dev/null 2>&1 || bad "$name: its migrations changed ($mode)" "$(ls "$dir/$M" 2>&1)"
+      [ ! -s "$tmp/log" ] || bad "$name: a suite ran" "$(cat "$tmp/log")"
+    done
+  done
+}
+setup
+rm -rf "$tmp/copy" && cp -R "$tmp/base" "$tmp/copy" && rm -rf "$tmp/copy/.git"
+echo mine >"$tmp/copy/$M/9000_mine.sql"
+untouched "a folder that is not a git checkout" "$tmp/copy" 'is not the root of a git checkout'
+# The outer checkout ignores the copy, so its `git status` answers, and says nothing.
+echo 'copies/' >>"$tmp/base/.git/info/exclude" && mkdir "$tmp/base/copies" && mv "$tmp/copy" "$tmp/base/copies/inner"
+[ -z "$(git -C "$tmp/base/copies/inner" status --porcelain)" ] || bad "the inner copy should look clean to git"
+untouched "a copy inside another checkout" "$tmp/base/copies/inner" 'is not the root of a git checkout'
+setup
+echo '*.local.sql' >>"$tmp/base/.git/info/exclude" && echo mine >"$tmp/base/$M/9000_mine.local.sql"
+untouched "a checkout with an ignored migration" "$tmp/base" 'has changes or ignored files'
+setup
+echo broken >"$tmp/base/.git/index"
+untouched "a checkout whose git status fails" "$tmp/base" 'git status failed'
+for flag in assume-unchanged skip-worktree; do
+  setup
+  git -C "$tmp/base" update-index "--$flag" "$M/0001_a.sql" && echo mine >>"$tmp/base/$M/0001_a.sql"
+  clean base || bad "$flag should hide the edit from git status"
+  untouched "a checkout with an edit hidden by $flag" "$tmp/base" 'told not to report changes'
+done
+setup
+: >"$tmp/base/.git/index.lock"
+untouched "a checkout that git can't restore" "$tmp/base" "git can't restore"
+
+setup
+echo '-- draft' >"$tmp/head/$M/0003_draft.sql"
+go '' probe-table
+red "probe-table refuses a checkout with changes" 'refusing to replace them'
+[ -e "$tmp/head/$M/0003_draft.sql" ] && ok "and the draft migration is left alone" || bad "the draft migration is gone"
+
+# An ignored file in the new checkout is copied in with its migrations, and leaves with them.
+setup
+echo '.DS_Store' >>"$tmp/head/.git/info/exclude" && echo '.DS_Store' >>"$tmp/base/.git/info/exclude"
+echo x >"$tmp/head/$M/.DS_Store"
+go '' run "$tmp/base" && first=$code
+go '' run "$tmp/base"
+[ "$first$code" = 00 ] && [ ! -e "$tmp/base/$M/.DS_Store" ] && ok "a second run on the same base works" || bad "second run: $first, $code" "$out"
+
+setup
+echo '0002_*' >>"$tmp/base/.git/info/exclude"
+go '' run "$tmp/base"
+red "a new migration that the base ignores is refused" "git ignores 0002_b.sql in the base"
+[ ! -s "$tmp/log" ] && clean base || bad "a suite ran without it, or the base was left changed" "$(cat "$tmp/log")"
+
+# An ignored file somebody saves there while a run is going stays, whichever command is running.
+for mode in run selftest probe-table; do
+  setup
+  dir="$tmp/base"
+  [ "$mode" != probe-table ] || dir="$tmp/head"
+  echo '*.local.sql' >>"$dir/.git/info/exclude"
+  if [ "$mode" = probe-table ]; then go draft "$mode"; else go draft "$mode" "$dir"; fi
+  [ "$code" -eq 0 ] && [ -e "$dir/$M/9000_mine.local.sql" ] && ok "an ignored file saved during $mode is left alone" ||
+    bad "an ignored file saved during $mode: exit $code" "$out"
+done
+
 setup
 CI_FLAG='' go '' run "$tmp/base"
 red "outside CI it needs --local" 'pass --local'
