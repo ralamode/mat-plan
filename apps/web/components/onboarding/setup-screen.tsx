@@ -33,6 +33,16 @@ import { ONBOARDING_COPY } from './onboarding-copy';
 
 const COPY = ONBOARDING_COPY.setup;
 
+/**
+ * Create's transition: the Button base's `transition-all` without `opacity`. Create is served
+ * `disabled` (50%) and enabled at hydration; faded, it spent about 150 ms near half opacity, where
+ * its text measured 4.36:1 against the 4.5:1 bar, and the preview's accessibility walk caught it
+ * there now and then. Without opacity it steps from the dimmed served state straight to full, and to
+ * 60% and back around a save. Its colours, focus ring and press nudge ease as on every other button.
+ */
+export const CREATE_TRANSITION =
+  'transition-[color,background-color,border-color,outline-color,box-shadow,translate]';
+
 export type SetupScreenProps = { clientId: string; actions: SetupActions };
 
 /** Where a result sends the adult, or what the screen shows instead (§ O-6's results table). */
@@ -489,7 +499,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
             {...{ autoComplete: 'off' }}
             aria-disabled={pending || undefined}
             aria-describedby={!ready ? notReadyId : messageText && !pending ? failureId : undefined}
-            className={CTA_CLASS}
+            className={`${CTA_CLASS} ${CREATE_TRANSITION}`}
           >
             {pending ? COPY.creating : COPY.create}
           </Button>
