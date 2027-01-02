@@ -602,12 +602,17 @@ export function copyName(name: string): string {
   }
   if (!cut) return `${kept}${COPY_NAME_SUFFIX}`;
   // If the clean-up would leave nothing, the name is kept as cut: a copy still has a name.
-  const tidy = kept.replace(DANGLING_AT_A_CUT, '');
-  return `${tidy === '' ? kept : tidy}${COPY_NAME_SUFFIX}`;
+  let end = kept.length;
+  while (end > 0 && DANGLING_AT_A_CUT.test(kept.charAt(end - 1))) end -= 1;
+  return `${end === 0 ? kept : kept.slice(0, end)}${COPY_NAME_SUFFIX}`;
 }
 
-/** Trailing white space and zero-width joiners: what a cut can leave at the end of a name. */
-const DANGLING_AT_A_CUT = /[\s\u200d]+$/u;
+/**
+ * White space or a zero-width joiner: what a cut can leave at the end of a name. One character, for
+ * the walk back above. The cut name is at most 23 long, so `[…]+$` was never slow here; it is written
+ * this way because CodeQL cannot see that bound and flags the pattern (js/polynomial-redos).
+ */
+const DANGLING_AT_A_CUT = /[\s\u200d]/u;
 
 /**
  * The unit an item logs in, which is `DayItem.unit`: `null` for a type with no quantity (a Check,

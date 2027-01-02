@@ -76,6 +76,21 @@ describe('copyName: a copy’s default name', () => {
     expect(copyName(`${'a'.repeat(18)}${family} day`)).toBe(`${'a'.repeat(18)}👨‍👩 (copy)`);
   });
 
+  it('drops every mix of spaces and joiners a cut can leave, and nothing before them', () => {
+    const ends = ['a', ' ', '\u00a0', '\u200d'];
+    for (let n = 0; n < ends.length ** 5; n += 1) {
+      const end = Array.from(
+        { length: 5 },
+        (_, i) => ends[Math.floor(n / ends.length ** i) % ends.length],
+      );
+      // 18 letters and these 5 fill the 23 there are; the rest is what the cut takes off.
+      const kept = `${'b'.repeat(18)}${end.join('')}`;
+      const hanging = end.length - 1 - end.lastIndexOf('a');
+      const tidy = kept.slice(0, kept.length - hanging);
+      expect(copyName(`${kept}cdefgh`), JSON.stringify(kept)).toBe(`${tidy}${COPY_NAME_SUFFIX}`);
+    }
+  });
+
   it('a name with room is kept exactly as it is, whatever it ends with', () => {
     // The clean-up is for a cut. A short name ending in a joiner passes the schema and is kept.
     const odd = 'Heavy‍';

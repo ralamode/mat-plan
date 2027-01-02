@@ -14,6 +14,7 @@ owns:
   # `program/` because the CSV reads them too, and owned here so a change to either is a contract
   # change: they are the bytes frozen on every logged row.
   - packages/shared/src/quantity-spelling.ts
+  - packages/shared/src/quantity-spelling.test.ts
   # CAT-3's contract (the movement library): listed file by file, never the `catalog/` prefix,
   # because `catalog/data/` is the data lane's and gets its own guide with the first batch.
   - packages/shared/src/catalog/index.ts
@@ -209,6 +210,8 @@ barrel adds `uuid`), so a `node:` builtin, `server-only` or `@mat-plan/shared/cs
 
 `quantityText` is for stored quantities: 0 to `MAX_STORABLE_QUANTITY` (99999.999), at most
 `QUANTITY_DECIMALS` (3) decimals. Outside that range `formatNumeric` is not defined.
+It walks back from the end; do not put an end-anchored pattern back (CodeQL js/polynomial-redos).
+`quantity-spelling.test.ts` pins its answers.
 
 ### The sets rule on save
 
