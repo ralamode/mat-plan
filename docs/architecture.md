@@ -351,8 +351,8 @@ branch was already excluded for the adjacent reason — a rail pointing at the p
 ## 2h. Hide and restore — what "delete" does to a row (V1-9b B1-1)
 
 `deleted_at` is a tombstone, not a deletion: the row keeps its values, its `public_id`, its
-`created_at` and its `client_id`, and stays restorable until `PRIV-3`'s purge. The invariants and the
-full reader audit are in [delete-and-restore.md](./features/delete-and-restore.md); this is the shape.
+`created_at` and its `client_id`. It can be put back for 30 days (delete-and-restore.md invariant 8), and
+nothing erases it until the purge ships. The invariants and the full reader audit are in [delete-and-restore.md](./features/delete-and-restore.md); this is the shape.
 
 🔴 **Two things decide everything else here.** A hide event is `(profile, day, deleted_at)` carried
 as **fixed-format UTC text** — one transaction shares one clock, read after its first hide's lock,
@@ -398,15 +398,19 @@ sequenceDiagram
   P->>W: restore [ids] under token, keepInsteadOf?
   loop per item, in its own SAVEPOINT
     W->>DB: lock the item (FOR UPDATE), scoped
-    alt already live
+    alt not there, for this athlete and day
+      W-->>P: expired if the token is past day 30, else not_found
+    else already live
       W-->>P: ok (replay)
+    else its 30 days are over
+      W-->>P: expired — the holder is NEVER touched
     else hidden under a DIFFERENT token
       W-->>P: changed — the holder is NEVER touched
     else the day's weigh-in slot is held, no swap asked
       W-->>P: slot_taken + heldBy
     else swap
       W->>DB: hide the holder (owned · same slot · live)
-      W->>DB: restore the item (guarded by the token)
+      W->>DB: restore the item (guarded by the token and the 30 days)
       W-->>P: ok — or ROLLBACK TO SAVEPOINT
     end
   end
