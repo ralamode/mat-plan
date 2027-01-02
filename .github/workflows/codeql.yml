@@ -13,10 +13,11 @@ name: CodeQL
 # WHAT A GREEN PR RESULT PROVES: no NEW alert of the default suite, at or above the
 # repository's failure threshold (a setting, not this file), LOCATED ON A LINE THE
 # PR CHANGED ("No new alerts in code changed by this pull request"), with dataflow
-# inside one package only (no install, below). A new alert whose sink sits on an
-# unchanged line (a loosened guard upstream of an old sink) is not covered. A PR
-# that edits this file, or any CodeQL config or pack, controls its own scan, so its
-# green proves nothing.
+# inside one package only (no install, below). Nothing under docs/prototypes/ is
+# scanned (`config:` below), so green says nothing about a change there. A new alert
+# whose sink sits on an unchanged line (a loosened guard upstream of an old sink) is
+# not covered. A PR that edits this file, or any CodeQL config or pack, controls its
+# own scan, so its green proves nothing.
 #
 # Triggers:
 #   pull_request into main — so a finding shows on the PR while it is cheap to fix.
@@ -91,11 +92,16 @@ jobs:
       # WORKSPACE COVERAGE: no `paths:` filter on purpose. CodeQL's source root is
       # the whole checkout, so `apps/web` AND every `packages/*` are extracted — a
       # `paths:` allowlist would scan the same files today but silently miss the next
-      # top-level workspace someone adds. There is no `paths-ignore` either: every
-      # directory worth excluding (node_modules, .next, dist, coverage) is gitignored
-      # and therefore absent from a fresh checkout, so the exclusions would be dead
-      # config. Verify coverage from the run log — the extraction line reports the
-      # file count, which should span all four workspaces.
+      # top-level workspace someone adds. ONE directory is ignored (`config:` below):
+      # docs/prototypes/, the design mock-ups. They are self-contained HTML pages with
+      # invented data that a person opens from disk; the app neither builds nor serves
+      # them (one unit test runs a mock-up's data functions, to compare its fixtures),
+      # and their findings buried the ones in code that ships (24 of the 31 open on
+      # 2026-12-29). Keep it to that one: a path that ships is never added here. The
+      # other directories worth excluding (node_modules, .next, dist, coverage) are
+      # gitignored and therefore absent from a fresh checkout. Verify coverage from the
+      # run log — the extraction line reports the file count, which should span all four
+      # workspaces.
       #
       # NO BUILD STEP, AND NO `pnpm install`. javascript-typescript is an interpreted
       # language: `build-mode: none` is the only supported mode, the extractor reads
@@ -111,6 +117,9 @@ jobs:
         with:
           languages: javascript-typescript
           build-mode: none
+          config: |
+            paths-ignore:
+              - 'docs/prototypes/**'
           # Default query suite (`code-scanning`) only. `security-extended` /
           # `security-and-quality` raise the finding count faster than 4h/wk can
           # triage them, and an ignored scan is a disabled scan.

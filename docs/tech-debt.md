@@ -1949,9 +1949,9 @@ success.` Harmless there — nothing referenced the files yet.
   | **Neon-branch apply** on PRs                                    | ✅ **shape half wired** — `ci.yml` `migrate-upgrade` (plan PR 1): the base's migrations and fixture seed, then the PR's migrations and production's seed on top, on CI's own Postgres; advisory. ❌ **timed half still absent**: nothing applies a migration to production's real rows before `migrate.yml` does (plan PR 2)                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 - **What CodeQL being "wired" does and does not mean.** `codeql.yml` runs `javascript-typescript` over the
-  whole workspace on **every pull request into `main`** (Dependabot's skipped), **push to `main`, weekly
-  (Mon 06:17 UTC), and `workflow_dispatch`** ([plan](./plans/td-codeql-on-pull-requests.md)). On a PR it is
-  **advisory**: not a required check, and not a safety gate. A red result is graded by what it reports
+  whole repository except `docs/prototypes/**` (design mock-ups, neither built nor served) on **every pull
+  request into `main`** (Dependabot's skipped), **push to `main`, weekly (Mon 06:17 UTC), and
+  `workflow_dispatch`** ([plan](./plans/td-codeql-on-pull-requests.md)). On a PR it is **advisory**: not a required check, and not a safety gate. A red result is graded by what it reports
   ([review-pr](../.claude/skills/review-pr/SKILL.md)), and a green one means only that no new default-suite
   alert over the repository's threshold sits on a line the PR changed. It is part (a) of the Beta 1
   tech-debt item "CodeQL never runs on a pull request, e2e and the mutation proof are not required
