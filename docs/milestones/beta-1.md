@@ -631,7 +631,7 @@ _Started 2026-12-01 (maintainer)._ **This chart is Beta 1's canonical progress c
 embeds it in its description per AGENTS.md → "Milestone PRs also embed a progress chart", with its
 own bar marked `active` and `(this PR #NNN)` appended to that bar's label, in the description's copy
 only: a Gantt chart has no `style` line, so the label is the only highlight a reader sees, and this
-file's chart never carries a PR number. **Dates are forecasts, not commitments.** _Redrawn 2026-12-30_ from measured pace:
+file's chart never carries a PR number. **Dates are forecasts, not commitments.** _Redrawn 2026-12-30_ from measured pace, and brought up to date on 2027-01-02: work merged since is marked done, and work still under way is drawn from that day:
 
 - all lanes together merged about 18 PRs a day over the last two weeks (249 from Dec 16 to 29);
 - one migration can be unapplied on `main` at a time, and seven were applied from Dec 10 to 30.
@@ -724,21 +724,21 @@ gantt
   Prescribed-weight check - saving a workout (P8)      :done,   pw8, 2026-12-24, 1d
   Prescribed-weight check - putting someone on (P9)    :done,   pw9, 2026-12-25, 1d
   Prescribed-weight check - restoring someone (P10)    :done,   pw10, 2026-12-28, 1d
-  Prescribed-weight check - the server's half (2 PRs)  :active, pw, 2026-12-27, 6d
+  Prescribed-weight check - the server's half (2 PRs)  :active, pw, 2027-01-02, 2d
   Chunk 2w - the reads show a move (slice 3)           :done,   w2r, 2026-12-26, 1d
   Chunk 2w - dated weekdays (slice 3)                  :crit, done, w2k, 2026-12-28, 1d
   Chunk 2w - Move day works (slice 3)                  :done,   w2d, 2026-12-30, 1d
   P3 - a missed workout moves from today (slice 3)     :done,   w2m, 2026-12-30, 1d
   Chunk 2w - extras, and edited sets marked (slice 4)  :done,   w2x, 2026-12-29, 1d
-  Chunk 2w - an extra's distance and unit (slice 4)    :active, w2u, 2026-12-29, 2d
+  Chunk 2w - an extra's distance and unit (slice 4)    :done,   w2u, 2026-12-29, 2d
   Chunk 1 - migration (e)                              :done,   me, 2026-12-26, 1d
   Chunk 2w - the starter can be copied (slice 5)       :done,   w2sw, 2026-12-29, 1d
-  Chunk 2w - the starter goes live (slice 5)           :active, w2s, after w2sw, 2d
+  Chunk 2w - the starter goes live (slice 5)           :active, w2s, 2027-01-02, 2d
   Chunk 1 - migration (f)                              :crit, done, mf, 2026-12-29, 1d
-  Each migration is tested against production's code   :crit, active, cd5, 2026-12-29, 3d
+  Each migration is tested against production's code   :crit, done, cd5, 2026-12-29, 3d
   Chunk 1 - migrations (g) to (i)                      :crit,   m1f, after mf cd5, 2d
   Chunk 2w - Change days (slice 3)                     :crit,   w2c, after m1f w2d w2x, 1d
-  Second adult joins - JOIN-1 PRs 1 to 3, built ahead  :active, jnb, 2026-12-29, 4d
+  Second adult joins - JOIN-1 PRs 1 to 3, built ahead  :active, jnb, 2027-01-02, 2d
   JOIN-1 - the invites' migrations                     :crit,   jm, after m1f jnb, 1d
   Chunk 1 - migrations (j) and (k), behind the writers :crit,   m1j, after w2c w2x w2s w2u pw jm, 2d
   Chunk 1 - migrations (l) and (m), if adopted         :crit,   mlm, after m1j, 1d
@@ -751,7 +751,7 @@ gantt
   section From MANUAL-1
   JOIN-1 PR 0 - the recent-sign-in check               :done,   stu, 2026-12-23, 1d
   Second adult joins - the rest of JOIN-1 PRs 1 to 6   :        join, after jm stu rtn, 3d
-  MEMBER-1 - an adult is removed by hand, PRs 1 and 2  :active, mem, 2026-12-30, 2d
+  MEMBER-1 - an adult is removed by hand, PRs 1 and 2  :active, mem, 2027-01-02, 2d
   Admit screen - the core                              :done,   admc, 2026-12-28, 1d
   Admit screen - operator gate, screen (2 PRs)         :        adm, after join, 1d
   Household rename - the server's half                 :done,   rens, 2026-12-28, 1d
@@ -772,12 +772,12 @@ gantt
   F0 - decision records and each screen's prototype    :done,   gfd, 2026-12-29, 1d
   One prototype of all of G2, on a phone               :crit, done, gp, 2026-12-29, 1d
   The maintainer walks it, gives feedback; it freezes  :crit, done, gok, 2026-12-29, 1d
-  F0 - the shapes and the vectors (5 PRs)              :crit, active, gf0, 2026-12-29, 5d
-  S1 - two pure rules and first tables, built ahead    :crit, active, gs1a, 2026-12-30, 4d
-  S3 - the one rule for 30 days                        :active, gs3a, 2026-12-30, 2d
+  F0 - the shapes and the vectors (5 PRs)              :crit, active, gf0, 2027-01-02, 3d
+  S1 - two pure rules and first tables, built ahead    :crit, active, gs1a, 2027-01-02, 3d
+  S3 - the one rule for 30 days                        :done,   gs3a, 2026-12-30, 3d
   S4 - today's export pinned, the reads timed          :done,   gs4t, 2026-12-30, 1d
-  S4 - movement history and weigh-ins, the reads       :active, gs4a, 2026-12-30, 2d
-  S6 - shared lists and folders, no behaviour          :active, gs6a, 2026-12-30, 2d
+  S4 - movement history and weigh-ins, the reads       :active, gs4a, 2027-01-02, 2d
+  S6 - shared lists and folders, no behaviour          :active, gs6a, 2027-01-02, 2d
   S1 - a streak number on Today (20 PRs)               :crit,   gs1, after gf0 gs1a w2c jm, 4d
   S2 - excuse, settle, explain (11-13 PRs)             :crit,   gs2, after gs1 stu, 3d
   S3 - History and corrections (27 PRs)                :crit,   gs3, after gs2 gs3a, 5d
