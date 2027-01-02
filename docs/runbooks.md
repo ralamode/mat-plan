@@ -1304,8 +1304,8 @@ a legacy seed `public_id`, never by slug, with their equipment and muscle rows. 
 already seeded stay. The dry run always exits 0 and prints every count: the three to delete, the
 references from each table that points at `movements` (read from the catalog, hidden rows included),
 and a `would refuse --apply: …` line when `--apply` would refuse. `--apply` refuses while any reference
-is non-zero, on a foreign key into `movements` it cannot count or that does not abort a delete, and
-when `M`, `E` or `U` differs from what it finds under its lock: each rolls back and deletes nothing.
+is non-zero, on a foreign key into `movements` it cannot count or that does not abort a delete (but for the one from a kept copy of a day,
+`KEPT_DAY_KEY`, whose rows it counts), and when `M`, `E` or `U` differs from what it finds under its lock: each rolls back and deletes nothing.
 **First read the report's "NOT curated" count** (`movements-ownership-2026-10-11`, the `global rows:`
 line): those rows go too when nothing references them, and one may hold a name a household typed
 before `TEN-2b` (`data-inventory.md` §5). The three numbers are a restatement of the current counts,
